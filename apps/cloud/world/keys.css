@@ -1,0 +1,9 @@
+/* The movement keys at the bottom right (keys.ts): W over A S D, small keycaps with a lip at the bottom. */
+#ui > .move-keys { position: absolute; z-index: 0; right: var(--edge); bottom: var(--edge); display: grid; grid-template-columns: repeat(3, 20px); grid-template-areas: ". w ." "a s d"; gap: 3px; opacity: 0.6; pointer-events: none; user-select: none; }
+.move-keys .key-cap[data-key="w"] { grid-area: w; }
+.move-keys .key-cap[data-key="a"] { grid-area: a; }
+.move-keys .key-cap[data-key="s"] { grid-area: s; }
+.move-keys .key-cap[data-key="d"] { grid-area: d; }
+.key-cap { box-sizing: border-box; display: grid; place-items: center; height: 20px; padding-bottom: 1px; border-radius: 5px; font: 600 9.5px/1 var(--egg-font); color: var(--egg-ink-3); background: var(--egg-surface); box-shadow: inset 0 0 0 0.5px var(--egg-line-strong), 0 1.5px 0 var(--egg-line-strong); transition: translate 80ms ease, box-shadow 80ms ease, color 80ms ease; }
+.key-cap[data-down] { translate: 0 1px; color: var(--egg-ink); box-shadow: inset 0 0 0 0.5px var(--egg-line-strong), 0 0.5px 0 var(--egg-line-strong); }
+@media not ((hover: hover) and (pointer: fine)) { #ui > .move-keys { display: none; } }

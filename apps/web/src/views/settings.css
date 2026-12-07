@@ -1,0 +1,28 @@
+/* Settings: a side column of three pages, and the page that is open. The sheet keeps one size, so turning a page
+   never moves it; only the page scrolls. */
+
+.sheet[data-wide]:has(.settings) { width: min(880px, calc(100vw - 40px)); height: min(760px, 88vh); }
+.sheet-body:has(> .settings) { flex: 1; overflow: hidden; }
+
+.settings { flex: 1; min-height: 0; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 28px; }
+
+.settings-nav { display: flex; flex-direction: column; gap: 2px; padding-top: 2px; }
+.settings-nav-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 12px; font-size: 14px; font-weight: 500; color: var(--egg-ink-2); cursor: pointer; transition: background 140ms, color 140ms, box-shadow 140ms; }
+.settings-nav-item svg { flex: none; color: var(--egg-ink-3); transition: color 140ms; }
+.settings-nav-item:hover { background: var(--egg-hover); color: var(--egg-ink); }
+.settings-nav-item:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.settings-nav-item[aria-current="page"] { background: var(--egg-surface); color: var(--egg-ink); box-shadow: 0 0 0 0.5px var(--egg-line), 0 2px 8px -2px var(--egg-shadow); }
+.settings-nav-item[aria-current="page"] svg { color: var(--egg-accent); }
+
+.settings-page { min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 2px 6px 8px; animation: settings-page-in 180ms var(--egg-ease); }
+/* Sections on a page are parted by one hairline. */
+.settings-page > .group + .group { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--egg-line); }
+
+@keyframes settings-page-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .settings-page { animation: none; } }
+
+/* On a narrow window the pages are a row above the page. */
+@media (max-width: 680px) {
+  .settings { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
+  .settings-nav { flex-direction: row; overflow-x: auto; }
+}

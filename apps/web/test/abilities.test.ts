@@ -45,7 +45,7 @@ describe("who does what, set before Voice", () => {
     expect(role(base, "cloud", { cloudAgent: "codex" })?.value).toBe("chatgpt");
   });
 
-  it("makes pictures and talks live only with an OpenAI key, whatever the plan", () => {
+  it("makes pictures only with an OpenAI key, and talks live with one or a sign-in that opens it", () => {
     expect(off(base, "pictures")).toEqual({ found: null, made: "Needs an OpenAI key" });
     expect(off(base, "voice")).toEqual({ local: null, live: "Needs an OpenAI key" });
     expect(role({ ...base, ears: "live" }, "voice")?.value).toBe("local");
@@ -53,6 +53,10 @@ describe("who does what, set before Voice", () => {
     expect(role(keyed, "pictures")).toMatchObject({ value: "made", choices: [{ label: "Made and found" }] });
     expect(role(keyed, "voice")).toMatchObject({ value: "live" });
     expect(off(keyed, "voice").live).toBeNull();
+    // A ChatGPT sign-in that opens live voice needs no key.
+    const plan = { ...base, ears: "live" as const, chatgpt: { installed: true, signedIn: true, plan: "Plus", live: true } };
+    expect(role(plan, "voice")).toMatchObject({ value: "live" });
+    expect(off(plan, "voice").live).toBeNull();
   });
 });
 describe("when live voice cannot open", () => {

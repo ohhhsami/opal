@@ -10,7 +10,7 @@ import { post } from "../api.ts";
 import { byWho, Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/answer.ts";
 import { go, setState, talkTo, toast, useStore } from "../state.ts";
-import { allowCloud, decideNudge, dismiss, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
+import { allowCloud, answerable, decideNudge, dismiss, markAnswered, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
 import { CloudAnswers } from "./CloudAnswers.tsx";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
@@ -91,6 +91,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       <header className="waiting-head">
         <span className="egg-pulse" />
         <button type="button" className="egg-bare waiting-who" onClick={open}>{name}</button>
+        {answerable(w) && <button type="button" className="egg-bare waiting-answered" {...k.button("answered")} onClick={() => k.press("answered", () => markAnswered(w))}>Already answered</button>}
         {whole.can && <button type="button" className="egg-icon-button" aria-label={whole.open ? "Show less" : "Show all"} aria-expanded={whole.open} onClick={whole.toggle}><Icon name={whole.open ? "chevron-up" : "chevron-down"} size={14} /></button>}
         {!listed && <button type="button" className="egg-icon-button" aria-label="Dismiss" onClick={() => dismiss(w.key)}><Icon name="x" size={14} /></button>}
       </header>
@@ -142,8 +143,9 @@ function useWaiting(all: boolean): Item[] {
   const messages = useStore((s) => s.messages);
   const nudges = useStore((s) => s.nudges);
   const dismissed = useStore((s) => s.dismissed);
+  const answered = useStore((s) => s.answered);
   const nav = useStore((s) => s.nav);
-  return waitingFor({ proposals, cards, approvals, messages, nudges, dismissed, nav }, Date.now(), all);
+  return waitingFor({ proposals, cards, approvals, messages, nudges, dismissed, answered, nav }, Date.now(), all);
 }
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */

@@ -192,6 +192,7 @@ export function ProposalRow({ p }: { p: Proposal }) {
   return (
     <div className="egg-proposal">
       <ProposalMain p={p} />
+      {rt.answered && <button type="button" className="egg-bare egg-proposal-answered" {...k.button("answered")} onClick={() => k.press("answered", () => rt.answered!(p.id))}>Already answered</button>}
       <button type="button" className="egg-icon-button" aria-label="Decline" {...k.button("no")} onClick={() => k.press("no", () => rt.decide(p.id, false))}><Icon name="x" size={15} /></button>
       {canAlways(p) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => k.press("always", () => rt.decide(p.id, true, undefined, true))}>Always</button>}
       <button type="button" className="egg-icon-button egg-accept" aria-label="Accept" {...k.button("yes")} onClick={() => k.press("yes", () => rt.decide(p.id, true))}><Icon name="check" size={15} /></button>

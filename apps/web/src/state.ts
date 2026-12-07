@@ -89,6 +89,8 @@ export type State = {
   toasts: { id: number; text: string }[];
   /** Things waiting for the owner whose toast was put away. They still wait where they were raised. */
   dismissed: string[];
+  /** Things the owner said they already answered some other way. They go from the toasts and the bell, and nothing is sent. */
+  answered: string[];
   /** The bell is open: everything waiting is listed, put away or not. */
   bell: boolean;
   /** The work in flight is put away: its chips are hidden until its icon in the top bar is pressed again. Kept on this computer. */
@@ -125,7 +127,7 @@ export function hideWork(hidden: boolean): void {
 }
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, showing: [], live: {}, liveVoice: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], bell: asksWaiting(), workHidden: workWasHidden(),
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, showing: [], live: {}, liveVoice: {}, proposals: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], answered: [], bell: asksWaiting(), workHidden: workWasHidden(),
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

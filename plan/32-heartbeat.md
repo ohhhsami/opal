@@ -17,7 +17,7 @@ What this file is: the glance over the whole workspace every 15 minutes, and the
 - When the notes are the same as at the last beat: the look costs nothing.
 - While the owner is talking: for 3 minutes after their last words.
 - While 3 nudges are open.
-- When the owner turned it off: Settings, Model keys, Heartbeat (Off or 15 min). On by default.
+- When the owner turned it off: Settings, Helpers, Work, Heartbeat (Off or 15 min). On by default.
 
 ## Nudges
 

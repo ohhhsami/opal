@@ -56,6 +56,13 @@ async function decide(id: string, accept: boolean, comment?: string, always?: bo
   }
 }
 
+/** The owner answered it some other way: it goes as stale, and no turn follows. One already gone goes quietly. */
+async function answered(id: string): Promise<void> {
+  try { await post(`/api/proposals/${id}/answered`, {}); }
+  catch (e) { if (!(e instanceof ApiError) || e.status !== 404) throw e; }
+  setState((s) => ({ proposals: s.proposals.filter((p) => p.id !== id) }));
+}
+
 export function labelOf(id: string): string {
   const r = records.get(id);
   const c = r && getState().definition.collections[r.collection];
@@ -124,6 +131,7 @@ export function EggProvider({ children, dark, definition: given, quiet }: { chil
     seen: quiet || given ? undefined : (at, said) => { void post("/api/search/seen", { ...at, ...said }).catch(() => undefined); },
     fileUrl: (id) => `/api/files/${encodeURIComponent(id)}`,
     decide: (id, accept, comment, always) => decide(id, accept, comment, always),
+    answered,
   };
   return <Given.Provider value={given ?? null}><RuntimeProvider value={rt}>{children}</RuntimeProvider></Given.Provider>;
 }

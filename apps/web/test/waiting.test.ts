@@ -24,6 +24,13 @@ describe("what gets a toast that stays", () => {
   it("stays away once put away", () => {
     expect(keys({ proposals: [proposal("pr_1"), proposal("pr_2")], cards: [choice], dismissed: ["pr_1", "card_1"], nav: away })).toEqual(["pr_2"]);
   });
+  it("leaves out what the owner already answered, in the bell too", () => {
+    const now = Date.parse("2026-11-25T10:05:00Z");
+    const approvals = { h_coach: [{ id: "ap_1", at: "2026-11-25T10:00:00Z", run: "r1", action: "Send an email", detail: "", expiresAt: "2026-11-25T10:15:00Z", status: "waiting" as const }] };
+    const s = { proposals: [proposal("pr_1")], cards: [choice], approvals, dismissed: [], answered: ["ap_1", "card_1"], nav: away };
+    expect(waitingFor(s, now).map((w) => w.key)).toEqual(["pr_1"]);
+    expect(waitingFor(s, now, true).map((w) => w.key)).toEqual(["pr_1"]);
+  });
   it("shows what a cloud computer asks first, until it runs out of time", () => {
     const now = Date.parse("2026-11-25T10:05:00Z");
     const ask = (id: string, expiresAt: string, status: Approval["status"] = "waiting"): Approval => ({ id, at: "2026-11-25T10:00:00Z", run: "r1", action: "Send an email", detail: "", expiresAt, status });

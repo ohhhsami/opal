@@ -31,7 +31,10 @@ export type Cards = {
   reading(thing: string | null): void;
   /** What the open topic's branches reach to. */
   leaves(): Leaf[];
+  /** The middle of the wall that stands and its size, across and up. Null when nothing stands. */
+  bounds(): Wall | null;
 };
+export type Wall = { centre: THREE.Vector3; width: number; height: number; outward: THREE.Vector3 };
 
 const OPACITY: Record<Tier, [number, number]> = { hero: [0.6, 1], standard: [0.5, 1], hint: [0.4, 0.96], hidden: [0.4, 0.96] };
 /** How thick a card's slab is. */
@@ -148,6 +151,28 @@ export function createCards(ctx: Ctx, active: (cx: number, cz: number) => boolea
     },
 
     leaves: () => [...all.values()].filter((card) => card.wanted).map((card) => ({ base: card.place, elevation: card.elevation })),
+
+    bounds() {
+      const right = new THREE.Vector3(-outward.z, 0, outward.x);
+      let left = Infinity, far = -Infinity, low = Infinity, high = -Infinity;
+      const middle = new THREE.Vector3();
+      let count = 0;
+      for (const card of all.values()) {
+        if (!card.wanted) continue;
+        const along = card.place.dot(right), up = card.place.y + card.elevation;
+        left = Math.min(left, along - card.width / 2);
+        far = Math.max(far, along + card.width / 2);
+        low = Math.min(low, up - card.height / 2);
+        high = Math.max(high, up + card.height / 2);
+        middle.add(card.place);
+        count += 1;
+      }
+      if (count === 0) return null;
+      middle.divideScalar(count);
+      // Level with the wall's own middle across and up, at the depth its cards stand at on average.
+      const centre = middle.addScaledVector(right, (left + far) / 2 - middle.dot(right)).setY((low + high) / 2);
+      return { centre, width: far - left, height: high - low, outward: outward.clone() };
+    },
 
     frame(dt) {
       const eye = ctx.camera.position;

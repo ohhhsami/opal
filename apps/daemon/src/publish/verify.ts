@@ -2,9 +2,10 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Site, VisitorCheck } from "@egg/schema";
 import { chromium } from "playwright-core";
+import { launchHeadless } from "../logins/chrome.ts";
 
 export async function verifyCandidate(url: string, site: Site, check?: VisitorCheck): Promise<void> {
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+  const browser = await launchHeadless(chromium);
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(10_000);

@@ -47,7 +47,7 @@ TypeScript end to end, so the daemon, the app and the cloud half share one schem
 | Cloud | Cloudflare Workers, Durable Objects with the Agents SDK, Sandbox SDK |
 | Assistant brain | A coding agent the user already has. Claude first, through the Claude Agent SDK. Others through the Agent Client Protocol |
 | Voice | OpenAI GPT-Live |
-| Wrapper | Opal.app: Electron, built by `pnpm app`. It runs the daemon of the folder in use (or attaches to one already running) and opens one window on it. A browser still works |
+| Wrapper | Opal.app: Electron, built by `pnpm app`. It runs the daemon of the folder in use (or attaches to one already running) and opens one window on it. `pnpm app --standalone` makes one for another Mac that carries the code and sets itself up ([53-mac-app.md](53-mac-app.md)). A browser still works |
 
 Exact versions, how settled each one is, and the fallbacks are in [16-technology-choices.md](16-technology-choices.md). The primary 3D path needs a Chromium-based browser at version 157 or later.
 

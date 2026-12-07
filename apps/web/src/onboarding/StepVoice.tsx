@@ -5,6 +5,7 @@ import type { EarsSession } from "@egg/voice";
 import { useEffect, useRef, useState } from "react";
 import { openEars } from "../stage/ears.ts";
 import { type Mouth, openMouth, STILL_LOADING, STILL_PREPARING } from "../stage/mouth.ts";
+import { liveOpen } from "./abilities.ts";
 import { KeyBullet } from "./KeyBullet.tsx";
 import { Bullet, type Option, Options } from "./Bullet.tsx";
 import type { StepProps } from "./state.ts";
@@ -130,7 +131,9 @@ function Local({ status, report, level }: StepProps) {
 function Live({ state, refresh, report, level }: StepProps) {
   const { mic, allow } = useMic();
   const [heard, setHeard] = useState(false);
-  const keyed = state.openai;
+  // A ChatGPT sign-in that opens live voice needs no key: the key's line is left out.
+  const bySignIn = !state.openai && !!state.chatgpt.live;
+  const keyed = state.openai || bySignIn;
   const listen = keyed && mic === "ok" && !heard;
 
 
@@ -163,12 +166,12 @@ function Live({ state, refresh, report, level }: StepProps) {
     return () => { gone = true; cancelAnimationFrame(frame); for (const t of stream?.getTracks() ?? []) t.stop(); void audio?.close(); level(0); };
   }, [listen, level]);
 
-  const count = (keyed ? 1 : 0) + (mic === "ok" ? 1 : 0) + (heard ? 1 : 0);
-  useEffect(() => report(count / 3), [count, report]);
+  const count = (keyed && !bySignIn ? 1 : 0) + (mic === "ok" ? 1 : 0) + (heard ? 1 : 0);
+  useEffect(() => report(count / (bySignIn ? 2 : 3)), [count, bySignIn, report]);
 
   return (
     <ul className="onb-bullets">
-      <KeyBullet maker="openai" keyed={keyed} refresh={refresh} text="Paste your OpenAI key." open />
+      {!bySignIn && <KeyBullet maker="openai" keyed={keyed} refresh={refresh} text="Paste your OpenAI key." open />}
       <MicBullet mic={mic} allow={allow} wait={!keyed} />
       <Bullet glyph="wave" state={heard ? "done" : listen ? "active" : "idle"} text="Say hello." note={heard ? "Heard" : listen ? "Listening" : null} />
     </ul>
@@ -178,7 +181,7 @@ function Live({ state, refresh, report, level }: StepProps) {
 export function StepVoice(props: StepProps) {
   const { state, choose } = props;
   useEffect(() => {
-    if (!defaulted && !state.openai && state.ears === "live") void choose({ ears: "local" }).catch(() => undefined);
+    if (!defaulted && !liveOpen(state) && state.ears === "live") void choose({ ears: "local" }).catch(() => undefined);
     defaulted = true;
   }, []);
   return (

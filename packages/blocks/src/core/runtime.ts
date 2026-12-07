@@ -39,6 +39,8 @@ export type EggRuntime = {
   proposals: Proposal[];
   /** `always`: accept, and stop being asked about this kind of thing by that hatchling. */
   decide: (id: string, accept: boolean, comment?: string, always?: boolean) => Promise<void>;
+  /** The owner answered it some other way: it goes, and nothing reaches the hatchling. */
+  answered?: (id: string) => Promise<void>;
   growth: Record<string, GrowthRecord>;
   activity: Record<string, string | null>;
   toast: (text: string) => void;

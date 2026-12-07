@@ -3,13 +3,14 @@
 // Chrome on this computer opens the thing's own files at their address and the picture goes up beside them.
 import type { Site } from "@egg/schema";
 import type { Services } from "../services.ts";
+import { launchHeadless } from "../logins/chrome.ts";
 
 export const THUMB = { width: 1280, height: 800, scale: 0.5, quality: 82, settleMs: 1400 } as const;
 
 /** Opens an address and returns a JPEG of it. */
 export async function snap(url: string, signal?: AbortSignal): Promise<Buffer> {
   const { chromium } = await import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+  const browser = await launchHeadless(chromium);
   const stop = () => void browser.close().catch(() => undefined);
   signal?.addEventListener("abort", stop, { once: true });
   try {

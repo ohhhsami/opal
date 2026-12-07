@@ -1,6 +1,7 @@
 // A website page as Chrome renders it, read behind the scenes: for a page whose words are written by its scripts
 // and so are not in its file. No model reads it; the page is loaded and its text taken (plan/02-data-model.md).
 import { READ_PAGE, type SeenPage } from "@egg/schema";
+import { launchHeadless } from "../logins/chrome.ts";
 
 /** Reads one page of a website from the daemon's own address, or null when Chrome is not there or the page fails. */
 export function siteReader(port: number, host: string): (site: string, file: string) => Promise<SeenPage | null> {
@@ -9,7 +10,7 @@ export function siteReader(port: number, host: string): (site: string, file: str
     let browser: import("playwright-core").Browser | null = null;
     try {
       const { chromium } = await import("playwright-core");
-      browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+      browser = await launchHeadless(chromium);
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 }).catch(() => undefined);
       const read = await page.evaluate(`(${READ_PAGE})()`) as Omit<SeenPage, "file">;

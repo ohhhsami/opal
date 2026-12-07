@@ -43,7 +43,7 @@ Three cards, one chosen. No card is called best: each says one strength and one 
 - The pop-up shuts itself when the program ends signed in. Shut by hand, Opal asks who is signed in again.
 - "Opal answers" asks the signed-in agent for one word. A failure shows the agent's own reason and Try again.
 - **Which plan** (the owner, 2026-12-07). Claude's comes from `claude auth status`, ChatGPT's from Codex's own app server (`account/read`, file 28). Claude Free has no Claude Code: its bullet fails with "Needs Pro or Max" and Switch, and it is never chosen first. ChatGPT Free and Go are allowed, marked Small limits.
-- **Who does what** (the owner, 2026-12-07). Next, with all three bullets done, turns the step to a row per role in place of the cards and bullets, still Model and the same bead; Next again goes to Voice, Back to the bullets. Each row is set there: Thinking (Claude, ChatGPT or API, with the plan under it and Small limits on ChatGPT Free and Go; one not signed in on this Mac, API with no key, or Claude Free, cannot be picked), At a limit (the other maker, if signed in, or Wait; not on API), Cloud (Claude, one token for all, or ChatGPT, signing in on each; the chosen model's maker until set), Pictures (Found, or Made too) and Voice (On this Mac or Live). Made pictures and live voice come from an OpenAI key whatever the plan: keys go in the API card's boxes only (the owner, 2026-12-07), never under Claude or ChatGPT; without an OpenAI key Made too and Live cannot be picked. Thinking and Voice save as the cards do; At a limit and Cloud save to Settings. A voice picked here stands on the Voice step. In the rehearsal nothing is saved. `abilities.ts`, `Abilities.tsx`, `KeyBullet.tsx` (the voice step's key bullet too).
+- **Who does what** (the owner, 2026-12-07). Next, with all three bullets done, turns the step to a row per role in place of the cards and bullets, still Model and the same bead; Next again goes to Voice, Back to the bullets. Each row is set there: Thinking (Claude, ChatGPT or API, with the plan under it and Small limits on ChatGPT Free and Go; one not signed in on this Mac, API with no key, or Claude Free, cannot be picked), At a limit (the other maker, if signed in, or Wait; not on API), Cloud (Claude, one token for all, or ChatGPT, signing in on each; the chosen model's maker until set), Pictures (Found, or Made too) and Voice (On this Mac or Live). Made pictures come from an OpenAI key whatever the plan, and live voice too unless the ChatGPT sign-in opens it (`chatgpt.live`, [28-cloud-sign-in.md](28-cloud-sign-in.md)): keys go in the API card's boxes only (the owner, 2026-12-07), never under Claude or ChatGPT; without an OpenAI key Made too cannot be picked, nor Live unless the sign-in opens it. Thinking and Voice save as the cards do; At a limit and Cloud save to Settings. A voice picked here stands on the Voice step. In the rehearsal nothing is saved. `abilities.ts`, `Abilities.tsx`, `KeyBullet.tsx` (the voice step's key bullet too).
 
 ### Voice
 
@@ -52,9 +52,9 @@ Two cards, the same way.
 | Card | Strength | Price |
 |---|---|---|
 | On this Mac | Private, nothing to pay | A download first |
-| GPT-Live | Most natural, talks live | OpenAI key, paid by use |
+| GPT-Live | Most natural, talks live | OpenAI key, paid by use; or the ChatGPT plan, when it opens live voice |
 
-- With no OpenAI key saved, On this Mac is chosen.
+- With no OpenAI key saved, and a sign-in that does not open live voice, On this Mac is chosen. When the sign-in opens it, GPT-Live has no key bullet.
 - The key is asked of OpenAI itself (`GET /v1/models`) before it is kept. A value that is not shaped like a key is refused on the Mac and sent nowhere.
 - The scene's light follows the microphone and Opal's voice.
 
@@ -145,7 +145,7 @@ When one of Connections' four becomes connected, Opal shows what it is for, once
 
 ## Not in setup
 
-- The Decision API ([05-agent-runtime.md](05-agent-runtime.md)): Settings, Model keys. Judges fall back to their callers' own rules until one is chosen.
+- The Decision API ([05-agent-runtime.md](05-agent-runtime.md)): Settings, Helpers, Model keys. Judges fall back to their callers' own rules until one is chosen.
 - Budgets, the Claude token for cloud assistants, phone calls: Settings.
 
 ## Proven, and not

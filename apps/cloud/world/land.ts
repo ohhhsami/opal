@@ -5,9 +5,9 @@ import type { CellRange, WorldPillar, WorldStream, WorldTag, WorldThing } from "
 import { WORLD } from "@egg/schema/world";
 import { getStream } from "./api.ts";
 import { createBranches } from "./branches.ts";
-import { createCards } from "./cards.ts";
-import { CAMERA, clamp } from "./config.ts";
-import type { Ctx, Events } from "./ctx.ts";
+import { createCards, type Wall } from "./cards.ts";
+import { CAMERA, VIEW, clamp } from "./config.ts";
+import type { Ctx, Events, View } from "./ctx.ts";
 import { createPillars } from "./pillars.ts";
 import { within } from "./standing.ts";
 import { createTopics } from "./tags.ts";
@@ -185,23 +185,29 @@ export function init(ctx: Ctx): void {
     if (openId === thing.tag) fan();
   }
 
-  /** A click on a topic opens it and comes up close, or closes it when it is the open one. */
+  /** A click on a topic opens it and stands back to see its wall whole, or closes it when it is the open one. */
   function pickTopic(tag: WorldTag): void {
     const wasOpen = openId === tag.id;
     ctx.use.fly?.letGo();
     if (wasOpen) { open(null); return; }
     open(tag.id);
     const at = topics.at(tag.id) ?? new THREE.Vector3(tag.x, tag.y, tag.z);
-    const me = ctx.me;
-    let dx = at.x - me.pos.x;
-    let dz = at.z - me.pos.z;
-    const far = Math.hypot(dx, dz);
-    if (far < 0.01) { dx = -Math.sin(me.yaw); dz = -Math.cos(me.yaw); } else { dx /= far; dz /= far; }
-    // Stop short of the topic on the side come from, feet level with it, the view a little below and looking up.
-    const back = clamp(tag.orbit * 0.32 + 10, 12, 18);
-    const view = { x: at.x - dx * back, y: clamp(at.y, CAMERA.minY, CAMERA.maxY), z: at.z - dz * back, yaw: Math.atan2(-dx, -dz), pitch: 0.16, radius: 20 };
+    const wall = cards.bounds();
+    const view = wallView(wall ?? { centre: at, width: 24, height: 16, outward: outwardOf(tag, pillarOf.get(tag.pillar)) }, ctx.camera.aspect || 16 / 10);
     void ctx.use.fly?.to(view, 900);
+    // Its cards were not here yet: once they are, and the person is still where they were taken, the view fits them.
+    refit = wall ? null : { tag: tag.id, view, until: ctx.t + 8 };
     load(view.x, view.z).catch(() => undefined);
+  }
+
+  let refit: { tag: string; view: View; until: number } | null = null;
+  function fitLate(): void {
+    if (!refit || ctx.use.fly?.busy()) return;
+    const wall = cards.bounds();
+    if (openId !== refit.tag || ctx.t > refit.until || Math.hypot(ctx.me.pos.x - refit.view.x, ctx.me.pos.z - refit.view.z) > 1) { refit = null; return; }
+    if (!wall) return;
+    refit = null;
+    void ctx.use.fly?.to(wallView(wall, ctx.camera.aspect || 16 / 10), 700);
   }
 
   ctx.use.land = {
@@ -230,5 +236,36 @@ export function init(ctx: Ctx): void {
     pillars.frame(dt, t);
     topics.frame(dt, t);
     cards.frame(dt, t);
+    fitLate();
   });
+}
+
+/** Of the view's height, how much the wall takes, and how far above the middle its own middle is: the person stands below it. */
+const FIT = { tall: 0.5, wide: 0.78, lift: 0.3, pitch: 0.06 } as const;
+
+/**
+ * Where to stand to see a topic's wall whole: out in front of it, the wall a little above the middle of the view and
+ * the person small below it, never close enough to fill the picture.
+ */
+export function wallView(wall: Wall, aspect: number): View {
+  const tan = Math.tan(((CAMERA.fov / 2) * Math.PI) / 180);
+  const away = Math.max(64, wall.height / (2 * FIT.tall * tan), wall.width / (2 * FIT.wide * tan * aspect));
+  const radius = clamp(away * 0.55, 36, 48);
+  const off = Math.atan(FIT.lift * tan);
+  const o = wall.outward;
+  // Looking a little up at the wall. A wall too low for that, with the person on the ground, is looked down at.
+  let pitch: number = FIT.pitch;
+  let eyeY = wall.centre.y - away * Math.tan(pitch + off);
+  for (let i = 0; i < 3 && eyeY + Math.sin(pitch) * radius - VIEW.lookHeight < CAMERA.minY; i += 1) {
+    eyeY = CAMERA.minY + VIEW.lookHeight - Math.sin(pitch) * radius;
+    pitch = clamp(Math.atan((wall.centre.y - eyeY) / away) - off, CAMERA.pitchMin, CAMERA.pitchMax);
+  }
+  const eye = new THREE.Vector3(wall.centre.x + o.x * away, eyeY, wall.centre.z + o.z * away);
+  const yaw = Math.atan2(o.x, o.z);
+  const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+  // The view circles a point over the person's head (player.ts): stand so that point is on the way to the wall.
+  return {
+    x: eye.x - sy * cp * radius, y: clamp(eye.y + sp * radius - VIEW.lookHeight, CAMERA.minY, CAMERA.maxY), z: eye.z - cy * cp * radius,
+    yaw, pitch, radius,
+  };
 }

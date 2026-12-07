@@ -6,7 +6,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Browser, BrowserContext } from "playwright-core";
+import type { Browser, BrowserContext, BrowserType } from "playwright-core";
 
 const APP = "Google Chrome.app/Contents/MacOS/Google Chrome";
 const PLACES = [join("/Applications", APP), join(homedir(), "Applications", APP)];
@@ -18,6 +18,12 @@ export function chromePath(): string | null {
   const own = process.env.EGG_LOGINS_CHROME;
   if (own) return existsSync(own) ? own : null;
   return PLACES.find((p) => existsSync(p)) ?? null;
+}
+
+/** Chrome without a window, for the pages Opal renders: this Mac's Chrome wherever it is, else Playwright's own. */
+export function launchHeadless(chromium: BrowserType): Promise<Browser> {
+  const path = chromePath();
+  return chromium.launch({ ...(path ? { executablePath: path } : { channel: "chrome" }), headless: true }).catch(() => chromium.launch({ headless: true }));
 }
 
 /** The sign-in window. `exited` settles when Chrome has quit, by the owner or by `quit`. */

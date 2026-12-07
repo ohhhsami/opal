@@ -21,6 +21,12 @@ describe("answering what waits", () => {
     expect(b).toBe(a);
   });
 
+  it("one the owner already answered elsewhere goes as stale, and no answer follows it", async () => {
+    const { s, p } = await withQuestion();
+    expect((await s.proposals.withdraw(p.id))?.status).toBe("stale");
+    await expect(answerProposal(s, p.id, true)).rejects.toMatchObject({ status: 409, message: "This no longer applies" });
+  });
+
   it("one answered before, or gone, says so", async () => {
     const { s, p } = await withQuestion();
     await answerProposal(s, p.id, false);

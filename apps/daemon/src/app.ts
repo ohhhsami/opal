@@ -8,6 +8,7 @@ import { basename, join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
 import { codexSignIn } from "./runs/codex-sign-in.ts";
+import { codexLive, codexLiveNow } from "./runs/codex-live.ts";
 import { chiefModel } from "./runs/models.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
@@ -57,6 +58,9 @@ export class App {
     const settings = loadSettings();
     const decision = decisionStatus(keys);
     const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
+    const chatgpt = (await codexSignIn()) === "chatgpt";
+    // Whether the ChatGPT sign-in opens live voice is asked in the background, and told once known.
+    if (chatgpt && !keys.openai) void codexLive();
     return {
       egg: this.services?.egg.name ?? null,
       ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
@@ -65,7 +69,7 @@ export class App {
       onboarding: !!settings.onboarding,
       agent: { name: driver.name, ...(await driver.available()) },
       decision,
-      keys: { voice: !!keys.openai, judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt: (await codexSignIn()) === "chatgpt" },
+      keys: { voice: !!keys.openai || (chatgpt && codexLiveNow()), judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt },
       // What cloud hatchlings think with, and how setting the cloud up is going.
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),

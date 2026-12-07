@@ -62,15 +62,18 @@ export function bands(which: "mic" | "out", into: Float32Array): void {
 // passes on the difference, told apart by whether the voice was conversing or standing by, a few times a minute.
 const onPage = () => { const n = getState().nav; return n.room ? null : n.page; };
 let heard = 0;
+/** Through Codex on the ChatGPT sign-in: the seconds are on the plan. */
+let onPlan = false;
 const owed = { live: 0, standby: 0 };
 function settle(): void {
   for (const mode of ["live", "standby"] as const) {
     const seconds = owed[mode];
     owed[mode] = 0;
-    if (seconds > 0) void post("/api/spend", { kind: "voice", seconds, standby: mode === "standby", page: onPage() }).catch(() => undefined);
+    if (seconds > 0) void post("/api/spend", { kind: "voice", seconds, standby: mode === "standby", page: onPage(), ...(onPlan ? { plan: true } : {}) }).catch(() => undefined);
   }
 }
-function meter(seconds: number): void {
+function meter(seconds: number, plan = false): void {
+  if (plan !== onPlan) { settle(); onPlan = plan; }
   // A new session counts from nothing again.
   if (seconds < heard) heard = 0;
   owed[voice.status === "standby" ? "standby" : "live"] += seconds - heard;
@@ -368,7 +371,7 @@ export async function startVoice(): Promise<void> {
   try {
     const opened = await connectGptLive({
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: (name, args) => mine === gen ? hosted.tool(name, args) : Promise.reject(new Error("Voice session ended")), resume: recent,
-      onUsage: (u) => meter(u.seconds),
+      onUsage: (u) => meter(u.seconds, !!u.plan),
       onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),
       onEvent: (e: VoiceEvent) => {
         if (mine !== gen) return;

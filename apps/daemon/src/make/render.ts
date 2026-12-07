@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { launchHeadless } from "../logins/chrome.ts";
 
 export type RenderOptions = { to: RenderFormat; out: string; width?: number; height?: number; seconds?: number; fps?: number; fullPage?: boolean; signal?: AbortSignal };
 
@@ -47,7 +48,7 @@ export async function renderHtml(htmlPath: string, o: RenderOptions): Promise<vo
   const height = clamp(o.height, 200, 3840, video ? 1080 : 800);
   const ffmpeg = video ? ffmpegPath() : null;
   if (video && !ffmpeg) throw new Error("ffmpeg is missing");
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+  const browser = await launchHeadless(chromium);
   const stop = () => void browser.close().catch(() => undefined);
   o.signal?.addEventListener("abort", stop, { once: true });
   try {

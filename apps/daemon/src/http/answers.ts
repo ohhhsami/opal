@@ -38,6 +38,12 @@ export function answerRoutes(r: Router, s: () => Services): void {
     const b = await c.body<{ accept: boolean; comment?: string; always?: boolean }>();
     return answerProposal(s(), c.params.id!, !!b.accept, b.comment, !!b.always);
   });
+  // The owner answered it some other way: it goes, and nothing reaches the hatchling.
+  r.post("/api/proposals/:id/answered", async (c) => {
+    const p = await s().proposals.withdraw(c.params.id!);
+    if (!p) throw new HttpError(404, GONE);
+    return p;
+  });
 }
 
 /** What a cloud computer asks, answered. The list is looked at again whatever came of it, so the page catches up. */

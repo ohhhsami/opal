@@ -20,6 +20,7 @@ import { ChatgptRow } from "./ChatgptRow.tsx";
 import { People } from "./People.tsx";
 import { Sheet } from "./overlays.tsx";
 import { TerminalView } from "./TerminalView.tsx";
+import "./settings.css";
 
 const name = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** A model id as a person says it: claude-opus-5-5 is Opus 5.5. Anything else stays as it is. */
@@ -76,10 +77,21 @@ function ClaudeToken({ saved, onSave }: { saved: boolean; onSave: (token: string
   );
 }
 
+/** Settings is three pages, one at a time, picked from a side column. The page last open opens again. */
+const PAGES = [
+  { id: "general", label: "General", icon: "settings" },
+  { id: "helpers", label: "Helpers", icon: "bot" },
+  { id: "look", label: "Look", icon: "sun-moon" },
+] as const;
+type Page = (typeof PAGES)[number]["id"];
+let lastPage: Page = "general";
+
 export function Settings({ status, onStatus }: { status: Status; onStatus: (s: Status) => void }) {
   const rt = useEgg();
   const egg = rt.definition.egg;
   const hands = useStore((s) => s.hands);
+  const [page, setPage] = useState<Page>(lastPage);
+  const turn = (p: Page) => { lastPage = p; setPage(p); };
   const [open, setOpen] = useState<null | "openai" | "anthropic" | "decision">(null);
   const [key, setKey] = useState("");
   const [chatgpt, setChatgpt] = useState(false);
@@ -135,7 +147,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     hold("cloudAgent", agent, () => send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each helper in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }));
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
-  const hears = (ears: "live" | "local") => hold("ears", ears, () => send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || !!status.keys.openai, speaks: st.speaks ?? null }); voiceChanged(); }));
+  const hears = (ears: "live" | "local") => hold("ears", ears, () => send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || status.keys.voice, speaks: st.speaks ?? null }); voiceChanged(); }));
   const talks = (on: boolean) => hold("speaks", on ? "on" : "off", () => send({ settings: { speaks: on } }).then((st) => { setState({ speaks: on ? st.speaks ?? null : null }); voiceChanged(); }));
   const keyRow = (id: "openai" | "anthropic", label: string) => (
     <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
@@ -149,41 +161,15 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     </Link>
   );
 
-  return (
-    <Sheet title="Settings" wide>
+  const sections: Record<Page, ReactNode> = {
+    general: <>
       <section className="group">
-        <h3 className="group-name">Look</h3>
-        <Look looks={looks} busy={themeBusy} waiting={waiting} onTheme={theme} />
-      </section>
-
-      <section className="group">
-        <h3 className="group-name">Model keys</h3>
-        {keyRow("openai", "OpenAI")}
-        {keyRow("anthropic", "Anthropic")}
-        <Link icon="key-round" label="Decision API" state={DECISION_APIS[status.decision.provider] + (status.keys.judge ? " · Key saved" : " · No key")} ok={status.keys.judge || null}
-          action={open === "decision" ? undefined : "Configure"} onAction={() => { setKey(""); setOpen("decision"); }}>
-          {open === "decision" && <DecisionForm saved={status.decision} onCancel={shut} onSave={async input => {
-            onStatus(await post<Status>("/api/settings/decision", input)); shut(); toast("Saved");
-          }} />}
-        </Link>
-        <ClaudeToken saved={!!status.keys.claudeToken} onSave={async (claudeToken, said) => { await send({ keys: { claudeToken } }, said); }} />
-        <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
-        <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={shown("budget", status.budget ? "on" : "off")} busy={holding("budget")} onPick={(v) => hold("budget", v, () => send({ settings: { budget: v === "on" } }))} /></Field>
-        <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={shown("heartbeat", status.heartbeat === false ? "off" : "on")} busy={holding("heartbeat")} onPick={(v) => hold("heartbeat", v, () => send({ settings: { heartbeat: v === "on" } }))} /></Field>
-        <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={shown("polish", status.polish === false ? "off" : "on")} busy={holding("polish")} onPick={(v) => hold("polish", v, () => send({ settings: { polish: v === "on" } }))} /></Field>
-      </section>
-
-      <section className="group">
-        <h3 className="group-name">Connections</h3>
+        <h3 className="group-name">Voice</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={shown("ears", status.ears ?? "live")} busy={holding("ears")} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={shown("speaks", status.speaks ? "on" : "off")} busy={holding("speaks")} onPick={(v) => talks(v === "on")} /></Field>}
-        <Field label="Coding agent"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={shown("agent", status.agent.name === "codex" ? "codex" : "claude")} busy={holding("agent")} onPick={(agent) => hold("agent", agent, () => send({ settings: { agent } }, "Saved"))} /></Field>
-        <WorldModelRow saved={status.worldModel ?? null} onSave={worldModel => send({ settings: { worldModel } })} />
-        {family && <Field label="Opal"><Seg options={TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))} value={shown("thinker", isTier(status.models.thinker) ? status.models.thinker : "high")} busy={holding("thinker")} onPick={(thinker) => hold("thinker", thinker, () => pickModel({ thinker }))} /></Field>}
-        {family && <Field label="Helpers"><Seg options={[{ id: "auto" as const, label: "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={shown("helper", isTier(status.models.helper) ? status.models.helper : "auto")} busy={holding("helper")} onPick={(helper) => hold("helper", helper, () => pickModel({ helper: helper === "auto" ? null : helper }))} /></Field>}
-        {family && <Field label="On a limit"><Seg options={[{ id: "same", label: "Same brain" }, { id: "any", label: "Any brain" }] as const} value={shown("otherBrain", status.otherBrain === false ? "same" : "any")} busy={holding("otherBrain")} onPick={(v) => hold("otherBrain", v, () => send({ settings: { otherBrain: v === "any" } }))} /></Field>}
-        {!!status.limits?.length && <Field label="Limited"><span className="egg-ink-2">{status.limits.map((l) => `${VENDORS.find((v) => v.family === l.scope)?.name ?? name(l.scope)} until ${until(l.until)}`).join(", ")}</span></Field>}
-        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Detected") : status.thinker ? modelName(status.thinker) : "Detected") : status.agent.detail || "Not found"} ok={status.agent.ok} />
+      </section>
+      <section className="group">
+        <h3 className="group-name">Connections</h3>
         <AccountRow />
         <Link icon="cloud" label="Cloud"
           state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Configured" : "Not set up"}
@@ -204,6 +190,56 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Logins />
         <Link icon="hand" label="Hands" state={hands ? "On" : "Off"} ok={hands ? true : null} action="Set up" onAction={() => go({ overlay: "hands" })} />
       </section>
+    </>,
+    helpers: <>
+      <section className="group">
+        <h3 className="group-name">Work</h3>
+        <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={shown("budget", status.budget ? "on" : "off")} busy={holding("budget")} onPick={(v) => hold("budget", v, () => send({ settings: { budget: v === "on" } }))} /></Field>
+        <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={shown("heartbeat", status.heartbeat === false ? "off" : "on")} busy={holding("heartbeat")} onPick={(v) => hold("heartbeat", v, () => send({ settings: { heartbeat: v === "on" } }))} /></Field>
+        <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={shown("polish", status.polish === false ? "off" : "on")} busy={holding("polish")} onPick={(v) => hold("polish", v, () => send({ settings: { polish: v === "on" } }))} /></Field>
+      </section>
+      <section className="group">
+        <h3 className="group-name">Connections</h3>
+        <Link icon="bot" label={name(status.agent.name)} state={status.agent.ok ? (status.agent.name === "codex" ? (status.keys.chatgpt ? "ChatGPT subscription" : "Detected") : status.thinker ? modelName(status.thinker) : "Detected") : status.agent.detail || "Not found"} ok={status.agent.ok} />
+        <ClaudeToken saved={!!status.keys.claudeToken} onSave={async (claudeToken, said) => { await send({ keys: { claudeToken } }, said); }} />
+        <ChatgptRow mac={!!status.keys.chatgpt} open={chatgpt} onOpen={setChatgpt} onStatus={onStatus} />
+        <WorldModelRow saved={status.worldModel ?? null} onSave={worldModel => send({ settings: { worldModel } })} />
+      </section>
+      <section className="group">
+        <h3 className="group-name">Models</h3>
+        <Field label="Coding agent"><Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "Codex" }] as const} value={shown("agent", status.agent.name === "codex" ? "codex" : "claude")} busy={holding("agent")} onPick={(agent) => hold("agent", agent, () => send({ settings: { agent } }, "Saved"))} /></Field>
+        {family && <Field label="Opal"><Seg options={TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))} value={shown("thinker", isTier(status.models.thinker) ? status.models.thinker : "high")} busy={holding("thinker")} onPick={(thinker) => hold("thinker", thinker, () => pickModel({ thinker }))} /></Field>}
+        {family && <Field label="Helpers"><Seg options={[{ id: "auto" as const, label: "By the work" }, ...TIERS.map((t) => ({ id: t, label: TIER_NAMES[family][t] }))]} value={shown("helper", isTier(status.models.helper) ? status.models.helper : "auto")} busy={holding("helper")} onPick={(helper) => hold("helper", helper, () => pickModel({ helper: helper === "auto" ? null : helper }))} /></Field>}
+        {family && <Field label="On a limit"><Seg options={[{ id: "same", label: "Same brain" }, { id: "any", label: "Any brain" }] as const} value={shown("otherBrain", status.otherBrain === false ? "same" : "any")} busy={holding("otherBrain")} onPick={(v) => hold("otherBrain", v, () => send({ settings: { otherBrain: v === "any" } }))} /></Field>}
+        {!!status.limits?.length && <Field label="Limited"><span className="egg-ink-2">{status.limits.map((l) => `${VENDORS.find((v) => v.family === l.scope)?.name ?? name(l.scope)} until ${until(l.until)}`).join(", ")}</span></Field>}
+      </section>
+      <section className="group">
+        <h3 className="group-name">Model keys</h3>
+        {keyRow("openai", "OpenAI")}
+        {keyRow("anthropic", "Anthropic")}
+        <Link icon="key-round" label="Decision API" state={DECISION_APIS[status.decision.provider] + (status.keys.judge ? " · Key saved" : " · No key")} ok={status.keys.judge || null}
+          action={open === "decision" ? undefined : "Configure"} onAction={() => { setKey(""); setOpen("decision"); }}>
+          {open === "decision" && <DecisionForm saved={status.decision} onCancel={shut} onSave={async input => {
+            onStatus(await post<Status>("/api/settings/decision", input)); shut(); toast("Saved");
+          }} />}
+        </Link>
+      </section>
+    </>,
+    look: <section className="group"><Look looks={looks} busy={themeBusy} waiting={waiting} onTheme={theme} /></section>,
+  };
+
+  return (
+    <Sheet title="Settings" wide>
+      <div className="settings">
+        <nav className="settings-nav" aria-label="Settings">
+          {PAGES.map((p) => (
+            <button key={p.id} type="button" className="settings-nav-item" aria-current={page === p.id ? "page" : undefined} onClick={() => turn(p.id)}>
+              <Icon name={p.icon} size={16} /><span>{p.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="settings-page" key={page}>{sections[page]}</div>
+      </div>
     </Sheet>
   );
 }

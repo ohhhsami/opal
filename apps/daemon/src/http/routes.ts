@@ -31,6 +31,8 @@ import { voiceCue } from "../voice/cue.ts";
 import { heardLine, spokenTurn } from "../voice/turn.ts";
 import { voiceTopic } from "../voice/topic.ts";
 import { createVoiceSession } from "../voice/session.ts";
+import { codexVoicePoll, codexVoiceText, stopCodexVoice, type Said, type ToolAnswer } from "../voice/codex-voice.ts";
+import { codexLiveNow } from "../runs/codex-live.ts";
 import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
@@ -110,7 +112,7 @@ export function routes(r: Router, app: App): void {
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.inView(),
-      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai, ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
+      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai || codexLiveNow(), ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
     };
   });
 
@@ -337,16 +339,21 @@ export function routes(r: Router, app: App): void {
   });
   r.post("/api/voice/heard/:id", c => heardLine(s(), c.params.id!));
   r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
+  // Live voice through Codex: the page runs the tools Codex calls, answers here, and waits for the next.
+  r.post("/api/voice/codex/:id", async (c) => { const b = await c.body<{ answers?: ToolAnswer[] }>().catch(() => ({} as { answers?: ToolAnswer[] })); return codexVoicePoll(c.params.id!, Array.isArray(b.answers) ? b.answers : []); });
+  r.post("/api/voice/codex/:id/text", async (c) => ({ ok: await codexVoiceText(c.params.id!, await c.body<Said>()).catch(() => false) }));
+  r.post("/api/voice/codex/:id/stop", (c) => { stopCodexVoice(c.params.id!); return { ok: true }; });
 
   // What the egg has used. The voice and its drawer run in the page, so the page tells what they used: seconds
-  // of voice, or the drawer's tokens. Both are paid for by the OpenAI key, and belong to the module on screen.
+  // of voice, or the drawer's tokens. Both are paid for by the OpenAI key, or by the ChatGPT plan when the voice runs
+  // through Codex, and belong to the module on screen.
   r.get("/api/spend", (c) => { const p = c.query.get("period") as SpendPeriod; return s().spend.report(SPEND_PERIODS.includes(p) ? p : "week"); });
   r.post("/api/spend", async (c) => {
-    const b = await c.body<{ kind?: string; seconds?: number; standby?: boolean; model?: string; input?: number; output?: number; cached?: number; page?: string | null }>();
+    const b = await c.body<{ kind?: string; seconds?: number; standby?: boolean; plan?: boolean; model?: string; input?: number; output?: number; cached?: number; page?: string | null }>();
     const page = b.page ? egg().definition.pages[b.page] : undefined;
     const where = { hatchling: "h_first", module: (page && pageModule(egg().definition, page)) ?? null, billed: "key" as const };
     const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Number(v) || 0));
-    if (b.kind === "voice") { const seconds = n(b.seconds, 3600); s().spend.add({ ...where, kind: "voice", model: s().settings.models.voice, seconds, usd: voicePrice(seconds, !!b.standby) }); }
+    if (b.kind === "voice") { const seconds = n(b.seconds, 3600); s().spend.add({ ...where, kind: "voice", model: s().settings.models.voice, seconds, usd: voicePrice(seconds, !!b.standby), ...(b.plan ? { billed: "plan" as const } : {}) }); }
     else if (b.kind === "canvas") { const cached = n(b.cached, 1e7); s().spend.add({ ...where, kind: "canvas", model: String(b.model || s().settings.models.drawer).slice(0, 60), input: Math.max(0, n(b.input, 1e7) - cached), output: n(b.output, 1e7), cacheRead: cached }); }
     else throw new HttpError(400, "Unknown use");
   });

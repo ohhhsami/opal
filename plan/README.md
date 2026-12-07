@@ -68,6 +68,7 @@ Do not read every file for every task.
 | [50-shared-reach.md](50-shared-reach.md) | Chat apps and apps with no Cloudflare of one's own: a copy's key and its own hub on the shared worker, nothing asked until something is kept, what stays on one's own cloud | E8, E15, E16 |
 | [51-personality.md](51-personality.md) | How a helper comes across: 111 personalities written like real people, twelve of them a set habit each, the one that goes with its body, words the owner can rewrite, the voice that follows, none for Opal. A story for every built-in body. Talking to those simulated in the world, who answer in character on the owner's model; Nearby, with a chat thread with, or following, someone near | E7, E10, E14, E16 |
 | [52-private-links.md](52-private-links.md) | Seeing Opal or a helper's screen from a card in the chat: a link on the owner's worker for one browser and 5 minutes, relayed to the Mac, destroyed on Done | E8, E15, E16 |
+| [53-mac-app.md](53-mac-app.md) | Opal.app for another Mac: one zip, the code inside it, a first run that fetches the newest Node, pnpm, git, Chrome and the packages behind one bar. The same check before Opal.command starts | E15, E16 |
 | [Personal workspace handoff](personal-workspace/README.md) | Personal views, recurring care, Live, mixed folders, helper coordination, Mermaid diagrams and staging acceptance checks | E1, E2, E3, E4, E5, E7, E8, E9, E16, E17, E18 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 

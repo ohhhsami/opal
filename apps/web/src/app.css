@@ -238,6 +238,8 @@ button.rail-name:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
 .caption[data-draft] { opacity: 0.7; }
 /* A reply the user is talking over: held where it was. */
 .caption[data-held], .bubble[data-held] { opacity: 0.35; }
+/* What a helper is doing shows only while the bar is hovered. */
+.chrome-talk:not(:has(.talk:hover)) > .captions .egg-activity-line { display: none; }
 .captions .egg-activity-line { pointer-events: none; padding: 4px 12px; border-radius: 12px; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(14px); }
 /* Over a website or a file filling the screen, what is above the line fades out. News brings it back for a while,
    and so does resting on the line; what is shown stays while it is rested on (stage/quiet.ts). */

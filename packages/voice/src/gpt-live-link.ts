@@ -31,6 +31,10 @@ export type ServerEvent = { type: string; [key: string]: unknown };
 
 export type Link = {
   sessionId: string;
+  /** "codex" when the daemon opened it through Codex on the ChatGPT sign-in. Its tools then come by `calls`. */
+  via?: "codex";
+  /** Where the page answers Codex's tool calls and waits for the next. */
+  calls?: string;
   mic: StreamLike;
   remote(): StreamLike | null;
   /** False when the channel is not open. */
@@ -121,6 +125,9 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
       else waiting.push(message);
     });
     channel.addEventListener("close", () => drop("connection_lost"));
+    let channelOpen = false;
+    let onOpen: (() => void) | null = null;
+    channel.addEventListener("open", () => { channelOpen = true; onOpen?.(); });
 
     await pc.setLocalDescription(await pc.createOffer());
     await iceComplete(pc);
@@ -136,9 +143,12 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
       const why = await Promise.resolve().then(() => response.json()).then((j: unknown) => { const e = (j as { error?: unknown } | null)?.error; return typeof e === "string" ? e : ""; }, () => "");
       throw new Error(why || `voice session refused (${response.status})`);
     }
-    const answer = (await response.json()) as { sdp?: string; sessionId?: string };
+    const answer = (await response.json()) as { sdp?: string; sessionId?: string; via?: unknown; calls?: unknown };
     if (!answer.sdp) throw new Error("voice session returned no answer");
     await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+    // Through Codex the daemon already knows the session started: an open channel is enough.
+    const viaCodex = answer.via === "codex";
+    if (viaCodex) { onOpen = () => started(answer.sessionId ?? ""); if (channelOpen) onOpen(); }
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<never>((_, reject) => {
@@ -148,6 +158,7 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
 
     return {
       sessionId: answer.sessionId || startedId,
+      ...(viaCodex ? { via: "codex" as const, ...(typeof answer.calls === "string" ? { calls: answer.calls } : {}) } : {}),
       mic,
       remote: () => remote,
       send(event) {

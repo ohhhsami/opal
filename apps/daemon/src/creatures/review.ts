@@ -1,9 +1,10 @@
 // Draw the exact revision being returned by the tool, even if another write has replaced its draft.
 import type { CreatureDoc } from "@egg/schema";
 import { chromium } from "playwright-core";
+import { launchHeadless } from "../logins/chrome.ts";
 
 export async function creatureReview(base: string, doc: CreatureDoc): Promise<Buffer> {
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+  const browser = await launchHeadless(chromium);
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 320 } });
     await page.route(base + "/creature-review.json", route => route.fulfill({ json: doc }));

@@ -7,6 +7,7 @@ import type { Server } from "node:http";
 import { createRequire } from "node:module";
 import { attachTerminal } from "../cloud/token-terminal.ts";
 import { forgetCodexPlan } from "./codex-account.ts";
+import { forgetCodexLive } from "./codex-live.ts";
 
 export const CHATGPT_PATH = /^\/api\/chatgpt\/terminal\/?$/;
 const require = createRequire(import.meta.url);
@@ -53,7 +54,7 @@ export async function codexSignedOut(command: string[] | null = bundledCodex()):
   if (process.env.OPENAI_API_KEY || process.env.CODEX_API_KEY) return false;
   return (await said(command))?.out ?? false;
 }
-export const forgetCodexSignIn = (): void => { known = null; forgetCodexPlan(); };
+export const forgetCodexSignIn = (): void => { known = null; forgetCodexPlan(); forgetCodexLive(); };
 
 /**
  * Serves `/api/chatgpt/terminal`: `codex login`, or `codex logout` with `?do=out`. A key in the environment

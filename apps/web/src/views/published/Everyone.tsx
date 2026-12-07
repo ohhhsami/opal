@@ -135,13 +135,21 @@ export function Everyone({ active }: { active: boolean }) {
     return () => removeEventListener("message", onMessage);
   }, [url, sendPosts]);
 
-  // Arriving puts the keys in the world: flying is how this place is used.
-  useEffect(() => { if (active && url) frame.current?.focus({ preventScroll: true }); }, [active, url]);
+  // Arriving puts the keys in the world: flying is how this place is used. The frame is focused again once its page
+  // has loaded, since focus given to a frame still loading does not pass to the page that arrives in it.
+  const activeNow = useRef(active);
+  activeNow.current = active;
+  const keysIn = useCallback(() => {
+    frame.current?.focus({ preventScroll: true });
+    frame.current?.contentWindow?.focus();
+  }, []);
+  useEffect(() => { if (active && url) keysIn(); }, [active, url, keysIn]);
+  const loaded = useCallback(() => { sendAppearance(); if (activeNow.current) keysIn(); }, [sendAppearance, keysIn]);
   return (
     <section className="pub-stop pub-everyone" data-in={active || undefined} data-tucked={tuck.tucked || undefined} aria-label="Everyone">
       {tuck.tucked && <div className="pub-edge" aria-hidden onPointerEnter={tuck.show} />}
       <div className="pub-world egg-surface" ref={tuck.surface}>
-        {url && network && <iframe ref={frame} key={url} src={url} onLoad={sendAppearance} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
+        {url && network && <iframe ref={frame} key={url} src={url} onLoad={loaded} title="Everyone" inert={!active} allow="camera; microphone; display-capture; fullscreen; clipboard-write; autoplay" referrerPolicy="no-referrer" />}
         {active && account && url && network && !closedWorld && <WorldPosts away={postsAway} place={placePosts} />}
         {network === null && <button type="button" className="egg-button pub-world-setup" inert={!active} onClick={() => go({ overlay: "settings" })}><Icon name="cloud" size={15} />Cloud</button>}
       </div>

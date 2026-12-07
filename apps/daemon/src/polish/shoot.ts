@@ -1,6 +1,7 @@
 // Pictures of pages as the owner sees them, for the polish pass (plan/42-polish.md). Chrome on this computer opens the
 // app at `?shot=<page id>`, which draws that page alone at the size of a panel, and the panel is pictured.
 import { join } from "node:path";
+import { launchHeadless } from "../logins/chrome.ts";
 
 /** The size of a page panel on a laptop screen: the room draws it at most 960 by 820. */
 export const SHOT = { width: 960, height: 820, settleMs: 700 } as const;
@@ -12,7 +13,7 @@ export const shoot: Shooter = async (base, pages, dir, signal) => {
   const out = new Map<string, string>();
   if (!pages.length) return out;
   const { chromium } = await import("playwright-core");
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(() => chromium.launch({ headless: true }));
+  const browser = await launchHeadless(chromium);
   const stop = () => void browser.close().catch(() => undefined);
   signal?.addEventListener("abort", stop, { once: true });
   try {

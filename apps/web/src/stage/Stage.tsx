@@ -143,7 +143,8 @@ function Captions() {
   const voiceEnd = v.saying ? Infinity : v.saidAt + AFTER_VOICE_MS;
   if (voiceEnd <= now) kept.current.clear();
   const endOf = (b: Bubble) => Math.max(Date.parse(b.at) + CAPTION_MS, kept.current.has(b.id) ? voiceEnd : 0);
-  const fresh = bubbles.filter((b) => (isDialogue(b) || b.requestedReply) && !b.mark).slice(-2).filter((b) => endOf(b) > now);
+  // Only the last thing said; while a helper is saying something, only that.
+  const fresh = drafts.hatchling ? [] : bubbles.filter((b) => (isDialogue(b) || b.requestedReply) && !b.mark).slice(-1).filter((b) => endOf(b) > now);
   if (v.saying) for (const b of fresh) if (b.who !== "user") kept.current.add(b.id);
   const next = Math.min(...fresh.map(endOf));
   useEffect(() => {
@@ -156,7 +157,7 @@ function Captions() {
     <div className="captions">
       {fresh.map((b) => <Caption key={b.id} who={b.who} end={endOf(b)} onClick={open}>{b.text}</Caption>)}
       {drafts.user && <button type="button" className="caption" data-who="user" data-draft onClick={open}>{drafts.user}</button>}
-      {receipt && <button type="button" className="caption" data-who="hatchling" data-draft onClick={open}>{receipt}</button>}
+      {receipt && !drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft onClick={open}>{receipt}</button>}
       {drafts.hatchling && <button type="button" className="caption" data-who="hatchling" data-draft data-held={drafts.held || undefined} onClick={open}>{drafts.hatchling}</button>}
       <Activity />
     </div>

@@ -4,7 +4,7 @@ This file covers voice on this computer. Speech detection, transcription and syn
 
 ## What it is
 
-Settings has one switch, Voice: GPT-Live or This Mac. This Mac needs no key and costs nothing to listen.
+Settings, General has one switch, Voice: GPT-Live or This Mac. This Mac needs no key and costs nothing to listen.
 
 | | GPT-Live | This Mac |
 |---|---|---|

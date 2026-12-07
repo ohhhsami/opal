@@ -155,13 +155,18 @@
 @media (hover: hover) and (pointer: fine) {
   .app[data-edge-controls] .pub-everyone { padding-top: 14px; }
   .app[data-edge-controls] > .pub-top-edge { display: block; position: fixed; inset: 0 0 auto; height: 18px; z-index: 38; }
-  .app[data-edge-controls] > .chrome-top { z-index: 38; opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
-  .pub-visit { top: 14px; transition: left 420ms var(--egg-ease); }
+  .app[data-edge-controls] > .chrome-top { z-index: 38; pointer-events: none; }
+  .app[data-edge-controls] > .chrome-top > * { opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
+  .pub-visit { top: 14px; transition: left 420ms var(--egg-ease), top 420ms var(--egg-ease); }
   .pub-visit-head { position: absolute; inset: 0 0 auto; box-sizing: content-box; padding-top: 38px; background: var(--egg-surface); opacity: 0; pointer-events: none; transition: opacity 180ms var(--egg-ease); }
-  .app[data-edge-controls]:has(> .pub-top-edge:hover, > .chrome-top:is(:hover, :focus-within), .pub-visit-head:is(:hover, :focus-within)) :is(.chrome-top, .pub-visit-head) { opacity: 1; pointer-events: auto; }
+  .app[data-edge-controls]:has(> .pub-top-edge:hover, > .chrome-top:is(:hover, :focus-within), .pub-visit-head:is(:hover, :focus-within)) :is(.chrome-top > *, .pub-visit-head) { opacity: 1; pointer-events: auto; }
+  /* While the rail is out, Opal's mark stands over it, and the window leaves it the top gutter as it leaves the rail the left. */
+  .app[data-edge-controls]:not(:has(.pub-everyone[data-tucked], > .pub-visit[data-tucked])) > .chrome-top > .opal-brand { opacity: 1; pointer-events: auto; }
+  .app[data-edge-controls]:not(:has(.pub-everyone[data-tucked], > .pub-visit[data-tucked])) .pub-everyone { padding-top: 62px; }
+  .app[data-edge-controls] > .pub-visit:not([data-tucked]) { top: 62px; }
 }
 /* After a while in the world the rail goes off to the left and the window takes the gutter; the gap left is the edge that brings it back. */
-.pub-everyone { position: relative; transition: padding-left 420ms var(--egg-ease); }
+.pub-everyone { position: relative; transition: padding-left 420ms var(--egg-ease), padding-top 420ms var(--egg-ease); }
 .pub-everyone[data-tucked] { padding-left: 14px; }
 .pub-visit[data-tucked] { left: 14px; }
 .app:has(.pub-everyone[data-tucked], > .pub-visit[data-tucked]) .rail[aria-label="Published"] { translate: calc(-100% - 48px) -50%; opacity: 0; pointer-events: none; }

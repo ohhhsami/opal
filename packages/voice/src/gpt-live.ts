@@ -1,5 +1,6 @@
 // The GPT-Live engine: the voice contract over WebRTC. Responses delegation by default, client delegation by callback.
 import type { ConnectOptions, VoiceEngine, VoiceSession, VoiceStatus } from "./contract.ts";
+import { codexRelay, type CodexRelay } from "./codex-relay.ts";
 import { drawerRunner, type DrawerRunner } from "./gpt-live-drawer.ts";
 import { openLink, type Link, type LinkDeps, type ServerEvent } from "./gpt-live-link.ts";
 import { watchLevels, type LevelWatch } from "./levels.ts";
@@ -21,7 +22,8 @@ export type GptLiveOptions = ConnectOptions & {
   autoReconnect?: boolean;
   /** Client delegation: called for each `session.delegation.created` aimed at the client. */
   onDelegation?: (delegation: ClientDelegation) => void;
-  onUsage?: (usage: { seconds: number; contextRatio?: number }) => void;
+  /** `plan`: the session runs through Codex on the ChatGPT sign-in, so its seconds are on the plan, not a key. */
+  onUsage?: (usage: { seconds: number; contextRatio?: number; plan?: boolean }) => void;
   /** What the drawer's model used for one response, as its completion reports it. `input` includes `cached`. */
   onBackendUsage?: (usage: { model?: string; input: number; output: number; cached: number }) => void;
 };
@@ -31,6 +33,8 @@ export type GptLiveDeps = LinkDeps & { AudioContext?: new () => AudioContext; sl
 const MAX_ATTEMPTS = 4;
 const STABLE_MS = 10_000;
 const CLOSE_WAIT_MS = 2000;
+/** Through Codex no usage events come: the page counts the seconds itself, this often. */
+const PLAN_METER_MS = 5000;
 /** Appends take 500 tokens at most. */
 const APPEND_MAX_CHARS = 1500;
 
@@ -83,6 +87,10 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
   const turns = turnLog(options.resume);
   let link: Link | null = null;
   let runner: DrawerRunner | null = null;
+  let relay: CodexRelay | null = null;
+  let planMeter: ReturnType<typeof setInterval> | null = null;
+  /** The voice's own channel gave a transcript, so Codex's relayed one is not needed. */
+  let channelHeard = false;
   let levels: LevelWatch | null = null;
   let audio: AudioContext | null = null;
   let status: VoiceStatus | null = null;
@@ -104,10 +112,16 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
   const send = (type: string, body?: Record<string, unknown>) => sendOn(link, type, body);
   const append = (kind: "thinking" | "commentary" | "instructions", text: string, delegationId: string | null = null) => {
     const content = text.trim().slice(0, APPEND_MAX_CHARS);
-    if (content) send(`session.${kind}.append`, { delegation_id: delegationId, content });
+    if (!content) return;
+    if (relay) return relay.say(kind === "commentary" ? "speech" : "developer", content);
+    send(`session.${kind}.append`, { delegation_id: delegationId, content });
   };
 
   function teardown() {
+    relay?.stop();
+    relay = null;
+    if (planMeter) clearInterval(planMeter);
+    planMeter = null;
     runner?.stop();
     runner = null;
     levels?.stop();
@@ -124,6 +138,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       case "session.output_transcript.delta": {
         if (typeof event.delta !== "string" || !event.delta) return;
         const who = event.type === "session.input_transcript.delta" ? "user" : "assistant";
+        channelHeard = true;
         turns.add(who, event.delta);
         return emit({ type: who, delta: event.delta, startMs: num(event.start_ms), endMs: num(event.end_ms) });
       }
@@ -182,8 +197,18 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     link = next;
     runner = run;
     liveSince = deps.now();
+    if (next.via === "codex" && next.calls) {
+      channelHeard = false;
+      relay = codexRelay({
+        calls: next.calls, fetch: deps.fetch, sleep: deps.sleep, onToolCall: options.onToolCall, onEvent: emit, allowed: options.tools?.map((t) => t.name),
+        onHeard: (h) => { if (next !== link || channelHeard) return; turns.add(h.type, h.delta); emit({ type: h.type, delta: h.delta }); },
+        onClosed: (reason) => dropped(next, reason),
+      });
+      const since = liveSince;
+      planMeter = setInterval(() => options.onUsage?.({ seconds: (deps.now() - since) / 1000, plan: true }), PLAN_METER_MS);
+    }
     for (const track of next.mic.getTracks()) track.enabled = !muted;
-    if (muted) send("session.input_audio.mute");
+    if (muted && !relay) send("session.input_audio.mute");
     if (deps.AudioContext) {
       audio ??= new deps.AudioContext();
       void audio.resume();
@@ -198,7 +223,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     }
     setStatus("live", { sessionId: next.sessionId });
     if (options.instructions) append("instructions", options.instructions);
-    if (options.syncTools && options.tools) send("session.update", { session: { delegation: { responses: { tools: options.tools } } } });
+    if (options.syncTools && options.tools && !relay) send("session.update", { session: { delegation: { responses: { tools: options.tools } } } });
     next.listen(
       (event) => onMessage(event, next, run),
       (reason) => dropped(next, reason),
@@ -244,7 +269,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     setMuted(next) {
       muted = next;
       for (const track of link?.mic.getTracks() ?? []) track.enabled = !next;
-      send(next ? "session.input_audio.mute" : "session.input_audio.unmute");
+      if (!relay) send(next ? "session.input_audio.mute" : "session.input_audio.unmute");
     },
     // Marked as not for saying, so a change on screen is never taken as a turn to answer.
     pushContext: (text) => { if (text.trim()) append("thinking", `${SILENT} ${text.trim()}`); },
@@ -254,6 +279,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       const typed = text.trim();
       if (!typed) return;
       turns.add("user", ` ${typed}`);
+      if (relay) return relay.say("user", typed);
       send("response.item.create", { item: { type: "message", role: "user", content: [{ type: "input_text", text: typed }] } });
       send("response.create");
     },
@@ -261,7 +287,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       if (closing) return;
       closing = true;
       if (link && options?.fadeMs) await link.fade(options.fadeMs);
-      if (link) {
+      if (link && !relay) {
         const closed = new Promise<void>((resolve) => {
           closedSeen = resolve;
         });

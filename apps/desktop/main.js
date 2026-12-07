@@ -1,17 +1,26 @@
 // The Mac app: Opal's own Chromium, so HTML-in-Canvas, WebGPU, the camera and the microphone are always there.
-// It runs the daemon of one Opal folder (the copy in use once packaged, see package.js) and opens one window on it.
+// It runs the daemon of one Opal folder and opens one window on it: on the owner's Mac the copy in use, named in
+// opal.json; built with --standalone, the code the app carries. Either way what Opal needs is checked first, and what
+// is missing is fetched behind a small window before the daemon starts (setup.js, plan/53-mac-app.md).
 // Closing the window keeps Opal running, as Mac apps do; Quit stops the daemon it started.
-import { app, BrowserWindow, dialog, session, shell } from "electron";
+import { app, BrowserWindow, dialog, net, session, shell } from "electron";
 import { execFileSync, spawn } from "node:child_process";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { refresh } from "./latest.js";
+import { BARE_PATH, majorsOf } from "./setup.js";
+import { setUp } from "./setup-window.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // Packaged, the folder is written into the app; run from source, it is this checkout. EGG_ROOT overrides both.
-const baked = (() => { try { return JSON.parse(readFileSync(join(here, "opal.json"), "utf8")).root; } catch { return null; } })();
-const root = process.env.EGG_ROOT ?? baked ?? join(here, "..", "..");
-const PORT = process.env.EGG_PORT ?? (existsSync(join(root, ".egg-in-use")) ? "4317" : "4318");
+const baked = (() => { try { return JSON.parse(readFileSync(join(here, "opal.json"), "utf8")); } catch { return {}; } })();
+// A standalone app keeps its own Node, packages and code here. OPAL_SUPPORT moves it, for tests.
+if (process.env.OPAL_SUPPORT) { app.setPath("userData", process.env.OPAL_SUPPORT); app.setAppLogsPath(join(process.env.OPAL_SUPPORT, "logs")); }
+const bundle = baked.bundle ?? null;
+const support = app.getPath("userData");
+const root = process.env.EGG_ROOT ?? (bundle ? join(support, "opal") : baked.root) ?? join(here, "..", "..");
+const PORT = process.env.EGG_PORT ?? (bundle || existsSync(join(root, ".egg-in-use")) ? "4317" : "4318");
 const origin = `http://127.0.0.1:${PORT}`;
 
 let daemon = null;
@@ -21,11 +30,14 @@ let quitting = false;
 if (!app.requestSingleInstanceLock()) app.quit();
 
 /** A Mac app opened from Finder gets a bare PATH. The login shell's is the one that finds node, pnpm and the agents. */
+let path = null;
 function loginPath() {
+  if (process.env.OPAL_SETUP_BARE) return BARE_PATH;
   try {
     const out = execFileSync(process.env.SHELL || "/bin/zsh", ["-ilc", 'printf "\\n__OPAL_PATH__%s" "$PATH"'], { encoding: "utf8", timeout: 15000, stdio: ["ignore", "pipe", "ignore"] });
-    return out.split("__OPAL_PATH__").pop().trim() || process.env.PATH;
-  } catch { return process.env.PATH; }
+    path ??= out.split("__OPAL_PATH__").pop().trim() || process.env.PATH;
+  } catch { path ??= process.env.PATH; }
+  return path;
 }
 
 const up = async () => { try { return (await fetch(`${origin}/api/status`)).ok; } catch { return false; } };
@@ -44,15 +56,12 @@ function fail(message) {
   app.quit();
 }
 
-/** Starts the daemon as `pnpm start` does, after the install and build a fresh folder needs (as Opal.command does). */
-function startDaemon() {
-  const env = { ...process.env, PATH: loginPath(), EGG_PORT: PORT };
+/** Starts the daemon as `pnpm start` does, with the Node and PATH the check settled on (`setup`, from setup.js). */
+function startDaemon(setup) {
+  const env = { ...process.env, PATH: loginPath(), ...setup.env, EGG_PORT: PORT };
   const log = createWriteStream(join(app.getPath("logs"), "daemon.log"), { flags: "a" });
-  const step = (cmd, args) => execFileSync(cmd, args, { cwd: root, env, stdio: ["ignore", log, log] });
-  if (!existsSync(join(root, "node_modules"))) step("pnpm", ["install", "--frozen-lockfile"]);
-  if (!existsSync(join(root, "apps", "web", "dist", "index.html"))) step("pnpm", ["build"]);
-  // The user's own Node: the daemon drives the agents the user already has. It restarts itself on a release in place.
-  daemon = spawn("node", [join(root, "apps", "daemon", "src", "main.ts"), "--serve-web"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  // The daemon drives the agents the user already has, so their own PATH follows. It restarts itself on a release in place.
+  daemon = spawn(setup.node, [join(root, "apps", "daemon", "src", "main.ts"), "--serve-web"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   daemon.stdout.pipe(log);
   daemon.stderr.pipe(log);
   daemon.on("exit", (code) => { if (!quitting) fail(`Opal stopped (${code ?? "signal"}). Its log: ${join(app.getPath("logs"), "daemon.log")}`); });
@@ -83,18 +92,33 @@ function openWindow() {
 }
 
 app.whenReady().then(async () => {
-  if (!existsSync(join(root, "apps", "daemon", "src", "main.ts"))) return fail(`No Opal at ${root}. Run pnpm release in the staging folder first.`);
+  if (!bundle && !existsSync(join(root, "apps", "daemon", "src", "main.ts"))) return fail(`No Opal at ${root}. Run pnpm release in the staging folder first.`);
+  // Already running (Opal.command, pnpm start): use it, and leave it running on Quit. Else what Opal needs is checked
+  // and anything missing fetched first, behind the setup window, which stays at 100% until Opal answers.
+  const running = await up();
+  const rt = bundle ? join(support, "runtime") : join(root, ".runtime");
+  const o = {
+    root, rt, path: loginPath(), majors: bundle?.majors ?? majorsOf(root), prune: !running,
+    app: bundle ? { archive: join(process.resourcesPath, "opal.tar.gz"), build: bundle.build, store: join(support, "store") } : undefined,
+    bare: !!process.env.OPAL_SETUP_BARE, chromeDir: process.env.OPAL_CHROME_DIR,
+  };
+  const setup = bundle || !running ? await setUp(o, here) : null;
   // Only Opal's own page gets the camera, the microphone, the place and the clipboard.
   const allowed = new Set(["media", "fullscreen", "geolocation", "clipboard-read", "clipboard-sanitized-write", "notifications", "pointerLock"]);
   const own = (url) => typeof url === "string" && url.startsWith(origin);
   session.defaultSession.setPermissionRequestHandler((contents, permission, allow) => allow(own(contents.getURL()) && allowed.has(permission)));
   session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin) => own(requestingOrigin ?? contents?.getURL()) && allowed.has(permission));
-  // Already running (Opal.command, pnpm start): use it, and leave it running on Quit.
   if (!(await up())) {
-    try { startDaemon(); } catch (e) { return fail(`Opal could not start: ${e.message}`); }
+    try { startDaemon(setup); } catch (e) { return fail(`Opal could not start: ${e.message}`); }
     if (!(await waitForDaemon())) return fail(`Opal did not start. Its log: ${join(app.getPath("logs"), "daemon.log")}`);
   }
   openWindow();
+  win.once("ready-to-show", () => { if (setup?.win && !setup.win.isDestroyed()) { setup.win.removeAllListeners("closed"); setup.win.close(); } });
+  // Once a day, a newer Node, pnpm or git than the ones Opal fetched is put beside them, for the next start.
+  const note = createWriteStream(join(app.getPath("logs"), "setup.log"), { flags: "a" });
+  refresh(rt, { majors: o.majors, get: (url, init) => net.fetch(url, init) })
+    .then((taken) => taken.length && note.write(`${new Date().toISOString()} newer: ${taken.join(", ")}\n`))
+    .catch((e) => note.write(`${new Date().toISOString()} no check for newer: ${e.message}\n`));
 });
 
 app.on("second-instance", () => { win?.show(); win?.focus(); });

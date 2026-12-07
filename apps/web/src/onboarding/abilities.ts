@@ -1,6 +1,6 @@
 // Who does what, decided before setup moves on (plan/48-onboarding.md): thinking, a limit, the cloud computer,
-// pictures and the voice, each with the choices this Mac's sign-ins allow. Labels only (E16). Made pictures and
-// live voice come from an OpenAI key, never from a plan.
+// pictures and the voice, each with the choices this Mac's sign-ins allow. Labels only (E16). Made pictures come
+// from an OpenAI key, never from a plan; live voice too, unless the ChatGPT sign-in opens it (Codex's check).
 import type { GlyphName } from "./glyphs.ts";
 import type { ModelChoice, SetupState } from "./state.ts";
 
@@ -32,6 +32,9 @@ function whyNot(s: SetupState, m: ModelChoice): string | undefined {
   return s.anthropic || s.openai ? undefined : "No key";
 }
 
+/** Live voice opens with an OpenAI key, or on a ChatGPT sign-in that includes it. */
+export const liveOpen = (s: SetupState): boolean => s.openai || !!s.chatgpt.live;
+
 /** The other maker, for work that meets a limit. */
 const otherOf = (m: ModelChoice): ModelChoice => (m === "chatgpt" ? "claude" : "chatgpt");
 const NAME: Record<ModelChoice, string> = { claude: "Claude", chatgpt: "ChatGPT", console: "API" };
@@ -52,8 +55,8 @@ export function rolesOf(s: SetupState, o: { otherBrain?: boolean; cloudAgent?: "
       choices: [{ id: "claude", label: "Claude" }, { id: "chatgpt", label: "ChatGPT" }] },
     { id: "pictures", glyph: "apps", label: "Pictures", value: s.openai ? "made" : "found",
       choices: s.openai ? [{ id: "made", label: "Made and found" }] : [{ id: "found", label: "Found" }, { id: "made", label: "Made too", off: KEY }] },
-    { id: "voice", glyph: "wave", label: "Voice", value: s.openai ? s.ears : "local",
-      choices: [{ id: "local", label: "On this Mac" }, { id: "live", label: "Live", ...(s.openai ? {} : { off: KEY }) }] },
+    { id: "voice", glyph: "wave", label: "Voice", value: liveOpen(s) ? s.ears : "local",
+      choices: [{ id: "local", label: "On this Mac" }, { id: "live", label: "Live", ...(liveOpen(s) ? {} : { off: KEY }) }] },
   ];
   // Paid by use has no plan limit to meet.
   return s.model === "console" ? roles.filter((r) => r.id !== "limit") : roles;

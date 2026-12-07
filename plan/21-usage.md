@@ -22,7 +22,7 @@ The voice and its drawer run in the page, so the page reports them to `POST /api
 Each row is `plan` or `key`.
 
 - `plan`: a subscription covered it. Nothing is charged per token, so the cost is what the API would have asked at list price. Claude signed in through the CLI is `plan`. So is an ACP agent, whose account Opal cannot see, and a cloud half on the subscription token or on a sign-in made on its machine.
-- `key`: an API key was charged. The voice, the drawer and the judge always are. Claude is, when the agent reports an API key as its source.
+- `key`: an API key was charged. The voice, the drawer and the judge always are, except the voice through Codex on the ChatGPT sign-in, which is the plan's. Claude is, when the agent reports an API key as its source.
 
 The two are never added together without saying so: the sheet shows "Paid" and "Plan, at API rates" as separate figures beside the total.
 

@@ -36,4 +36,4 @@ An assistant builds a page from its blocks and a wireframe in words; it never se
 
 ## Off
 
-Settings, Model keys, Polish (Off or 6 h). On by default.
+Settings, Helpers, Work, Polish (Off or 6 h). On by default.
