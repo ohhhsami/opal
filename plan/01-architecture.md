@@ -7,7 +7,7 @@ What this file decides: the parts of the system, where each runs, the stack, and
 | Part | Runs on | Job |
 |---|---|---|
 | Daemon | The user's machine | Owns the workspace: files, database and git. Runs assistants. Serves the app |
-| App | A browser window, later a desktop wrapper | The spatial shell, the panels and the stage |
+| App | A browser window, or Opal.app (`apps/desktop`) | The spatial shell, the panels and the stage |
 | Assistant run | The user's machine, as a child process | An agent CLI doing one job in its own worktree |
 | Voice | OpenAI GPT-Live, connected from the page | Converses. A fast drawer model behind it calls tools that run in the page |
 | Judges | A provider or a local model | Fast typed checks |
@@ -47,7 +47,7 @@ TypeScript end to end, so the daemon, the app and the cloud half share one schem
 | Cloud | Cloudflare Workers, Durable Objects with the Agents SDK, Sandbox SDK |
 | Assistant brain | A coding agent the user already has. Claude first, through the Claude Agent SDK. Others through the Agent Client Protocol |
 | Voice | OpenAI GPT-Live |
-| Wrapper | The default browser at first if Chrome-based, else Chrome. Electron later |
+| Wrapper | Opal.app: Electron, built by `pnpm app`. It runs the daemon of the folder in use (or attaches to one already running) and opens one window on it. A browser still works |
 
 Exact versions, how settled each one is, and the fallbacks are in [16-technology-choices.md](16-technology-choices.md). The primary 3D path needs a Chromium-based browser at version 157 or later.
 

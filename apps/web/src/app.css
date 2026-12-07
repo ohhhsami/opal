@@ -43,7 +43,11 @@ body { background: var(--egg-room); color: var(--egg-ink); font: var(--egg-text)
 .panel-body > .egg-block, .panel-body > .egg-block > .egg-block-body { height: 100%; }
 
 .chrome { position: fixed; z-index: 20; display: flex; align-items: center; gap: var(--egg-3); background: transparent; }
-.chrome-top { top: 18px; left: 26px; right: 26px; height: 34px; }
+.chrome-top { top: 18px; left: var(--egg-top-left, 26px); right: 26px; height: 34px; }
+/* In the Mac app (apps/desktop) the window's own buttons sit where the top row starts, and the empty top strip moves the window. */
+html.egg-mac-app { --egg-top-left: 96px; }
+html.egg-mac-app body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 52px; z-index: 0; pointer-events: none; -webkit-app-region: drag; app-region: drag; }
+html.egg-mac-app :is(button, a, input, select, textarea, [role="button"], [contenteditable], .chrome-end) { -webkit-app-region: no-drag; app-region: no-drag; }
 .chrome-end { padding: 3px; border-radius: 14px; background: color-mix(in oklch, var(--egg-surface) 70%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 0 0 0.5px var(--egg-line-strong); }
 .chrome-end .egg-icon-button { width: 30px; height: 28px; border-radius: 10px; color: var(--egg-ink-2); }
 .chrome-share { height: 28px; padding: 0 10px 0 8px; border-radius: 10px; gap: 6px; font-size: 13px; color: var(--egg-ink); background: transparent; }

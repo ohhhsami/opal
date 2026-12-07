@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Opal's app icon: the mark from apps/web/src/views/OpalBrand.tsx (accent #4a5cf0) on white, on Apple's 824 px grid. -->
+  <defs>
+    <clipPath id="orb"><circle cx="12" cy="12" r="10"/></clipPath>
+    <radialGradient id="pool" cx="50%" cy="56%" r="50%">
+      <stop offset="0" stop-color="#c360fb" stop-opacity=".22"/>
+      <stop offset=".55" stop-color="#4cd3fa" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter>
+    <clipPath id="tile"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="100" y="100" width="824" height="824" fill="#ffffff"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#pool)"/>
+    <ellipse cx="512" cy="790" rx="210" ry="34" fill="#4256fa" opacity=".22" filter="url(#soft)"/>
+    <g transform="translate(512 500) scale(25) translate(-12 -12)">
+      <g clip-path="url(#orb)">
+        <circle cx="12" cy="12" r="10" fill="#4256fa"/>
+        <path d="M1 16C5 20 9 18 12 13S16 3 22 5V24H1Z" fill="#c360fb"/>
+        <path d="M1 13C5 7 11 10 15 7S16 1 14 0H0Z" fill="#4cd3fa"/>
+        <path d="M4 23C10 20 12 20 17 19S21 16 23 13V24H4Z" fill="#fb74c6"/>
+        <path d="M5.5 10.5C6.2 7.6 8.4 5.5 11.2 5" stroke="white" stroke-opacity=".76" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -11,4 +11,7 @@ import { App } from "./App.tsx";
 import { Boundary } from "./Boundary.tsx";
 import { LinkBar } from "./LinkBar.tsx";
 
+// The Mac app (apps/desktop) is Electron: its window buttons and the strip that moves it need room at the top.
+if (/\bElectron\//.test(navigator.userAgent)) document.documentElement.classList.add("egg-mac-app");
+
 createRoot(document.getElementById("root")!).render(<StrictMode><Boundary><App /></Boundary><LinkBar /></StrictMode>);

@@ -4,6 +4,14 @@
   "type": "module",
   "version": "0.1.0",
   "main": "main.js",
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "45.4.1" }
+  "scripts": {
+    "start": "electron .",
+    "app": "node package.js",
+    "icon": "node icon/render.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "46.0.0-alpha.16",
+    "playwright-core": "1.65.1"
+  }
 }

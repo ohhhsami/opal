@@ -7,3 +7,4 @@ dist
 .egg-in-use
 release.json
 .dev.vars
+apps/desktop/out

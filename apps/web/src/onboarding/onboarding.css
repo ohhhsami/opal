@@ -14,8 +14,8 @@
 /* Opal's mark (Welcome.tsx): large under "Welcome to" where the scene's subject will be, then where the app keeps it,
    which is .chrome-top's place. The row goes to the place and the mark in it grows; both go back together. */
 .onb-brand {
-  position: absolute; top: 18px; left: 26px; height: 34px; display: flex; align-items: center; pointer-events: none;
-  transform: translate(calc(var(--onb-x, 50vw) - 26px), calc(var(--onb-y, 50vh) - 17px));
+  position: absolute; top: 18px; left: var(--egg-top-left, 26px); height: 34px; display: flex; align-items: center; pointer-events: none;
+  transform: translate(calc(var(--onb-x, 50vw) - var(--egg-top-left, 26px)), calc(var(--onb-y, 50vh) - 17px));
   transition: opacity 700ms var(--egg-ease); animation: onb-greet 1800ms var(--egg-ease) both;
 }
 .onb-brand-mark { position: relative; display: flex; transform: translateX(-50%) scale(var(--onb-big, 3.4)); }

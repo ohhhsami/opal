@@ -18,7 +18,8 @@
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "catalogue": "node packages/blocks/scripts/build-catalogue.ts",
-    "creature:thumbnails": "node packages/shell/scripts/creature-thumbnails.ts"
+    "creature:thumbnails": "node packages/shell/scripts/creature-thumbnails.ts",
+    "app": "pnpm --filter @egg/desktop app"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
