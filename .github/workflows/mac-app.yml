@@ -31,7 +31,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # Which build the app carries: the tag, as a release on the owner's Mac would name it.
-      - run: node -e 'require("fs").writeFileSync("release.json", JSON.stringify({ tag: process.env.TAG, commit: process.env.GITHUB_SHA.slice(0, 7), at: new Date().toISOString(), from: "github", tested: false }, null, 2) + "\n")'
+      - run: |
+          node -e 'require("fs").writeFileSync("release.json", JSON.stringify({ tag: process.env.TAG, commit: process.env.GITHUB_SHA.slice(0, 7), at: new Date().toISOString(), from: "github", tested: false }, null, 2) + "\n")'
       - run: pnpm app --standalone --here --arch arm64
       - run: pnpm app --standalone --here --arch x64
       - name: Release
