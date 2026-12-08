@@ -18,6 +18,11 @@ export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir()
 /** The voice models Egg fetched for this computer (models/store.ts). Staging keeps one set for every egg it tries. */
 export const MODELS_DIR = process.env.EGG_MODELS_DIR ?? (IN_USE ? join(CONFIG_DIR, "models") : join(STAGING_DIR, "models"));
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
+/**
+ * Opal's own Codex folder (`CODEX_HOME`): its sign-in, settings and sessions, apart from the owner's `~/.codex`, so
+ * helpers' runs never show in the Codex app. Staging keeps one for every test home, so it is signed in once.
+ */
+export const CODEX_HOME = process.env.EGG_CODEX_HOME ?? (IN_USE ? join(CONFIG_DIR, "codex") : join(STAGING_DIR, "codex"));
 /** A deployment can provide a shared worker. Without one, each copy uses its configured network or its own cloud. */
 export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? "";
 

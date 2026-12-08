@@ -1,5 +1,5 @@
 // The daemon: owns the egg, runs hatchlings, serves the app. It listens on this machine only.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ import { setSiteReader } from "./data/search-sites.ts";
 import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
 import { attachChatgptTerminal, CHATGPT_PATH } from "./runs/codex-sign-in.ts";
 import { attachClaudeTerminal, CLAUDE_PATH } from "./runs/claude-sign-in.ts";
-import { CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
+import { CODEX_HOME, CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
 import { onboardingRoutes } from "./onboarding.ts";
@@ -32,6 +32,8 @@ export function webBuild(dir = WEB): string | null {
 export async function startDaemon(options: { port?: number; app?: App } = {}): Promise<{ app: App; port: number; close: () => Promise<void> }> {
   // Every agent the daemon starts can make documents, sheets, slides, PDFs and video with what Egg brings.
   offerLibraries();
+  // Every Codex the daemon starts (helpers, sign-in, plan, voice) keeps to Opal's own folder. A test names its own.
+  if (!process.env.VITEST) { mkdirSync(CODEX_HOME, { recursive: true, mode: 0o700 }); process.env.CODEX_HOME = CODEX_HOME; }
   const app = options.app ?? new App();
   let awake = false;
   const router = new Router();
