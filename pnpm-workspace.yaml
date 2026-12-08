@@ -8,3 +8,5 @@ onlyBuiltDependencies:
   - electron
   - node-pty
   - ffmpeg-static
+overrides:
+  "@openai/codex": 0.174.0

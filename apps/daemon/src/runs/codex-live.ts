@@ -1,14 +1,15 @@
-// Whether the ChatGPT sign-in can open live voice (plan/07-stage-voice-canvas.md). Codex has live voice
-// (`thread/realtime/*`), but today it opens only with an API key. Opal asks rather than assumes: it starts a
-// short text session on the subscription and takes `started` as yes, an error as no. The answer is kept,
-// and asked again after a sign-in changes.
+// Whether the ChatGPT sign-in can open live voice (plan/28-cloud-sign-in.md). Codex has live voice
+// (`thread/realtime/*`): on WebRTC it goes through the ChatGPT sign-in, on a websocket only through an API key.
+// Opal asks rather than assumes: it offers a WebRTC session the way the voice does, takes Codex's answer (or
+// `started`) as yes and an error as no, and stops there. The answer is kept, and asked again after a sign-in changes.
 import { readAccount } from "./codex-account.ts";
+import { liveProbeOffer } from "./codex-live-offer.ts";
 import { openCodexRpc, type CodexRpc } from "./codex-rpc.ts";
 import { bundledCodex } from "./codex-sign-in.ts";
 
 const KEPT_MS = 6 * 60 * 60_000;
 const WAIT_MS = 15_000;
-/** An error soon after `started` still means no. */
+/** An error soon after the answer still means no. */
 const SETTLE_MS = 1500;
 
 type Threaded = { threadId?: unknown };
@@ -22,7 +23,7 @@ export function realtimeAnswer(rpc: Pick<CodexRpc, "onNotice">, threadId: () => 
     rpc.onNotice((method, params) => {
       if ((params as Threaded | null)?.threadId !== threadId()) return;
       if (method === "thread/realtime/error" || method === "thread/realtime/closed") return done(false);
-      if (method === "thread/realtime/started" && !started) { started = true; clearTimeout(timer); setTimeout(() => resolve(true), settleMs); }
+      if ((method === "thread/realtime/sdp" || method === "thread/realtime/started") && !started) { started = true; clearTimeout(timer); setTimeout(() => resolve(true), settleMs); }
     });
   });
 }
@@ -34,7 +35,7 @@ async function ask(command: string[]): Promise<boolean> {
     if (!readAccount(await rpc.request("account/read", { refreshToken: false }))) return false;
     const { thread } = await rpc.request<{ thread: { id: string } }>("thread/start", { ephemeral: true, sandbox: "read-only", approvalPolicy: "never" });
     const answer = realtimeAnswer(rpc, () => thread.id);
-    await rpc.request("thread/realtime/start", { threadId: thread.id, outputModality: "text", transport: { type: "websocket" }, includeStartupContext: false, prompt: "Say nothing." });
+    await rpc.request("thread/realtime/start", { threadId: thread.id, outputModality: "audio", transport: { type: "webrtc", sdp: liveProbeOffer() }, version: "v3", includeStartupContext: false, prompt: "Say nothing." });
     const yes = await answer;
     if (yes) await rpc.request("thread/realtime/stop", { threadId: thread.id }).catch(() => undefined);
     return yes;

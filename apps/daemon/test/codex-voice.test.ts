@@ -27,6 +27,7 @@ vi.mock("../src/runs/codex-rpc.ts", () => ({ openCodexRpc: async () => fake.rpc 
 
 const { codexVoicePoll, codexVoiceText, codexVoices, dynamicTool, heardOf, startCodexVoice, stopCodexVoice } = await import("../src/voice/codex-voice.ts");
 const { realtimeAnswer } = await import("../src/runs/codex-live.ts");
+const { liveProbeOffer } = await import("../src/runs/codex-live-offer.ts");
 
 const start = () => startCodexVoice({ command: ["codex"], sdp: "offer", prompt: "Be brief.", drawer: "Draw.", tools: [{ name: "add_card", description: "Adds a card", parameters: { type: "object" } }], resume: [{ role: "user", text: " hi " }], cwd: "/w" });
 
@@ -97,6 +98,25 @@ describe("whether the ChatGPT sign-in opens live voice", () => {
     const answer = realtimeAnswer(n.rpc, () => "t1", 100, 5);
     n.say("thread/realtime/started", { threadId: "t1" });
     expect(await answer).toBe(true);
+  });
+
+  it("is yes on Codex's WebRTC answer", async () => {
+    const n = notices();
+    const answer = realtimeAnswer(n.rpc, () => "t1", 100, 5);
+    n.say("thread/realtime/sdp", { threadId: "t1", sdp: "answer-sdp" });
+    expect(await answer).toBe(true);
+  });
+
+  it("asks with a browser-shaped WebRTC offer, new each time", () => {
+    const offer = liveProbeOffer();
+    expect(offer.endsWith("\r\n")).toBe(true);
+    expect(offer).toMatch(/^v=0\r\n/);
+    expect(offer).toContain("m=audio 9 UDP/TLS/RTP/SAVPF 111\r\n");
+    expect(offer).toContain("a=rtpmap:111 opus/48000/2");
+    expect(offer).toContain("m=application 9 UDP/DTLS/SCTP webrtc-datachannel");
+    expect(offer).toMatch(/a=fingerprint:sha-256 ([0-9A-F]{2}:){31}[0-9A-F]{2}\r\n/);
+    expect(offer.match(/a=ice-pwd:\S{24}\r\n/g)).toHaveLength(2);
+    expect(liveProbeOffer()).not.toBe(offer);
   });
 
   it("is no on an error, even one just after it started", async () => {
