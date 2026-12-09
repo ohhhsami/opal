@@ -77,10 +77,12 @@ const codexReplies = (): Promise<Checked> => new Promise((resolve) => {
   const base = bundledCodex();
   if (!base) return resolve({ ok: false, reason: "Codex is missing" });
   mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
-  execFile(base[0]!, [...base.slice(1), "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "Reply with the one word: ready"], { timeout: 90_000, cwd: CONFIG_DIR, env: { ...process.env, ...keyEnv("codex") } }, (error, out, err) => {
+  const child = execFile(base[0]!, [...base.slice(1), "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "Reply with the one word: ready"], { timeout: 90_000, cwd: CONFIG_DIR, env: { ...process.env, ...keyEnv("codex") } }, (error, out, err) => {
     if (!error && String(out).trim()) return resolve({ ok: true });
     resolve({ ok: false, reason: reasonOf(`${out}\n${err}`, error?.killed === true) });
   });
+  // Codex reads more of the prompt from a piped stdin until it ends, so it is ended at once.
+  child.stdin?.end();
 });
 
 /** Does OpenAI take this key. Asked of OpenAI itself, with the key and nothing else. */
