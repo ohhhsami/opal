@@ -6,6 +6,8 @@ import { execFile } from "node:child_process";
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
 import { attachTerminal } from "../cloud/token-terminal.ts";
+import { CODEX } from "../programs/catalog.ts";
+import { chosenFile } from "../programs/store.ts";
 import { forgetCodexPlan } from "./codex-account.ts";
 import { forgetCodexLive } from "./codex-live.ts";
 
@@ -16,9 +18,10 @@ const KEPT_MS = 30_000;
 /** How Codex on this Mac is signed in: with ChatGPT, with something else it accepts (a key), or not at all. */
 export type CodexSignIn = "chatgpt" | "key" | null;
 
-/** The Codex program the adapter runs: the one the owner named in `CODEX_PATH`, else its own, started by this Node. Null if it is not installed. */
+/** The Codex program the adapter runs: the one the owner named in `CODEX_PATH`, else the newest Opal keeps, else its own, started by this Node. Null if it is not installed. */
 export function bundledCodex(): string[] | null {
-  if (process.env.CODEX_PATH) return [process.env.CODEX_PATH];
+  const chosen = chosenFile(CODEX);
+  if (chosen) return [chosen];
   try {
     return [process.execPath, createRequire(require.resolve("@agentclientprotocol/codex-acp")).resolve("@openai/codex/bin/codex.js")];
   } catch {

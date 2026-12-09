@@ -280,7 +280,7 @@ export class Phone {
   async ask(input: ChannelAsk): Promise<boolean> {
     const channel = this.main();
     if (!channel) return false;
-    return this.#card(channel, input.text, { local: input.id, title: input.title, options: input.options, ...(input.link ? { link: true as const } : {}) }, `Say ${input.options.join(", ")}.`).catch(() => false);
+    return this.#card(channel, input.text, { local: input.id, title: input.title, options: input.options, ...(input.link ? { link: true as const } : {}), ...(input.mac ? { mac: input.mac } : {}) }, `Say ${input.options.join(", ")}.`).catch(() => false);
   }
 
   /** It was answered in Egg. */
@@ -288,9 +288,9 @@ export class Phone {
     for (const channel of CHANNELS) dropAsked(this.#d.sql, channel, { local: id, title: "", options: [] }, this.#d.now());
   }
 
-  /** What the owner answered in the chat to what the Mac asked. Each is given once. */
-  answers(): ChannelAnswer[] {
-    return takeAnswers(this.#d.sql);
+  /** What the owner answered in the chat to what this Mac asked. Each is given once. */
+  answers(mac?: string): ChannelAnswer[] {
+    return takeAnswers(this.#d.sql, mac);
   }
 
   /** Sends a card and keeps it as waiting, so a typed number answers it on any platform. */
@@ -395,7 +395,7 @@ export class Phone {
       const asked = askedOf(getChannel(this.#d.sql, channel), now).find((a) => "local" in a && a.local === id);
       const label = asked && "local" in asked ? asked.options[Number(n)] : undefined;
       if (!asked || !("local" in asked) || !label) return settle("Already answered.");
-      addAnswer(this.#d.sql, { id: asked.local, option: Number(n), remark }, now);
+      addAnswer(this.#d.sql, { id: asked.local, option: Number(n), remark, ...(asked.mac ? { mac: asked.mac } : {}) }, now);
       dropAsked(this.#d.sql, channel, asked, now);
       this.#d.nudge({ type: "answer" });
       return settle(`${asked.title}: ${label}`);

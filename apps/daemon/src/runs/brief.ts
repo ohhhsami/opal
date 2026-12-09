@@ -4,6 +4,7 @@ import { bodyOf, mannerLine, personalityFor } from "@egg/schema";
 import type { Definition, Hatchling } from "@egg/schema";
 import { allowedDirs } from "../definition/classify.ts";
 import { DESIGN_HOW } from "../data/design.ts";
+import { othersOf, roster } from "../hatchlings/roster.ts";
 
 const FORMATS = `## The definition (your working folder)
 
@@ -168,6 +169,6 @@ function webNote(h: Hatchling, cloud: boolean): string {
  */
 export function delegateReminder(h: Hatchling, definition: Definition, enabled: boolean | undefined, nameOf: (id: string) => string): string {
   if (h.kind !== "first" || !enabled) return "";
-  const helpers = Object.values(definition.hatchlings).filter((x) => x.kind !== "first");
-  return `For a Gmail or Google Calendar lookup use read_app directly on this Mac. Use personal_agenda for workspace schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here: ${helpers.map((x) => `${x.id} (${nameOf(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""})`).join("; ")}. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
+  const helpers = othersOf(definition, h);
+  return `For a Gmail or Google Calendar lookup use read_app directly on this Mac. Use personal_agenda for workspace schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here now: ${roster(definition, helpers, nameOf)}. Helpers join, leave, merge and change jobs: use only these, not ones from earlier turns. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
 }

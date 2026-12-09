@@ -27,8 +27,13 @@ export const FindingPayload = z.strictObject({ title: z.string().max(80), card: 
 export const FilePayload = z.strictObject({ name: z.string(), key: z.string(), snapshot: z.string().optional(), size: z.number().int().nonnegative(), mime: z.string().optional() });
 export const QuestionPayload = z.strictObject({ question: z.string().max(160), options: z.array(z.string().max(60)).min(2).max(5) });
 
+/** An item another Mac took: this Mac moves its cursor past it and changes nothing (plan/23-channels.md, "Several Macs"). */
+export type InboxElsewhere = { seq: number; elsewhere: true };
+
 export const InboxAck = z.strictObject({
   cursor: z.number().int().nonnegative(),
+  /** The Mac that sends it: it records only what that Mac took. */
+  mac: z.string().regex(/^[0-9a-f-]{36}$/).optional(),
   results: z.array(z.strictObject({ seq: z.number().int(), outcome: z.enum(["applied", "held", "rejected", "stale"]), note: z.string().max(300).optional() })),
 });
 export type InboxAck = z.infer<typeof InboxAck>;

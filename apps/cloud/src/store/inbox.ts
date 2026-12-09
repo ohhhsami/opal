@@ -1,5 +1,5 @@
 // The append-only inbox. seq goes up by one and is never reused. The pull is the source of truth.
-import { InboxItem, type InboxAck } from "@egg/schema";
+import { InboxItem, type InboxAck, type InboxElsewhere } from "@egg/schema";
 import { bumpMeta, getMeta, setMeta, type Sql } from "./sql.ts";
 
 export type NewItem = Pick<InboxItem, "key" | "run" | "baseCommit" | "kind" | "risk" | "payload" | "why" | "sources">;
@@ -7,8 +7,11 @@ export type Appended = { seq: number; key: string; fresh: boolean };
 
 type InboxRow = {
   seq: number; key: string; run: string; at: string; base_commit: string | null; kind: string; risk: string;
-  payload: string; why: string; sources: string; outcome: string | null; note: string | null;
+  payload: string; why: string; sources: string; outcome: string | null; note: string | null; mac: string | null;
 };
+
+/** A Mac that pulls: `claims` when it is the Mac the owner is at, so it takes what no Mac has taken yet. */
+export type Puller = { mac: string; claims: boolean };
 
 const PAGE = 500;
 
@@ -34,10 +37,24 @@ export function appendItem(sql: Sql, hatchling: string, item: NewItem, now: Date
   return { seq, key: whole.key, fresh: true };
 }
 
-export function pull(sql: Sql, hatchling: string, after: number, limit = PAGE): { items: InboxItem[]; cursor: number } {
+/**
+ * Everything after the cursor. A Mac that names itself gets only what it took: one item is applied by one Mac.
+ * Another Mac's item, or one done before Macs took items, comes back as `elsewhere`. The page stops at an item
+ * nobody took when this Mac may not take it, so it is still there if this Mac becomes the one in use.
+ */
+export function pull(sql: Sql, hatchling: string, after: number, limit = PAGE, by?: Puller): { items: (InboxItem | InboxElsewhere)[]; cursor: number } {
   const from = Number.isFinite(after) && after > 0 ? Math.floor(after) : 0;
   const rows = sql.exec<InboxRow>(`SELECT * FROM inbox WHERE seq > ? ORDER BY seq LIMIT ?`, from, limit);
-  const items = rows.map((r) => toItem(r, hatchling));
+  const items: (InboxItem | InboxElsewhere)[] = [];
+  for (const r of rows) {
+    if (!by || r.mac === by.mac) items.push(toItem(r, hatchling));
+    else if (r.mac !== null || r.outcome !== null) items.push({ seq: r.seq, elsewhere: true });
+    else if (!by.claims) break;
+    else {
+      sql.exec(`UPDATE inbox SET mac = ? WHERE seq = ? AND mac IS NULL`, by.mac, r.seq);
+      items.push(toItem(r, hatchling));
+    }
+  }
   return { items, cursor: items.length ? items[items.length - 1]!.seq : from };
 }
 
@@ -45,7 +62,8 @@ export function pull(sql: Sql, hatchling: string, after: number, limit = PAGE): 
 export function ack(sql: Sql, body: InboxAck, now: Date, changed?: (r: InboxAck["results"][number], run: string) => void): { ackedSeq: number; recorded: number } {
   let recorded = 0;
   for (const r of body.results) {
-    const hit = sql.exec(`UPDATE inbox SET outcome = ?, note = ?, acked_at = ? WHERE seq = ? AND (outcome IS NULL OR outcome = 'held') AND (outcome IS NOT ? OR note IS NOT ?) RETURNING run`, r.outcome, r.note ?? null, now.toISOString(), r.seq, r.outcome, r.note ?? null);
+    // A Mac records only what it took. One that names no Mac is an older copy, and records what no Mac took.
+    const hit = sql.exec(`UPDATE inbox SET outcome = ?, note = ?, acked_at = ? WHERE seq = ? AND (outcome IS NULL OR outcome = 'held') AND (outcome IS NOT ? OR note IS NOT ?) AND (mac IS NULL OR mac = ?) RETURNING run`, r.outcome, r.note ?? null, now.toISOString(), r.seq, r.outcome, r.note ?? null, body.mac ?? null);
     recorded += hit.length;
     if (hit[0]) changed?.(r, String(hit[0].run));
   }

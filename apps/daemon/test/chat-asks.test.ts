@@ -38,6 +38,9 @@ describe("what waits here, asked in the chat", () => {
     await settled();
     expect(w.chat()).toEqual(["POST /channels/ask"]);
     expect(w.calls[0]!.body).toMatchObject({ id: p.id, title: "Go on?", text: expect.stringMatching(/^Opal asks:/), options: ["Accept", "Decline"] });
+    // The card names this Mac, so only this Mac takes its answer.
+    expect(w.calls[0]!.body.mac).toBe(w.s.phone.mac());
+    expect(w.s.phone.mac()).toMatch(/^[0-9a-f-]{36}$/);
     await w.s.proposals.decide(p.id, true);
     await settled();
     expect(w.chat()).toEqual(["POST /channels/ask", `DELETE /channels/ask/${p.id}`]);
@@ -57,6 +60,7 @@ describe("what waits here, asked in the chat", () => {
     w.answers.push({ id: p.id, option: 1, remark: "not this week" }, { id: "pr_gone", option: 0, remark: "" });
     await w.s.phone.nudged({ type: "answer" });
     expect(w.s.proposals.get(p.id)!.status).toBe("declined");
+    expect(w.calls.find((c) => c.path === "/channels/answers")!.body).toEqual({ mac: w.s.phone.mac() });
   });
 
   it("says so in the chat when the answer cannot go in", async () => {

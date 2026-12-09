@@ -43,6 +43,9 @@ if [ "$agent" = codex ]; then
       echo '[mcp_servers.browser]'
       echo 'command = "/opt/egg/bin/egg-browser-mcp"'
       echo 'args = []'
+      echo '[mcp_servers.computer]'
+      echo 'command = "/opt/egg/bin/egg-computer-mcp"'
+      echo 'args = []'
     fi
   } > "$CODEX_HOME/config.toml"
   setsid nohup bash -c '

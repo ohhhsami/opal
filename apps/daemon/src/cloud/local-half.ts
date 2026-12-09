@@ -208,7 +208,7 @@ export class LocalHalf {
       "SELECT seq, outcome, note FROM cloud_receipts WHERE helper=? AND pending=1 ORDER BY seq", helper);
     if (!rows.length) return;
     const results = rows.map(({ seq, outcome, note }) => ({ seq, outcome, ...(note ? { note } : {}) }));
-    await this.call("POST", `/h/${helper}/ack`, { cursor: Number(db.meta(`inbox:${helper}`) ?? 0), results } satisfies InboxAck);
+    await this.call("POST", `/h/${helper}/ack`, { cursor: Number(db.meta(`inbox:${helper}`) ?? 0), results, mac: this.s.phone.mac() } satisfies InboxAck);
     db.transaction(() => {
       for (const r of rows) db.run("UPDATE cloud_receipts SET pending=0 WHERE helper=? AND seq=? AND outcome=? AND note IS ?", helper, r.seq, r.outcome, r.note);
     });
@@ -220,12 +220,16 @@ export class LocalHalf {
     await this.sendReceipts(h.id);
     const cursorKey = `inbox:${h.id}`;
     const cursor = Number(db.meta(cursorKey) ?? 0);
-    const { items } = await this.call<{ items: unknown[] }>("GET", `/h/${h.id}/inbox?after=${cursor}`);
+    // Naming this Mac: each item is applied by one Mac, the one the owner is at (plan/23-channels.md, "Several Macs").
+    const { items } = await this.call<{ items: unknown[] }>("GET", `/h/${h.id}/inbox?after=${cursor}&mac=${this.s.phone.mac()}`);
     const results: Outcome[] = [];
+    let expected = cursor;
     for (const raw of items) {
       const parsed = InboxItem.safeParse(raw);
       const seq = Number((raw as { seq?: number } | null)?.seq);
-      if (seq !== cursor + results.length + 1) throw new Error("The cloud inbox returned an unexpected sequence.");
+      if (seq !== ++expected) throw new Error("The cloud inbox returned an unexpected sequence.");
+      // Another Mac took it: nothing to do here.
+      if ((raw as { elsewhere?: unknown }).elsewhere === true) { db.setMeta(cursorKey, String(seq)); continue; }
       const item = parsed.success ? parsed.data : null;
       const finish = (result: Outcome) => {
         this.recordReceipt(h.id, result, item?.run, item?.kind);

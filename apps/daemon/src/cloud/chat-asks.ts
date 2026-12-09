@@ -42,7 +42,7 @@ export class ChatAsks {
       if (!this.on || this.sent.has(p.id)) return;
       this.sent.add(p.id);
       const by = assistantName(this.s.egg.definition.hatchlings[p.hatchling]);
-      const { sent } = await this.s.reach.call<{ sent: boolean }>("POST", "/channels/ask", askFor(p, by));
+      const { sent } = await this.s.reach.call<{ sent: boolean }>("POST", "/channels/ask", { ...askFor(p, by), mac: this.s.phone.mac() });
       if (!sent) this.sent.delete(p.id);
     } else if (this.sent.delete(p.id)) {
       // Answered in Egg: its number in the chat means nothing now.
@@ -50,10 +50,10 @@ export class ChatAsks {
     }
   }
 
-  /** What the owner answered in the chat. Each answer is given once, so one that cannot go in is said back to them. */
+  /** What the owner answered in the chat to this Mac's cards: another Mac's are left for it. Each answer is given once, so one that cannot go in is said back to them. */
   async take(): Promise<void> {
     if (!this.on) return;
-    const { answers = [] } = await this.s.reach.call<{ answers?: ChannelAnswer[] }>("POST", "/channels/answers");
+    const { answers = [] } = await this.s.reach.call<{ answers?: ChannelAnswer[] }>("POST", "/channels/answers", { mac: this.s.phone.mac() });
     for (const a of answers) {
       const p = this.s.proposals.get(a.id);
       const label = p ? optionsFor(p)[a.option] : undefined;

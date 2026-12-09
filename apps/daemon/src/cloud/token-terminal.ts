@@ -9,6 +9,8 @@ import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
 import type { IPty } from "node-pty";
 import { WebSocketServer } from "ws";
+import { CLAUDE } from "../programs/catalog.ts";
+import { inUse } from "../programs/store.ts";
 
 const PATH = /^\/api\/claude-token\/terminal\/?$/;
 export const TERMINAL_PATH = PATH;
@@ -19,15 +21,8 @@ const size = (value: unknown, low: number, high: number, otherwise: number): num
   return Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : otherwise;
 };
 
-/** The Claude Code program that ships inside Egg's own folder, for this kind of computer. Null if there is none. */
-export function bundledClaude(): string | null {
-  try {
-    const sdk = require.resolve("@anthropic-ai/claude-agent-sdk");
-    return createRequire(sdk).resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude`);
-  } catch {
-    return null;
-  }
-}
+/** The Claude Code program runs start: the newest Opal keeps, else the one in its own folder (programs/store.ts). Null if there is none. */
+export const bundledClaude = (): string | null => inUse(CLAUDE)?.file ?? null;
 
 /**
  * Starts a program on a pseudo-terminal, which one with a drawn interface needs. Null where this computer

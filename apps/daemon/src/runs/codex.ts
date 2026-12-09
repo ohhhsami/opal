@@ -4,6 +4,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { CODEX } from "../programs/catalog.ts";
+import { chosenFile } from "../programs/store.ts";
 import { AcpDriver } from "./acp.ts";
 import { keyEnv } from "./by-key.ts";
 import { codexSignedOut } from "./codex-sign-in.ts";
@@ -21,12 +23,15 @@ export const CODEX_COMMAND = adapter();
 export function codexEnv(o: Pick<DriveOptions, "web" | "evolutionTrial" | "textOnly">): Record<string, string> {
   let owner: Record<string, unknown> = {};
   try { owner = JSON.parse(process.env.CODEX_CONFIG ?? "{}") as Record<string, unknown>; } catch { /* not JSON: replaced */ }
+  const kept = chosenFile(CODEX);
   return {
     // The owner gave hatchlings the CLI with their own computer permissions (file 13). Codex's default mode keeps
     // the network off and the worktree's git data, which lives outside the working folder, out of reach.
     INITIAL_AGENT_MODE: o.evolutionTrial || o.textOnly ? "read-only" : "agent-full-access",
     CODEX_CONFIG: JSON.stringify({ ...owner, web_search: o.web === true ? "live" : "disabled" }),
     ...keyEnv("codex"),
+    // The newest Codex Opal keeps (programs/store.ts). Unset, the adapter starts its own.
+    ...(kept ? { CODEX_PATH: kept } : {}),
   };
 }
 

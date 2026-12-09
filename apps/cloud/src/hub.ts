@@ -4,9 +4,10 @@ import { fail } from "./http.ts";
 import { isCopyHub } from "./copy.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, LINK_VIA, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
+import { chooseMac, chosenMac, mayTake, pickMac, type MacSocket } from "./channels/macs.ts";
 import type { Result } from "./channels/people.ts";
 import { adapters } from "./channels/all.ts";
 import type { Answer, Creds, Hooked, Incoming, Sound } from "./channels/adapter.ts";
@@ -178,23 +179,48 @@ export class Hub extends DurableObject<Env> {
     if (via === "tunnel") return this.#links.tunnel(request);
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return fail(426, "websocket only");
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
+    const named = request.headers.get(MAC_HEADER);
+    const mac = named && MAC_ID.test(named) ? named : null;
     this.ctx.acceptWebSocket(server);
-    for (const row of this.#sql.exec<{channel: ChannelName; id: string}>("SELECT channel,id FROM chat_pending p WHERE state='waiting' OR state='local' AND claimant IS NOT NULL AND NOT EXISTS(SELECT 1 FROM chat_sends s WHERE s.request=p.id AND s.operation='reply') ORDER BY rowid")) {
-      server.send(JSON.stringify({ type: "chat", ...row } satisfies Nudge));
+    server.serializeAttachment({ mac, at: Date.now() } satisfies Omit<MacSocket<WebSocket>, "socket">);
+    // What waits goes to this Mac only when a chat message would: no other Mac the owner chose is connected.
+    // What a Mac took and has not answered goes back to that Mac.
+    const chosen = chosenMac(this.#sql);
+    const first = !chosen || mac === chosen || !this.#macs().some((s) => s.mac === chosen);
+    for (const row of this.#sql.exec<{channel: ChannelName; id: string; state: string; claimant: string | null}>("SELECT channel,id,state,claimant FROM chat_pending p WHERE state='waiting' OR state='local' AND claimant IS NOT NULL AND NOT EXISTS(SELECT 1 FROM chat_sends s WHERE s.request=p.id AND s.operation='reply') ORDER BY rowid")) {
+      if (row.state === "waiting" ? !first : mac !== null && row.claimant !== mac) continue;
+      server.send(JSON.stringify({ type: "chat", channel: row.channel, id: row.id } satisfies Nudge));
     }
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** Only a nudge. A missed one loses nothing: the pull is the source of truth. */
+  /** The open nudge sockets, each with the Mac behind it. */
+  #macs(): MacSocket<WebSocket>[] {
+    return this.ctx.getWebSockets().map((socket) => {
+      const kept = socket.deserializeAttachment() as { mac?: string | null; at?: number } | null;
+      return { socket, mac: kept?.mac ?? null, at: kept?.at ?? 0 };
+    });
+  }
+
+  /** Only a nudge. A missed one loses nothing: the pull is the source of truth. A chat message, an inbox nudge and an approval go to one Mac (channels/macs.ts). */
   nudge(message: Nudge): void {
     const text = JSON.stringify(message);
-    for (const socket of this.ctx.getWebSockets()) {
+    const one = message.type === "chat" || message.type === "inbox" || message.type === "approval" ? pickMac(this.#macs(), chosenMac(this.#sql))?.socket : null;
+    for (const socket of one ? [one] : this.ctx.getWebSockets()) {
       try {
         socket.send(text);
       } catch {
         // A dead socket is dropped by the runtime.
       }
     }
+  }
+
+  /** Whether this Mac takes what a cloud half proposed and no Mac has taken yet (store/inbox.ts). */
+  macMayTake(mac: string): boolean { return mayTake(pickMac(this.#macs(), chosenMac(this.#sql)), mac); }
+
+  /** The owner used Opal on the Mac behind this socket. */
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+    if (message === MAC_HERE) chooseMac(this.#sql, (socket.deserializeAttachment() as { mac?: string | null } | null)?.mac ?? null);
   }
 
   override webSocketClose(socket: WebSocket, code: number): void {
@@ -228,7 +254,7 @@ export class Hub extends DurableObject<Env> {
   /** What Egg on the Mac asks, and what the owner answered to it in the chat. */
   channelAsk(ask: ChannelAsk): Promise<boolean> { return this.#phone.ask(ask); }
   channelAskDrop(id: string): void { this.#phone.unask(id); }
-  channelAnswers(): ChannelAnswer[] { return this.#phone.answers(); }
+  channelAnswers(mac?: string): ChannelAnswer[] { return this.#phone.answers(mac); }
   // People a hatchling may message besides the owner: plan/30-reaching-others.md.
 
   correspondence(after:number) {

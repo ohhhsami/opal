@@ -1,4 +1,5 @@
 #!/bin/bash
 # Runs as root each time the machine starts from its snapshot. All work arrives through exec.
 /opt/egg/bin/egg-trust
+setsid nohup /opt/egg/bin/egg-agents >/var/log/egg-agents.log 2>&1 </dev/null &
 exec sleep infinity

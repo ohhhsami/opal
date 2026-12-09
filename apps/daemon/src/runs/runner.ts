@@ -34,6 +34,7 @@ import { OWNER_ASKED, RunRegistry, type Active } from "./run-registry.ts";
 import { shortTitle, workMemory } from "./topics.ts";
 import { readsThread, threadContent, threadForgot, threadKept, threadWhole } from "./thread-heard.ts";
 import type { StartInput } from "./start-input.ts";
+import { computer, usesComputer } from "../computer/here.ts";
 export type { StartInput, WhileBusy } from "./start-input.ts";
 
 /** Runs beside a hatchling's own have no cap (the owner, 2026-11-30): each gets a folder of its own. */
@@ -259,6 +260,8 @@ export class Runs extends RunRegistry {
       });
     };
     const tools = eggTools(this.s, { id: run.id, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
+    // Opal's hands on this computer, when the owner turned them on (plan/59-computer-use.md).
+    if (usesComputer(h.id)) tools.push(...await computer.tools().catch((e: Error) => { this.event(run, { type: "status", status: "running", note: `no computer use: ${e.message.slice(0, 120)}` }); return []; }));
     const baseBrief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
     const brief = run.source === "chat" ? baseBrief + "\nAnswer the current human turn. Consult other_work for pending tasks, reviews or approvals only when the user brings them up. Leave unrelated work quiet." : baseBrief;
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
@@ -270,7 +273,9 @@ export class Runs extends RunRegistry {
     const words = delegatedWords(this.s, run.id);
     const personal = run.source === "chat" && !input.part && !input.attachments?.length ? await directPersonalLookup(input.request, tools) : undefined;
     let prompt = [input.request, personal, input.extra, consentNote(words), input.continuation, kept && !input.interrupted ? keptNote(this.get(kept)?.request ?? "") : "", attachmentNote].filter(Boolean).join("\n\n");
-    let session = egg.db.meta(sessionKey) ?? null;
+    // Work cut off by a restart goes on in the conversation it was having, which holds what it did before the cut.
+    const cutOff = input.interrupted ? egg.db.get<{ session: string | null }>("SELECT session FROM runs WHERE id = ?", input.interrupted)?.session : null;
+    let session = cutOff || (egg.db.meta(sessionKey) ?? null);
     // A named design pick needs the conversation even if the adapter silently starts a fresh session.
     if (input.make && input.talk && (!session || input.extra?.includes("make-a-creature"))) {
       const history = this.s.stage.dialogue(input.talk);

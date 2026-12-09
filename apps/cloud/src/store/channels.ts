@@ -20,12 +20,12 @@ export type ChannelRow = {
   voice: string | null;
 };
 /** A card waiting for its number: a cloud run's approval, a message to someone, or something Egg on the Mac asks. */
-export type Asked = ({ hatchling: string; approval: string; /** A payment: Once or Deny. */ once?: true; /** A screen to take over: Done or Not done. */ over?: true } | { message: string } | { local: string; title: string; options: string[]; /** Better looked at in Opal: the card offers a private link. */ link?: true }) & { at?: string };
+export type Asked = ({ hatchling: string; approval: string; /** A payment: Once or Deny. */ once?: true; /** A screen to take over: Done or Not done. */ over?: true } | { message: string } | { local: string; title: string; options: string[]; /** Better looked at in Opal: the card offers a private link. */ link?: true; /** The Mac that asked. */ mac?: string }) & { at?: string };
 /** A number typed a day after its card is only a message. */
 export const ASKED_MS = 24 * 3600_000;
 const ASKED_KEPT = 10;
 /** What the owner answered to something Egg on the Mac asked, until the Mac takes it. `option` counts from 0. */
-export type Answer = { id: string; option: number; remark: string };
+export type Answer = { id: string; option: number; remark: string; /** The Mac that asked: it alone takes the answer. */ mac?: string };
 /** `spoken` is 1 when the message was a voice note: its text is what was heard. */
 export type Pending = { id: string; channel: ChannelName; text: string; at: string; due: number; state: "waiting" | "local" | "cloud"; spoken?: number; route?: string };
 /** A voice note on its way out is kept this long, for a platform that fetches it. */
@@ -48,6 +48,7 @@ export function migrateChannels(sql: Sql): void {
   sql.exec("CREATE TABLE IF NOT EXISTS chat_sends (request TEXT, operation TEXT, outcome TEXT NOT NULL, PRIMARY KEY(request,operation))");
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_notes (id TEXT PRIMARY KEY, type TEXT NOT NULL, bytes TEXT NOT NULL, at TEXT NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS chat_answers (id TEXT PRIMARY KEY, option INTEGER NOT NULL, remark TEXT NOT NULL, at TEXT NOT NULL)`);
+  try { sql.exec("ALTER TABLE chat_answers ADD COLUMN mac TEXT"); } catch { /* Already migrated. */ }
   migrateContacts(sql);
   migrateCalls(sql);
 }
@@ -127,11 +128,13 @@ export function dropAsked(sql: Sql, channel: ChannelName, asked: Asked, now: Dat
 }
 
 export function addAnswer(sql: Sql, answer: Answer, now: Date): void {
-  sql.exec(`INSERT INTO chat_answers (id, option, remark, at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, answer.id, answer.option, answer.remark, now.toISOString());
+  sql.exec(`INSERT INTO chat_answers (id, option, remark, at, mac) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`, answer.id, answer.option, answer.remark, now.toISOString(), answer.mac ?? null);
 }
 
-/** The answers the Mac has not had yet. Each is given once. */
-export const takeAnswers = (sql: Sql): Answer[] => sql.exec<Answer>(`DELETE FROM chat_answers RETURNING id, option, remark`);
+/** The answers this Mac has not had yet: to its own cards, and to cards no Mac named. Each is given once. A Mac that names none takes all. */
+export const takeAnswers = (sql: Sql, mac?: string): Answer[] => mac
+  ? sql.exec<Answer>(`DELETE FROM chat_answers WHERE mac IS NULL OR mac = ? RETURNING id, option, remark`, mac)
+  : sql.exec<Answer>(`DELETE FROM chat_answers RETURNING id, option, remark`);
 
 export function jsonOf<T>(text: string | null): T | null {
   try { return text ? (JSON.parse(text) as T) : null; } catch { return null; }

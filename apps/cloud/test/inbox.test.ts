@@ -68,4 +68,21 @@ describe("inbox", () => {
     // Acks never change what a pull returns.
     expect(pull(sql, "h_prices", 0).items).toHaveLength(1);
   });
+
+  it("gives each item to one Mac: the one in use takes it, the other steps past it", () => {
+    const sql = memoryDb();
+    const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    for (const k of ["key-aaaa1", "key-aaaa2"]) appendItem(sql, "h_prices", item(k), now);
+    // An item done before Macs took items is not done again by a new Mac.
+    ack(sql, { cursor: 1, results: [{ seq: 1, outcome: "applied" }] }, now);
+    // The Mac not in use stops at what nobody took yet.
+    expect(pull(sql, "h_prices", 0, undefined, { mac: b, claims: false }).items).toEqual([{ seq: 1, elsewhere: true }]);
+    expect(pull(sql, "h_prices", 1, undefined, { mac: a, claims: true }).items.map((i) => i.seq)).toEqual([2]);
+    expect(pull(sql, "h_prices", 1, undefined, { mac: b, claims: true }).items).toEqual([{ seq: 2, elsewhere: true }]);
+    expect(pull(sql, "h_prices", 1, undefined, { mac: a, claims: false }).items[0]).toMatchObject({ seq: 2, kind: "finding" });
+    // Only the Mac that took it records what became of it.
+    expect(ack(sql, { cursor: 2, mac: b, results: [{ seq: 2, outcome: "rejected" }] }, now).recorded).toBe(0);
+    expect(ack(sql, { cursor: 2, results: [{ seq: 2, outcome: "rejected" }] }, now).recorded).toBe(0);
+    expect(ack(sql, { cursor: 2, mac: a, results: [{ seq: 2, outcome: "applied" }] }, now).recorded).toBe(1);
+  });
 });

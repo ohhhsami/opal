@@ -259,6 +259,8 @@ export class Services {
    * `quiet` is for words already in the thread. Resolves once the words have reached their run.
    */
   async turn(text: string, hatchling = "h_first", context?: string, heard?: string, quiet = false, attachments: BubbleAttachment[] = [], goal = false, voiceTurn?: string, retryTurn?: DialogueTurn, receipt?: Bubble["receipt"]): Promise<void> {
+    // The owner is at this Mac: chat messages come here, not to another Mac on the same cloud.
+    if (!retryTurn) this.phone.here();
     this.evolution.interrupt();
     // `/goal` typed, or a goal said in so many words, makes the turn a goal (plan/26-several-at-once.md).
     if (!goal) ({ goal, text } = goalInWords(text));

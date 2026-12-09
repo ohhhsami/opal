@@ -418,6 +418,7 @@ export class AcpDriver implements AgentDriver {
         offered = made.configOptions ?? [];
       }
       const id = session!;
+      emit({ type: "session", id });
       cancel = () => { void agent.notify(methods.agent.session.cancel, { sessionId: id }).catch(() => {}); };
 
       // The model asked for, or else the newest the agent offers of its family (luna, terra, sol, astra), as Codex may name it otherwise.

@@ -28,6 +28,7 @@ The owner talks to Opal, as in the room. Talking to another assistant from the c
 | Asleep or Opal closed | Opal's cloud half | Answer from the last digest, research, browse, draft, and propose into the inbox |
 
 - The worker treats the Mac as awake only while a nudge socket is open and the daemon takes the message within 5 seconds. Otherwise the cloud half answers.
+- Several Macs on one cloud: a message goes to one, the Mac the owner last used Opal on while it is connected, else the one connected last. A card's answer goes back only to the Mac that sent the card. What a cloud half proposes is applied by that same one Mac ([09-cloud-halves.md](09-cloud-halves.md), The inbox), and its approvals are nudged there; any Mac still lists them (E8).
 - Opal has no cloud half today ([06-hatchlings-and-bus.md](06-hatchlings-and-bus.md)). Pairing a channel provisions one. It is a cloud half like any other: it only proposes.
 - Its digest is the definition, its notes, and the collections the owner allows on the pairing card. See [13-open-decisions.md](13-open-decisions.md).
 
@@ -168,13 +169,13 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 - A mail does not come to the channel's address. It reaches the worker's `email` handler, and the reply leaves by the `EMAIL` binding in `wrangler.jsonc`, in the same thread. The parser is `postal-mime`.
 - What the owner typed is sealed with the vault key as one value, like a model key. A row made when Telegram was the only channel still opens.
 - A call already seen is dropped: `chat_seen` in the Hub, kept a day.
-- A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both.
-- Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Opal runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half. Opening the socket pulls everything: that is the wake.
+- A message waits up to 5 seconds for the local half. The Hub's alarm hands it to the cloud half after that. One side gets it, never both. Each Mac names itself on the nudge socket (`x-egg-mac`, the UUID it keeps as `phone:claimant`) and sends `here` at most once a minute while the owner types or talks to Opal; the Hub keeps the last (`chat:mac`) and `channels/macs.ts` picks the one socket a chat, inbox or approval nudge goes to, and `macMayTake` says whether a Mac's pull takes new inbox items. Other nudges still go to every Mac.
+- Daemon: `apps/daemon/src/cloud/phone.ts` keeps the nudge socket open while Opal runs, and takes any channel. An inbox nudge is pulled at once, for every cloud half, by the Mac in use. Opening the socket pulls everything: that is the wake.
 - Opal's cloud half is the same assistant file with `runs: "cloud+local"`, the internet, and read and write limited to the ticked collections. The local file is unchanged.
 - Settings, Connected, Chat: a chip for each channel, its form, the code and link, the main channel, the collections it may see, Remove.
 - The main channel is one value in the Hub (`main`), set by `channelMain`. With none picked, or the picked one gone, it is the first paired chat.
 - A card is `channels/cards.ts`: its numbers, and reading a typed number and its remark. The cards waiting on a channel are a short list on its row, the newest last.
-- A change held on the Mac: `apps/daemon/src/cloud/chat-asks.ts` sends it with `channelAsk` and takes it back with `channelAskDrop` when it is answered in Opal. The answer waits in the Hub (`chat_answers`), a nudge says it is there, and `channelAnswers` gives it once. One that cannot go in is said back in the chat.
+- A change held on the Mac: `apps/daemon/src/cloud/chat-asks.ts` sends it with `channelAsk` and takes it back with `channelAskDrop` when it is answered in Opal. The answer waits in the Hub (`chat_answers`), a nudge says it is there, and `channelAnswers` gives it once, to the Mac named on the card (`mac`). One that cannot go in is said back in the chat.
 - A remark on a cloud approval is kept on the card. `egg-approve` prints it under its answer, so the machine's files changed and every machine builds itself again once.
 - A chat run may send up to four lines before its reply, with `$EGG_API/say`. Nothing was added to the machine's image, so no machine rebuilds.
 - Replies are plain text, sent whole. Streaming a reply as it is written is not built.
@@ -182,6 +183,7 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 - Voice notes, 2026-12-04: `hear` and `speak` on the adapter shape, `channels/speech.ts` (the `AI` binding, and an MP3's length by its frames, which LINE asks for). The Hub keeps the language last spoken on the channel's row (`voice`, empty once the owner types), and `channelSay` takes `reply`. A note on its way to LINE is `chat_notes`, served without a bearer at `/channel/line/voice/<name>.mp3`.
 
 Proven:
+- By tests, 2026-12-09: which Mac a message goes to, an answer taken only by the Mac that asked, and an inbox item applied by one Mac (`apps/cloud/test/macs.test.ts`, `channels.test.ts`, `inbox.test.ts`, `apps/daemon/test/chat-asks.test.ts`, `cloud-delivery.test.ts`). Not yet on two real Macs.
 - By tests, 2026-12-06: the answers Opal's card and the chat's card share, a payment card with no Always, a screen to take over asked with Done and Not done, and no rule kept for one (`packages/schema/test/take-over.test.ts`, `apps/cloud/test/channels.test.ts`, `approvals.test.ts`). A private link asked from a card, and `/link` (`link-cards.test.ts`; the rest in [52-private-links.md](52-private-links.md)).
 - By tests, 2026-12-03: the main channel (first paired, picked, removed), numbered cards, a typed number with a remark on a platform with buttons, two cards waiting, a card a day old, and what the Mac asks and takes back (`apps/cloud/test/channels.test.ts`, `apps/daemon/test/chat-asks.test.ts`).
 - By tests: for every channel, the signature or token check, what a message and a pressed button look like, pairing, the reply call, and approvals by button or by number (`apps/cloud/test/channel-adapters.test.ts`). Twilio's signing matches the worked example on Twilio's own page. For Telegram also local or cloud by the 5 second rule, the waiting line, the message after an acknowledgement and the queue (`channels.test.ts`, `chat.test.ts`). The daemon's take, reply and several channels (`apps/daemon/test/phone.test.ts`).

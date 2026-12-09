@@ -1,7 +1,7 @@
 // The owner talking to Opal from a chat app. The channel lives in a cloud worker: the owner's own, else the shared
 // one (reach.ts). This side keeps the nudge socket open, takes a message while Egg is running so Opal itself
 // answers, and on the owner's own cloud looks after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
-import { CHANNELS, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
+import { CHANNELS, MAC_HEADER, MAC_HERE, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import { ownApi } from "../http/self.ts";
@@ -15,6 +15,8 @@ import { PeopleLink, peopleRoutes } from "./people.ts";
 // Node's own WebSocket takes request headers. The browser typing that is in scope does not know that.
 const Socket = WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket;
 const PING_MS = 30_000;
+/** "Here" is said at most this often: enough for the worker to know which Mac the owner is at. */
+const HERE_MS = 60_000;
 const SPOKEN = "They sent a voice note. Their words here are what was heard, so a name may be misspelt. Your answer is read aloud to them: a few sentences, nothing that only reads well.";
 const FROM_PHONE = "The user sent this from their phone, through a chat app. They cannot see the app or the canvas now. Answer in short plain sentences that hold what they need to read. No emoji, no markdown. Make no canvas card unless they ask for something to find later.";
 
@@ -36,6 +38,9 @@ export class Phone {
   private heard = 0;
   private wait = 2000;
   private closed = true;
+  /** When the owner last used Opal on this Mac, and when the worker was last told. */
+  private usedAt = 0;
+  private toldAt = 0;
   /** People a hatchling may message besides the owner, kept in the worker beside the channels. */
   readonly people: PeopleLink;
   /** Who is in a phone booth in the room now. */
@@ -145,11 +150,13 @@ export class Phone {
     if (this.socket || !this.s.reach.begun) return;
     const { url, token } = this.s.reach.socket();
     let socket: WebSocket;
-    try { socket = new Socket(url, { headers: { authorization: `Bearer ${token}` } }); } catch { return this.retry(); }
+    try { socket = new Socket(url, { headers: { authorization: `Bearer ${token}`, [MAC_HEADER]: this.mac() } }); } catch { return this.retry(); }
     this.socket = socket;
     socket.addEventListener("open", () => {
       this.wait = 2000;
       this.heard = Date.now();
+      // The owner used Opal here while the socket was down: chat messages still come here.
+      if (this.usedAt > this.toldAt) this.tellHere();
       // Whatever was proposed while this Mac slept is waiting. This is the wake.
       if (this.s.cloud.connected) void this.s.cloud.pullAll().catch(() => undefined);
       void this.people.refresh().catch(() => undefined);
@@ -219,11 +226,28 @@ export class Phone {
     else await this.s.cloud.seeApprovals(h.id);
   }
 
-  /** Egg is running, so Opal answers itself. The worker gives the message to one side only. */
-  async take(channel: ChannelName, id: string): Promise<void> {
+  /** This Mac's name to the worker. Kept, so the worker knows it again after a restart (plan/23-channels.md, "Several Macs"). */
+  mac(): string {
     const db = this.s.egg.db;
-    let claimant = db.meta("phone:claimant");
-    if (!claimant) { claimant = crypto.randomUUID(); db.setMeta("phone:claimant", claimant); }
+    let mac = db.meta("phone:claimant");
+    if (!mac) { mac = crypto.randomUUID(); db.setMeta("phone:claimant", mac); }
+    return mac;
+  }
+
+  /** The owner used Opal on this Mac: messages from the chat come here while it is connected. */
+  here(): void {
+    this.usedAt = Date.now();
+    if (this.usedAt - this.toldAt >= HERE_MS) this.tellHere();
+  }
+
+  private tellHere(): void {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    try { this.socket.send(MAC_HERE); this.toldAt = Date.now(); } catch { /* told when it opens again */ }
+  }
+
+  /** Egg is running, so Opal answers itself. The worker gives the message to one side only, and to one Mac. */
+  async take(channel: ChannelName, id: string): Promise<void> {
+    const db = this.s.egg.db, claimant = this.mac();
     const taken = await this.s.reach.call<ChannelTaken>("POST", `/channels/${channel}/take/${id}`, { claimant });
     if (!taken.ok) return;
     if (!this.s.steps.get(id)) db.transaction(() => {

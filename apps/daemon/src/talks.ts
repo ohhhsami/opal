@@ -83,6 +83,7 @@ export class Talks {
   say(id: string, text: string, screen?: string, attachments: BubbleAttachment[] = [], goal = false): void {
     const t = this.get(id);
     if (!t) throw new Error("There is no such conversation");
+    this.s.phone.here();
     if (t.kind === "make") return this.s.makes.say(id, text, screen, attachments, goal);
     if (!t.user) { this.db.run("UPDATE talks SET user = 1 WHERE id = ?", id); t.user = true; this.s.egg.stream.emit({ type: "talks" }); }
     const steps = this.db.transaction(() => {

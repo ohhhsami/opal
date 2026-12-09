@@ -93,6 +93,14 @@ export async function copyId(key: string): Promise<string> {
 export const PHONE_HATCHLING = "h_first";
 /** How long the local half has to take a message before the cloud half answers it. */
 export const CHANNEL_TAKE_MS = 5000;
+/**
+ * Several Macs may run Opal on one cloud. Each names itself on the nudge socket with this header, a UUID it keeps.
+ * A chat message goes to one of them, and an answer to a card goes back to the Mac that sent the card (plan/23-channels.md).
+ */
+export const MAC_HEADER = "x-egg-mac";
+export const MAC_ID = /^[0-9a-f-]{36}$/;
+/** What a Mac sends on its nudge socket when the owner uses Opal on it: chat messages go to it from then on. */
+export const MAC_HERE = "here";
 /** What the nudge socket carries. Only a nudge: each is followed by a pull or a take. */
 export type Nudge =
   | { type: "inbox"; hatchling: string; seq: number }

@@ -1,5 +1,7 @@
 // Claude, driven through the Claude Agent SDK: the same Claude Code the user has, with a permission callback
 // for every tool use, Egg's tools defined in this process, sessions with resume, and a given working folder.
+import { CLAUDE } from "../programs/catalog.ts";
+import { chosenFile } from "../programs/store.ts";
 import { keyEnv } from "./by-key.ts";
 import { claudeSignedOut } from "./claude-sign-in.ts";
 import { type Limit, limitOf, limitOfEvent } from "./limits.ts";
@@ -80,6 +82,7 @@ export class ClaudeDriver implements AgentDriver {
       if (name === "Bash") return { behavior: "allow", updatedInput: input };
       return canUseTool(name, input, context);
     };
+    const keptClaude = chosenFile(CLAUDE);
     const options: Options = {
       cwd: o.cwd,
       ...(keyEnv("claude").ANTHROPIC_API_KEY ? { env: { ...process.env, ...keyEnv("claude") } } : {}),
@@ -104,6 +107,9 @@ export class ClaudeDriver implements AgentDriver {
       ...(o.textOnly && o.web === true ? { tools: [...WEB_TOOLS], mcpServers: {}, strictMcpConfig: true, maxTurns: 12, persistSession: false,
         canUseTool: async (name: string, args: Record<string, unknown>) => WEB_TOOLS.includes(name) ? { behavior: "allow" as const, updatedInput: args } : { behavior: "deny" as const, message: "Only the web" } } : {}),
       spawnClaudeCodeProcess: (s) => spawner.spawn(s as never) as never,
+      // The newest Claude Code Opal keeps (programs/store.ts), never older than the SDK's own, so servers go in the first request.
+      ...(keptClaude ? { pathToClaudeCodeExecutable: keptClaude } : {}),
+      mcpServersDelivery: "initialize",
     };
 
     let text = "";
@@ -123,7 +129,7 @@ export class ClaudeDriver implements AgentDriver {
     const writing = new Map<number, { id: string; name: string; json: string; sent: string; at: number; chars?: number }>();
     try {
       for await (const m of query({ prompt: o.image ? withImage(o.prompt, o.image) : o.prompt, options })) {
-        if (m.type === "system" && m.subtype === "init") { session = m.session_id; billed = !m.apiKeySource || m.apiKeySource === "none" || m.apiKeySource === "oauth" ? "plan" : "key"; }
+        if (m.type === "system" && m.subtype === "init") { session = m.session_id; emit({ type: "session", id: m.session_id }); billed = !m.apiKeySource || m.apiKeySource === "none" || m.apiKeySource === "oauth" ? "plan" : "key"; }
         else if (m.type === "system" && m.subtype === "compact_boundary") emit({ type: "compacted" });
         // Claude says when a window of the plan is used up, before the error that follows it.
         else if (m.type === "rate_limit_event") limit = limitOfEvent(m.rate_limit_info) ?? limit;

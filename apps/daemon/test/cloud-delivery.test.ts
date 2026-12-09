@@ -110,6 +110,36 @@ it("settles the original cloud question when the owner answers after a local res
     .toEqual({ run: "run_question", kind: "question", outcome: "applied" });
 });
 
+it("applies an item on one Mac only: the one in use", async () => {
+  const sql = memoryDb();
+  appendItem(sql, pip.id, { run: "run_two", key: "find_two_macs", kind: "finding", risk: "auto", why: "Seen once.",
+    baseCommit: null, sources: [], payload: { title: "Price up", card: { kind: "note", content: { text: "Up 4%" } } } }, new Date());
+  let inUse = "";
+  const mac = async () => {
+    const egg = await newEgg(false);
+    egg.definition.hatchlings[pip.id] = pip;
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = new URL(String(input));
+      const named = url.searchParams.get("mac");
+      if (url.pathname.endsWith("/inbox")) return Response.json(pull(sql, pip.id, Number(url.searchParams.get("after")), undefined, named ? { mac: named, claims: named === inUse } : undefined));
+      if (url.pathname.endsWith("/ack")) ack(sql, JSON.parse(String(init?.body)), new Date());
+      return Response.json({});
+    };
+    return new Services(egg, { driver: new FakeDriver(), settings: { egg: "Test", agent: "fake", models: {} } as never,
+      keys: { cloudUrl: "https://worker.test", cloudToken: "test" }, fetcher });
+  };
+  const a = await mac(), b = await mac();
+  try {
+    inUse = a.phone.mac();
+    expect(await b.cloud.pull(pip)).toEqual([]);
+    expect(await a.cloud.pull(pip)).toEqual([{ seq: 1, outcome: "applied" }]);
+    inUse = b.phone.mac();
+    expect(await b.cloud.pull(pip)).toEqual([]);
+    expect(b.egg.db.meta(`inbox:${pip.id}`)).toBe("1");
+    expect(sql.exec("SELECT outcome FROM inbox WHERE seq=1")[0]?.outcome).toBe("applied");
+  } finally { await a.stop(); await b.stop(); }
+});
+
 it("keeps a finding whose title is longer than a card's, with the title shortened", async () => {
   const sql = memoryDb();
   const title = "The checkout stopped at the card step for the order, nothing was paid";

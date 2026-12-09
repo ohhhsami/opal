@@ -26,6 +26,8 @@ export type RunEvent =
   | { type: "usage"; tokens: number; costUsd?: number }
   /** The agent ran out of room and replaced the earlier part of its conversation with a summary. */
   | { type: "compacted" }
+  /** The agent's own conversation, as soon as it has one, so a run cut off by a restart can be continued in it. */
+  | { type: "session"; id: string }
   | { type: "status"; status: RunStatus; note?: string }
   | { type: "error"; message: string };
 

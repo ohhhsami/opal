@@ -1,5 +1,5 @@
 // The daemon-facing routes of one hatchling, after auth and after provisioning. One handler per CLOUD_ROUTES entry.
-import { type CloudRun, Digest, InboxAck, webhookOf } from "@egg/schema";
+import { type CloudRun, Digest, InboxAck, MAC_ID, webhookOf } from "@egg/schema";
 import { z } from "zod";
 import type { Core } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
@@ -89,8 +89,11 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
     case "stop":
       return json({ stopped: await hooks.loop.stop("the owner stopped it") });
     case "inbox": {
-      const page = pull(sql, core.id, after(url));
+      const named = url.searchParams.get("mac");
+      const mac = named && MAC_ID.test(named) ? named : null;
+      const page = pull(sql, core.id, after(url), undefined, mac ? { mac, claims: await core.env.HUB.getByName("egg").macMayTake(mac) } : undefined);
       for (const item of page.items) {
+        if ("elsewhere" in item) continue;
         const work = workFor(sql,item.run);
         if (work?.trigger === "chat") item.request = { id:work.id, text:(JSON.parse(work.payload) as ChatWork).texts.join("\n") };
       }

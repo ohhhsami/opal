@@ -17,6 +17,7 @@ import { Wallet } from "./Wallet.tsx";
 import { Logins } from "./Logins.tsx";
 import { Channels } from "./Channels.tsx";
 import { ChatgptRow } from "./ChatgptRow.tsx";
+import { ComputerRow } from "./ComputerRow.tsx";
 import { People } from "./People.tsx";
 import { Sheet } from "./overlays.tsx";
 import { TerminalView } from "./TerminalView.tsx";
@@ -197,6 +198,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={shown("budget", status.budget ? "on" : "off")} busy={holding("budget")} onPick={(v) => hold("budget", v, () => send({ settings: { budget: v === "on" } }))} /></Field>
         <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={shown("heartbeat", status.heartbeat === false ? "off" : "on")} busy={holding("heartbeat")} onPick={(v) => hold("heartbeat", v, () => send({ settings: { heartbeat: v === "on" } }))} /></Field>
         <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={shown("polish", status.polish === false ? "off" : "on")} busy={holding("polish")} onPick={(v) => hold("polish", v, () => send({ settings: { polish: v === "on" } }))} /></Field>
+        <ComputerRow status={status} onStatus={onStatus} value={shown("computer", status.computer?.on ? "on" : "off") as "on" | "off"} busy={holding("computer")} onPick={(v) => hold("computer", v, () => send({ settings: { computer: v === "on" } }))} />
       </section>
       <section className="group">
         <h3 className="group-name">Connections</h3>

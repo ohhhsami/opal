@@ -38,6 +38,7 @@ import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
 import { readAppTool } from "./read-app.ts";
 import { appTool } from "./app-tool.ts";
+import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
 export type RunContext = { id: string; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
@@ -46,7 +47,7 @@ export type RunContext = { id: string; checkCreature?: CheckCreature; memory?: s
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["bus", "delegate", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "helpers", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const queueCopy = z.string().trim().min(1).max(600).describe("Owner-facing queue summary. Use one simple English sentence per line. Number steps in order. Use bullets for independent facts. Omit private implementation instructions.").optional();
@@ -58,6 +59,9 @@ const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "
 export function eggTools(s: Services, run: RunContext): EggTool[] {
   const { egg } = s;
   const h = run.hatchling;
+  const nameOf = (id: string) => s.talks.name(id);
+  // Who is here now, for Opal the helpers and for a helper everyone else: read fresh for each run.
+  const others = othersOf(egg.definition, h);
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
 
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
@@ -264,11 +268,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "delegate", label: (a) => `handing work to ${s.talks.name(String(a.to ?? ""))}`,
-      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the parent request tracks each step. For ordered work pass the prerequisite step ID in after. Write the full private task. Give queue the short steps the owner needs to see. Name it in one to three words. Helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.kind !== "first").map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}${x.module ? ` of ${x.module}` : ""}: ${x.job})`).join("; ") || "none yet: call the bus for one, with the task"}.`,
+      description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the parent request tracks each step. For ordered work pass the prerequisite step ID in after. Write the full private task. Give queue the short steps the owner needs to see. Name it in one to three words. Helpers: ${roster(egg.definition, others, nameOf) || "none yet: call the bus for one, with the task"}.`,
       shape: { to: z.string(), task: z.string().min(1), after: z.string().describe("A prerequisite step ID. This step waits for its verified result.").optional(), queue: queueCopy, title: z.string().max(28).optional() },
       handler: async (a) => {
         const to = egg.definition.hatchlings[String(a.to)];
-        if (!to || to.kind === "first") return "No such helper. Call the bus for one, with the task.";
+        if (!to || to.kind === "first") { const now = othersOf(egg.definition, h); return `No such helper here now: it may have left or merged into another. ${now.length ? `Here now: ${roster(egg.definition, now, nameOf)}. ` : ""}When none fits, call the bus for one, with the task.`; }
         const task = String(a.task).trim();
         const parent = s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
         const step = s.steps.queue({ hatchling: to.id, request: task, queue: typeof a.queue === "string" ? a.queue : undefined,
@@ -378,7 +382,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "message", label: (a) => `talking to ${(a.to as string[] | undefined)?.map((id) => s.talks.name(id)).join(", ") || "the others"}`,
-      description: `Talks to Opal or other helpers and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another helper for something in its job, or to tell it what you changed in its area. One short message. The helpers: ${Object.values(egg.definition.hatchlings).filter((x) => x.id !== h.id).map((x) => `${x.id} (${s.talks.name(x.id)}, ${x.kind}: ${x.job.slice(0, 80)})`).join("; ") || "none yet"}.`,
+      description: `Talks to Opal or other helpers and waits for their replies. Pass to: their ids (one for a conversation between you two, several for a group), or talk: a conversation you are already in. Use it to ask another helper for something in its job, or to tell it what you changed in its area. One short message. Here now: ${roster(egg.definition, others, nameOf) || "none yet"}.`,
       shape: { to: z.array(z.string()).max(5).optional(), talk: z.string().optional(), text: z.string().min(1).max(1200) },
       handler: async (a) => s.talks.send(h.id, { to: a.to as string[] | undefined, talk: (a.talk as string | undefined) ?? undefined, text: stripEmoji(String(a.text)).trim() }, run.chain ?? { depth: 0, waiting: [] }, run.id),
     },
@@ -408,6 +412,8 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // Opal may do anything the owner can in Egg, through the app's own API.
     ...(s.reach.begun && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
     appTool(s, run),
+    // Past what a brief lists with jobs, the others are found by job (plan/06-hatchlings-and-bus.md).
+    ...(others.length > INLINE_ROSTER ? [helpersTool(() => egg.definition, h, nameOf)] : []),
   ];
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;

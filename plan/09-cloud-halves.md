@@ -141,6 +141,7 @@ How it moves:
 Details that matter:
 
 - A live connection is only a nudge that something new exists. The pull is the source of truth, so being offline for a week loses nothing.
+- Several Macs on one cloud: each item is applied by one, the Mac in use ([23-channels.md](23-channels.md), "Who answers"). It takes the item on its pull (`mac` on the inbox row); another Mac's pull returns it as `elsewhere` and that Mac only moves its cursor. A Mac not in use stops at an item nobody took. An ack counts only from the Mac that took the item. A new Mac does not apply what was done before it.
 - If `baseCommit` is behind the current definition, the local half re-validates the proposal against the current one. A proposal that no longer fits is returned as stale.
 - The local half decides the final risk. A cloud half cannot mark its own proposal safe.
 

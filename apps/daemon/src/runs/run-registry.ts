@@ -151,6 +151,8 @@ export class RunRegistry {
     this.seq.set(run.id, n);
     const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
+    // Kept at once: a restart mid-run continues in this conversation (recovery.ts), not only from its last finished turn.
+    if (event.type === "session") { this.s.egg.db.run("UPDATE runs SET session = ? WHERE id = ?", event.id, run.id); return; }
     const a = this.active.get(run.id);
     if (a?.make && a.thread.startsWith("m.g")) {
       a.gameActivity ??= { previous: [], current: "" };

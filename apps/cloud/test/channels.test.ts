@@ -390,6 +390,17 @@ describe("what the Mac asks in the chat", () => {
     expect(w.phone.answers()).toEqual([]);
   });
 
+  it("gives an answer only to the Mac that asked", async () => {
+    const a = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", b = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const w = world({ listeners: 2 });
+    const secret = await w.paired();
+    await w.phone.ask({ ...ask, mac: a });
+    await w.hook(secret, text(80, 7, "1"));
+    expect(w.phone.answers(b)).toEqual([]);
+    expect(w.phone.answers(a)).toEqual([{ id: "pr_1", option: 0, remark: "" }]);
+    expect(w.phone.answers(a)).toEqual([]);
+  });
+
   it("drops the card when it was answered in Egg, and sends nothing with no chat paired", async () => {
     const w = world();
     expect(await w.phone.ask(ask)).toBe(false);

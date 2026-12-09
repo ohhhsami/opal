@@ -14,7 +14,7 @@ import { figures } from "./figures/router.ts";
 import { linkDoor, through } from "./links/door.ts";
 import { world } from "./world/router.ts";
 import { matchRoute } from "./routes.ts";
-import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
+import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MAC_ID, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
@@ -104,8 +104,10 @@ export default {
       case "channelAskDrop":
         await hub.channelAskDrop(route.params.ask ?? "");
         return json({ ok: true });
-      case "channelAnswers":
-        return json({ answers: await hub.channelAnswers() });
+      case "channelAnswers": {
+        const body = await readJson(request, 4096) as { mac?: unknown } | null;
+        return json({ answers: await hub.channelAnswers(typeof body?.mac === "string" && MAC_ID.test(body.mac) ? body.mac : undefined) });
+      }
       case "channelPut": {
         const body = ChannelPut.safeParse(await readJson(request, 32 * 1024));
         const wrong = body.success ? channelFieldsError(channel!, body.data.fields) : "Fill it in";

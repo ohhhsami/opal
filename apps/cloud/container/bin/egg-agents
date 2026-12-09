@@ -1,0 +1,29 @@
+#!/bin/bash
+# Keeps the agents current: Claude Code and Codex, at most once a day, while nothing is running them.
+# Runs as root in the background from egg-entry. A new version must answer --version, or the old one goes back.
+set -u
+mark=/var/lib/egg/agents-checked
+mkdir -p /var/lib/egg
+sleep 90
+while true; do
+  if [ ! -f "$mark" ] || [ -n "$(find "$mark" -mmin +1200)" ]; then
+    if ! pgrep -x claude >/dev/null && ! pgrep -x codex >/dev/null; then
+      for pair in claude:@anthropic-ai/claude-code codex:@openai/codex; do
+        bin="${pair%%:*}" pkg="${pair#*:}"
+        have="$("$bin" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+        want="$(timeout 30 npm view "$pkg@latest" version 2>/dev/null)"
+        [ -z "$want" ] || [ "$have" = "$want" ] && continue
+        [ -n "$have" ] && [ "$(printf '%s\n%s\n' "$have" "$want" | sort -V | tail -1)" = "$have" ] && continue
+        if timeout 900 npm install --global --allow-scripts="$pkg" "$pkg@$want" >/tmp/egg-agents.log 2>&1 \
+          && DISABLE_AUTOUPDATER=1 timeout 30 "$bin" --version 2>/dev/null | grep -q "$want"; then
+          echo "$bin $have -> $want"
+        elif [ -n "$have" ]; then
+          timeout 900 npm install --global --allow-scripts="$pkg" "$pkg@$have" >>/tmp/egg-agents.log 2>&1
+        fi
+      done
+      npm cache clean --force >/dev/null 2>&1
+      touch "$mark"
+    fi
+  fi
+  sleep 3600
+done

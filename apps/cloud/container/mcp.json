@@ -1,5 +1,6 @@
 {
   "mcpServers": {
-    "browser": { "command": "/opt/egg/bin/egg-browser-mcp", "args": [] }
+    "browser": { "command": "/opt/egg/bin/egg-browser-mcp", "args": [] },
+    "computer": { "command": "/opt/egg/bin/egg-computer-mcp", "args": [] }
   }
 }

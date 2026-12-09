@@ -13,6 +13,7 @@ import { chiefModel } from "./runs/models.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
 import { setReplyParser } from "./speak.ts";
+import { computerStatus } from "./computer/here.ts";
 
 export class App {
   services: Services | null = null;
@@ -85,6 +86,8 @@ export class App {
       budget: budgetOn(settings),
       heartbeat: settings.heartbeat !== false,
       polish: settings.polish !== false,
+      // Opal using this computer's apps: the switch, the driver's version, and what macOS allows Opal.app.
+      computer: computerStatus(),
       // Model limits that hold now, and whether one may send work to another vendor's brain.
       limits: this.services?.limits.list() ?? [],
       otherBrain: settings.otherBrain !== false,

@@ -53,6 +53,7 @@ import { worldRoutes } from "../world/routes.ts";
 import { creatureRoutes } from "../creatures/routes.ts";
 import { characterRoutes } from "../hatchlings/character.ts";
 import { askPicture, type PictureAsk } from "../data/picture-ask.ts";
+import { computerChanged } from "../computer/here.ts";
 
 export function routes(r: Router, app: App): void {
   const s = () => { if (!app.services) throw new HttpError(409, "No workspace is open yet"); return app.services; };
@@ -91,6 +92,7 @@ export function routes(r: Router, app: App): void {
     // An empty token is the owner taking it away, here and in the cloud.
     if (b.keys?.claudeToken === "") await app.services?.cloud.forget("claude-token").catch(() => undefined);
     if (b.settings) saveSettings(b.settings as never);
+    if (b.settings && "computer" in b.settings) computerChanged();
     app.services?.reconfigure();
     return app.status();
   });

@@ -15,6 +15,9 @@ import { CODEX_HOME, CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
 import { onboardingRoutes } from "./onboarding.ts";
+import { programRoutes } from "./programs/routes.ts";
+import { computerRoutes, computerWanted } from "./computer/here.ts";
+import { keepProgramsCurrent } from "./programs/update.ts";
 import { sendFile } from "./http/send.ts";
 import { setOwnApi } from "./http/self.ts";
 import { keepRunning } from "./keep-running.ts";
@@ -29,16 +32,22 @@ export function webBuild(dir = WEB): string | null {
   try { return /assets\/(index-[\w-]+)\.js/.exec(readFileSync(join(dir, "index.html"), "utf8"))?.[1] ?? null; } catch { return null; }
 }
 
+const BUSY = ["queued", "running", "checking"];
+
 export async function startDaemon(options: { port?: number; app?: App } = {}): Promise<{ app: App; port: number; close: () => Promise<void> }> {
   // Every agent the daemon starts can make documents, sheets, slides, PDFs and video with what Egg brings.
   offerLibraries();
   // Every Codex the daemon starts (helpers, sign-in, plan, voice) keeps to Opal's own folder. A test names its own.
   if (!process.env.VITEST) { mkdirSync(CODEX_HOME, { recursive: true, mode: 0o700 }); process.env.CODEX_HOME = CODEX_HOME; }
+  // Opal keeps Claude Code current itself (programs/update.ts): the copies it starts never replace themselves.
+  process.env.DISABLE_AUTOUPDATER = "1";
   const app = options.app ?? new App();
   let awake = false;
   const router = new Router();
   routes(router, app);
   onboardingRoutes(router, app);
+  programRoutes(router, () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)));
+  computerRoutes(router);
   // A page left open across a release asks this when it reconnects, and loads itself again if the build is new.
   router.get("/api/build", async () => ({ build: webBuild() }));
   // The owner asks again after putting right whatever kept the egg from opening.
@@ -103,8 +112,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   console.log(`Opal ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · workspaces in ${EGGS_HOME}`);
   // A release changed the code this daemon runs on: become the new daemon, in the same terminal. The page reloads itself.
-  const BUSY = ["queued", "running", "checking"];
-  onRelease(join(WEB, "..", "..", "..", "release.json"), () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)), () => {
+  const idle = () => !app.services?.runs.running().some((r) => BUSY.includes(r.status));
+  // Claude Code and Codex stay current without a release (plan/58-kept-programs.md), and cua-driver while computer use is on.
+  keepProgramsCurrent(idle, (id) => id === "cua-driver" && computerWanted());
+  onRelease(join(WEB, "..", "..", "..", "release.json"), idle, () => {
     console.log("A release arrived. Starting again on it.");
     void Promise.race([close(), new Promise((r) => setTimeout(r, 5000))]).finally(() => {
       // Becoming the new daemon either happens or ends this one, which says so: never a daemon left up that serves nothing.

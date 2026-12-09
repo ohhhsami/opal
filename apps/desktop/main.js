@@ -3,7 +3,7 @@
 // opal.json; built with --standalone, the code the app carries. Either way what Opal needs is checked first, and what
 // is missing is fetched behind a small window before the daemon starts (setup.js, plan/53-mac-app.md).
 // Closing the window keeps Opal running, as Mac apps do; Quit stops the daemon it started.
-import { app, BrowserWindow, dialog, net, session, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, desktopCapturer, dialog, net, session, shell, systemPreferences } from "electron";
 import { execFileSync, spawn } from "node:child_process";
 import { createWriteStream, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -84,6 +84,28 @@ async function macAllows(types) {
   return true;
 }
 
+/**
+ * Computer use (plan/59-computer-use.md): the daemon this app started runs cua-driver, so macOS asks this app for
+ * Accessibility and Screen Recording. The app says what is allowed; the page asks through `opal-app:computer`.
+ * A daemon started elsewhere (Opal.command) answers to its own app, so it is told nothing.
+ */
+const macComputer = () => ({ accessibility: systemPreferences.isTrustedAccessibilityClient(false), screen: systemPreferences.getMediaAccessStatus("screen") === "granted" });
+function tellComputer() {
+  if (process.platform !== "darwin" || !daemon) return;
+  void net.fetch(`${origin}/api/computer/allowed`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(macComputer()) }).catch(() => undefined);
+}
+async function askComputer() {
+  if (process.platform !== "darwin") return;
+  // Accessibility: macOS shows its own prompt with a way to System Settings. Screen Recording: asking for a screen adds
+  // Opal to the list and prompts; once refused, only System Settings changes it.
+  if (!systemPreferences.isTrustedAccessibilityClient(true)) { tellComputer(); return; }
+  if (systemPreferences.getMediaAccessStatus("screen") !== "granted") {
+    await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 1, height: 1 } }).catch(() => undefined);
+    if (systemPreferences.getMediaAccessStatus("screen") !== "granted") void shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+  }
+  tellComputer();
+}
+
 function openWindow() {
   win = new BrowserWindow({
     width: 1440, height: 920, minWidth: 900, minHeight: 620, show: false,
@@ -92,8 +114,11 @@ function openWindow() {
   });
   win.once("ready-to-show", () => win.show());
   win.on("close", (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  // Back from System Settings: what macOS allows may have changed.
+  win.on("focus", tellComputer);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) { void shell.openExternal(url); return { action: "deny" }; }
+    if (url === "opal-app:computer") { void askComputer(); return { action: "deny" }; }
     // A blank tab opened in the click, given its address later (a sign-in): kept unseen, its address goes to the browser.
     if (url === "about:blank") return { action: "allow", overrideBrowserWindowOptions: { show: false } };
     return { action: "deny" };
@@ -134,6 +159,7 @@ app.whenReady().then(async () => {
     if (!(await waitForDaemon())) return fail(`Opal did not start. Its log: ${join(app.getPath("logs"), "daemon.log")}`);
   }
   openWindow();
+  tellComputer();
   win.once("ready-to-show", () => { if (setup?.win && !setup.win.isDestroyed()) { setup.win.removeAllListeners("closed"); setup.win.close(); } });
   // Once a day, a newer Node, pnpm or git than the ones Opal fetched is put beside them, for the next start.
   const note = createWriteStream(join(app.getPath("logs"), "setup.log"), { flags: "a" });

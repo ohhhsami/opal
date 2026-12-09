@@ -30,6 +30,8 @@ it("continues a delegated assignment with its unfinished files after reopening t
     egg.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       id, at, thread, helper.id, "Help with my meal plan.", run, topic.id, status, note, at);
   savedRun("run_meals", "running", null);
+  // The agent's conversation was saved as soon as it began, before the cut.
+  egg.db.run("UPDATE runs SET session = 'ses_cut' WHERE id = 'run_meals'");
   request("rq_meals", "run_meals", "working", null);
   request("rq_carried", "run_meals", "working", null);
   const tree = await egg.gate.open("run_meals", helper.id);
@@ -50,6 +52,7 @@ it("continues a delegated assignment with its unfinished files after reopening t
     await s.runs.ended(continued.id);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.prompt).toContain(task);
+    expect(calls[0]!.resume).toBe("ses_cut");
     expect(calls[0]!.prompt).toContain("Last confirmed save: Saved breakfasts");
     expect(JSON.parse(readFileSync(join(reopened.store.dir, "pages", "p_home.json"), "utf8")).title).toBe("Weekly menu");
     expect(s.runs.get("run_meals")?.note).toBe("Continued after a restart");

@@ -21,6 +21,7 @@ packages=(
   chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji libnss3-tools
   xvfb openbox x11vnc x11-utils xdotool dbus-x11
   hsetroot tint2 xterm pcmanfm adwaita-icon-theme fonts-dejavu-core
+  at-spi2-core libxi6 libxtst6 libglib2.0-bin gsettings-desktop-schemas
 )
 for try in 1 2 3; do
   dpkg --configure -a || true
@@ -34,14 +35,37 @@ done
 apt-get clean
 rm -rf /var/lib/apt/lists/*
 
-# Anthropic's agent and the browser tools an agent drives Chromium with.
+# Anthropic's agent and the browser tools an agent drives Chromium with. These are the versions a new machine
+# starts on; egg-agents keeps both agents current after that.
 # npm runs a package's install script only when the package is allowed by name. The agent needs its own.
-npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.331 @playwright/mcp@0.0.86
+npm install --global --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code@2.1.337 @playwright/mcp@0.0.86
 # Playwright itself, for playing back what the owner taught (egg-replay). It drives the Chromium already here.
 npm install --global playwright-core@1.65.1
 # OpenAI's agent, for hatchlings that think with an OpenAI key.
-npm install --global --allow-scripts=@openai/codex @openai/codex@0.172.0
+npm install --global --allow-scripts=@openai/codex @openai/codex@0.175.0
 npm cache clean --force
+
+# Computer use (plan/59-computer-use.md): cua-driver drives the desktop's apps through X and the accessibility bus.
+# Pinned and checked here; the machine works without it, so a failed fetch only leaves it out.
+cua_version=0.73.7
+case "$(uname -m)" in
+  x86_64) cua_build=linux-x86_64-binary cua_sum=dd1fe766084961b7b13117b87321d7fc501ace870eb2d50330ef94921ba1081e ;;
+  aarch64|arm64) cua_build=linux-arm64-binary cua_sum=78fb9aa5808d9957a5d2fa1f6d65bd490ca1a724806760a71d38c51afd26d680 ;;
+  *) cua_build="" ;;
+esac
+install_cua() {
+  local tmp; tmp="$(mktemp -d)"
+  curl -fsSL --retry 5 -o "$tmp/cua.tar.gz" "https://github.com/trycua/cua/releases/download/cua-driver-rs-v$cua_version/cua-driver-rs-$cua_version-$cua_build.tar.gz" &&
+    echo "$cua_sum  $tmp/cua.tar.gz" | sha256sum -c - &&
+    rm -rf /opt/cua-driver && mkdir -p /opt/cua-driver && tar -xzf "$tmp/cua.tar.gz" -C /opt/cua-driver &&
+    chmod 755 /opt/cua-driver/cua-driver && ln -sf /opt/cua-driver/cua-driver /usr/local/bin/cua-driver
+  local ok=$?
+  rm -rf "$tmp"
+  return $ok
+}
+if [ -n "$cua_build" ] && [ "$(cat /opt/cua-driver/.version 2>/dev/null)" != "$cua_version" ]; then
+  if install_cua; then echo "$cua_version" > /opt/cua-driver/.version; else echo "no computer use: cua-driver $cua_version did not install"; fi
+fi
 
 # The hatchling works as "egg", user and group 1000. The image may already have a user or a group with that
 # number under another name, or neither, so each is renamed if it is there and made if it is not.

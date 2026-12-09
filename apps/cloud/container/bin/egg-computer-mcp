@@ -1,0 +1,9 @@
+#!/bin/bash
+# The agent's hands on the whole desktop (plan/59-computer-use.md): cua-driver, on the screen the owner watches.
+# The browser tools stay for pages; these are for every other app.
+/opt/egg/bin/egg-desktop
+export DISPLAY=:1 XDG_SESSION_TYPE=x11 GDK_BACKEND=x11 GTK_MODULES=gail:atk-bridge NO_AT_BRIDGE=0
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/.egg-bus
+export DO_NOT_TRACK=1 CUA_DRIVER_RS_UPDATE_CHECK=false CUA_DRIVER_RS_HOME="$HOME/.cua-driver"
+command -v cua-driver > /dev/null || { echo "cua-driver is not on this machine" >&2; exit 1; }
+exec cua-driver mcp

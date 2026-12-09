@@ -33,7 +33,7 @@ const TABLES = [
 ];
 
 /** Columns added after a table was first made. Adding one that is there already fails, which is fine. */
-const COLUMNS = [`ALTER TABLE work_queue ADD COLUMN expected TEXT`, `ALTER TABLE work_queue ADD COLUMN verification TEXT`, `ALTER TABLE runs ADD COLUMN answer TEXT`, `ALTER TABLE approvals ADD COLUMN remark TEXT`, `ALTER TABLE runs ADD COLUMN scope TEXT`];
+const COLUMNS = [`ALTER TABLE work_queue ADD COLUMN expected TEXT`, `ALTER TABLE work_queue ADD COLUMN verification TEXT`, `ALTER TABLE runs ADD COLUMN answer TEXT`, `ALTER TABLE approvals ADD COLUMN remark TEXT`, `ALTER TABLE runs ADD COLUMN scope TEXT`, `ALTER TABLE inbox ADD COLUMN mac TEXT`];
 
 export function migrate(sql: Sql): void {
   for (const ddl of TABLES) sql.exec(ddl);
