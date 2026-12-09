@@ -1,0 +1,9 @@
+{
+ "slug": "square",
+ "name": "Square",
+ "category": "money",
+ "url": "https://mcp.squareup.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

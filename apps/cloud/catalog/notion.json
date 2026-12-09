@@ -1,0 +1,9 @@
+{
+ "slug": "notion",
+ "name": "Notion",
+ "category": "notes",
+ "url": "https://mcp.notion.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

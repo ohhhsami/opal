@@ -1,15 +1,16 @@
-// What a hatchling on this Mac asks before doing (decided by the owner on 2026-11-30). Adding and changing records
-// asks nobody. Removing a record, touching a money field, and a change that removes or retypes structure ask,
-// until the owner says not to ask about that again: by "Always" on a card, or in their own words.
-import { assistantName, type ApprovalKind, type Definition, type Hatchling, type Op, type Proposal } from "@egg/schema";
+// What a helper on this Mac may do alone, what asks first and what it may not do, read from its charter's access
+// (plan/56-helper-charter.md). By default adding and changing records asks nobody; removing a record, touching a
+// money field, and a change that removes or retypes structure ask, until the owner says not to ask about that again:
+// by "Always" on a card, in their own words, or in the helper window.
+import { type AccessLevel, type AccessRow, ACCESS_ROWS, assistantName, charterOf, type Definition, type Hatchling, levelOf, type Op, type Proposal, withAccess } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
-/** What the owner can stop being asked about. */
-export const WAIVABLE = ["record.delete", "money", "structure"] as const satisfies readonly ApprovalKind[];
+/** The access rows a change on this Mac falls under: what the owner can stop, or start, being asked about here. */
+export const WAIVABLE = ["records.change", "records.remove", "money", "structure"] as const satisfies readonly AccessRow[];
 export type Waivable = (typeof WAIVABLE)[number];
-
-const waived = (h: Hatchling, k: ApprovalKind) => h.approval.auto.includes(k);
+/** Cards held before the charter named the removal of records by its op. */
+const OLD_NAMES: Record<string, Waivable> = { "record.delete": "records.remove" };
 
 /** The fields an op writes. */
 function written(op: Op, collectionOf: (id: string) => string | undefined): { collection?: string; fields: string[] } {
@@ -19,16 +20,26 @@ function written(op: Op, collectionOf: (id: string) => string | undefined): { co
   return { fields: [] };
 }
 
-/** What in a batch needs the owner's yes. Empty means it applies at once. */
-export function asksFor(h: Hatchling, ops: Op[], def: Definition, collectionOf: (id: string) => string | undefined): Waivable[] {
-  const asks = new Set<Waivable>();
+/** The rows a batch touches. */
+function rowsOf(ops: Op[], def: Definition, collectionOf: (id: string) => string | undefined): Set<Waivable> {
+  const rows = new Set<Waivable>();
   for (const op of ops) {
-    if (op.op === "record.delete" && !waived(h, "record.delete")) asks.add("record.delete");
+    rows.add(op.op === "record.delete" ? "records.remove" : "records.change");
     const w = written(op, collectionOf);
     const fields = w.collection ? def.collections[w.collection]?.fields ?? [] : [];
-    if (!waived(h, "money") && w.fields.some((id) => fields.find((f) => f.id === id)?.type === "money")) asks.add("money");
+    if (w.fields.some((id) => fields.find((f) => f.id === id)?.type === "money")) rows.add("money");
   }
-  return [...asks];
+  return rows;
+}
+
+/** What in a batch needs the owner's yes. Empty means it applies at once. */
+export function asksFor(h: Hatchling, ops: Op[], def: Definition, collectionOf: (id: string) => string | undefined): Waivable[] {
+  return [...rowsOf(ops, def, collectionOf)].filter((r) => levelOf(h, r) === "ask");
+}
+
+/** What in a batch this helper may not do at all, as the owner reads it. Empty means it may. */
+export function refusedFor(h: Hatchling, ops: Op[], def: Definition, collectionOf: (id: string) => string | undefined): string[] {
+  return [...rowsOf(ops, def, collectionOf)].filter((r) => levelOf(h, r) === "never").map((r) => ACCESS_ROWS[r].label);
 }
 
 /** Reasons the gate holds a change that are not about structure: a hatchling, the house rules, the egg's settings. They always ask. */
@@ -39,19 +50,35 @@ export const structureAsks = (reasons: string[]): Waivable[] => (reasons.some((r
 
 /** The gate's reasons once the owner's "no need to ask" about structure is counted. */
 export function structureWaived(h: Hatchling, reasons: string[]): string[] {
-  return waived(h, "structure") ? reasons.filter(notStructure) : reasons;
+  return levelOf(h, "structure") === "do" ? reasons.filter(notStructure) : reasons;
 }
+
+/** A change this helper may not make: it removes or retypes structure and its access says never. */
+export const structureRefused = (h: Hatchling, reasons: string[]): boolean => levelOf(h, "structure") === "never" && reasons.some((r) => !notStructure(r));
 
 /** What "Always" on a card stops asking about. */
 export const asksOf = (p: Proposal): Waivable[] =>
-  p.kind === "data-ops" || p.kind === "definition" ? ((p.payload as { asks?: Waivable[] }).asks ?? []) : [];
+  p.kind === "data-ops" || p.kind === "definition" ? ((p.payload as { asks?: string[] }).asks ?? []).map((k) => OLD_NAMES[k] ?? (k as Waivable)) : [];
 
-/** The owner said not to ask this hatchling about these again, or to ask again. */
-export async function setAsking(s: Services, id: string, about: Waivable[], ask: boolean, author?: string): Promise<Hatchling> {
+/** The kinds the older approval list waived, by row: cleared when the row is set, so the charter alone decides. */
+const OLD_KINDS: Partial<Record<AccessRow, string>> = { "records.remove": "record.delete", money: "money", structure: "structure" };
+
+/** One helper's access, row by row, as the owner or their words set it. */
+export async function setAccess(s: Services, id: string, rows: AccessRow[], level: AccessLevel, author?: string): Promise<Hatchling> {
   const h = s.egg.definition.hatchlings[id];
   if (!h) throw new Error(`No assistant ${id}`);
-  const auto = ask ? h.approval.auto.filter((k) => !about.includes(k as Waivable)) : [...new Set([...h.approval.auto, ...about])];
-  const asked = ask ? [...new Set([...h.approval.ask, ...about])] : h.approval.ask.filter((k) => !about.includes(k as Waivable));
-  const words = about.map((k) => (k === "record.delete" ? "removing records" : k)).join(", ");
-  return save(s, { ...h, approval: { auto, ask: asked } }, `${assistantName(h)} ${ask ? "asks again about" : "no longer asks about"} ${words}`, author);
+  let next: Hatchling = { ...h };
+  for (const row of rows) {
+    const old = OLD_KINDS[row];
+    if (old) next = { ...next, approval: { auto: next.approval.auto.filter((k) => k !== old), ask: next.approval.ask.filter((k) => k !== old) } };
+    next = { ...next, charter: withAccess(next, row, level) };
+  }
+  if (rows.every((r) => charterOf(h).levels[r] === level)) return h;
+  const words = rows.map((r) => ACCESS_ROWS[r].label.toLowerCase()).join(", ");
+  const said = level === "do" ? "no longer asks about" : level === "ask" ? "asks again about" : "no longer may";
+  return save(s, next, `${assistantName(h)} ${said} ${words}`, author);
 }
+
+/** The owner said not to ask this helper about these again, or to ask again. */
+export const setAsking = (s: Services, id: string, about: Waivable[], ask: boolean, author?: string): Promise<Hatchling> =>
+  setAccess(s, id, about, ask ? "ask" : "do", author);

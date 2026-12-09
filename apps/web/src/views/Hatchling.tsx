@@ -1,13 +1,14 @@
 // A hatchling up close. On top: its creature (which opens the floating choice of creature), its name and job, and its
 // computer, which opens its screen full window. Talk below the sheet. In tabs: its routines, work in progress, runs,
-// its growth (where it stands and what it could do next), activity, library, approvals, a terminal and its reach.
+// its growth (where it stands and what it could do next), activity, library, approvals, a terminal, and in About its
+// charter (responsibility, access, outcome, initiative) and reach.
 // With no computer yet, a tab gives it one.
 import { surfaceContext } from "../stage/screen.ts";
 import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
 import { STAGE_NAMES, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
 import { go, setState as setAppState, talkTo, toast, useStore } from "../state.ts";
 import { ComputerTile, ComputerWindow, RunFailure } from "./Computer.tsx";
@@ -20,6 +21,7 @@ import { EvolutionTab } from "./EvolutionTab.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { Sheet } from "./overlays.tsx";
 import { Seg } from "./LookFields.tsx";
+import { HelperCharter } from "./HelperCharter.tsx";
 import { CloudAnswers } from "./CloudAnswers.tsx";
 import { Terminal } from "./Terminal.tsx";
 import { allowCloud } from "../waiting.ts";
@@ -32,6 +34,17 @@ const THINKER = { claude: { "sign-in": "Claude, signed in here", token: "Claude,
 type Tab = "routines" | "work" | "runs" | "growth" | "evolution" | "computer" | "activity" | "library" | "approvals" | "terminal" | "about";
 
 export function Hatchling({ id, open }: { id: string; open?: Tab }) {
+  const rt = useEgg();
+  if (!rt.definition.hatchlings[id]) return null;
+  return (
+    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id, "", surfaceContext())}><Icon name="message-circle" size={16} />Talk to {nameOf(rt.definition, id)}</button>}>
+      <HatchlingDetails id={id} open={open} />
+    </Sheet>
+  );
+}
+
+/** Everything in a hatchling's window, without the window: also the right side of the chats page. */
+export function HatchlingDetails({ id, open }: { id: string; open?: Tab }) {
   const rt = useEgg();
   const h = rt.definition.hatchlings[id];
   const cloudOn = useStore((s) => s.cloud);
@@ -80,7 +93,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
   const changed = () => setFresh((n) => n + 1);
   const time = (at: string) => new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
-    <Sheet wide after={<button type="button" className="egg-button sheet-cta" data-tone="accent" onClick={() => talkTo(id, "", surfaceContext())}><Icon name="message-circle" size={16} />Talk to {nameOf(rt.definition, id)}</button>}>
+    <>
       <div className="hatchling">
         <header className="hatchling-head">
           {h.kind === "first" ? <Face id={id} size={76} /> : <PetChooser id={id} />}
@@ -91,7 +104,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {cloud ? <ComputerTile hatchling={id} state={state} open={() => setScreen(true)} /> : h.kind !== "first" && <ComputerTile hatchling={id} state={null} missing open={() => setTab("computer")} />}
         </header>
         {cloud && <RunFailure state={state} />}
-        {tabs.length > 1 && <div className="egg-tabs-strip" role="tablist">{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={() => setTab(t)}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}{t === "growth" && ideas > 0 && <span className="egg-num routine-count">{ideas}</span>}</button>)}</div>}
+        {tabs.length > 1 && <div className="egg-tabs-strip hatchling-tabs" role="tablist" onWheel={sideways}>{tabs.map((t) => <button type="button" key={t} role="tab" className="egg-tab" aria-selected={t === tab} onClick={(e) => { setTab(t); e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); }}>{t[0]!.toUpperCase() + t.slice(1)}{t === "work" && working > 0 && <span className="egg-num routine-count">{working}</span>}{t === "growth" && ideas > 0 && <span className="egg-num routine-count">{ideas}</span>}</button>)}</div>}
         <div className="hatchling-body" data-opal-list={["work", "growth", "approvals"].includes(tab) || undefined}>
           {tab === "routines" && profile && <Routines id={id} name={nameOf(rt.definition, id)} p={profile} cloud={cloud} teach={cloud ? "yes" : h.kind === "first" ? "no" : "computer"} needComputer={() => setTab("computer")} running={profile.work.running?.request ?? null} changed={changed} />}
           {tab === "work" && profile && <Work p={profile} />}
@@ -104,6 +117,7 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
           {tab === "approvals" && approvals.map((a) => <CloudAsk key={a.id} hatchling={id} name={nameOf(rt.definition, id)} a={a} done={changed} />)}
           {tab === "about" && (
             <div className="hatchling-about">
+              <HelperCharter id={id} />
               <dl className="hatchling-facts">
                 <dt>Reads</dt><dd>{names(h.scope.read)}</dd>
                 <dt>Changes</dt><dd>{names(h.scope.write)}</dd>
@@ -120,8 +134,15 @@ export function Hatchling({ id, open }: { id: string; open?: Tab }) {
         </div>
       </div>
       {screen && <ComputerWindow hatchling={id} cloudState={state} name={nameOf(rt.definition, id)} close={() => setScreen(false)} />}
-    </Sheet>
+    </>
   );
+}
+
+/** The tabs scroll sideways when they do not fit; a mouse wheel turned up or down moves them too. */
+function sideways(e: WheelEvent<HTMLDivElement>) {
+  const el = e.currentTarget;
+  if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  el.scrollLeft += e.deltaY;
 }
 
 function HelperName({ id, name }: { id: string; name: string }) {

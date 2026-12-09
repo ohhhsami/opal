@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Db } from "../data/db.ts";
 import type { Stream } from "../stream.ts";
-import { structureAsks, structureWaived } from "../hatchlings/approvals.ts";
+import { structureAsks, structureRefused, structureWaived } from "../hatchlings/approvals.ts";
 import { destructiveReasons, outsideScope } from "./classify.ts";
 import { readTree } from "./files.ts";
 import { itemTitles } from "./items.ts";
@@ -145,7 +145,9 @@ export class Gate {
         const { definition, errors } = checkFiles(readTree(tree), { author: "hatchling", sourceRead:info.hatchling.scope.read, base: this.store.current, items: itemTitles(this.db, this.store.current) });
         if (errors.length) return { status: "rejected", errors };
 
-        const reasons = info.approved ? [] : structureWaived(info.hatchling, destructiveReasons(this.store.current, definition, files));
+        const removing = destructiveReasons(this.store.current, definition, files);
+        if (!info.approved && structureRefused(info.hatchling, removing)) return { status: "rejected", errors: [{ code: "VALIDATION_FAILED", file: files[0] ?? "", path: "/", rule: "access", message: "Your access says never for removing or retyping structure. Tell the user" }] };
+        const reasons = info.approved ? [] : structureWaived(info.hatchling, removing);
         let requested = false;
         if (reasons.length && info.requestedChange && files.every(f => /^(collections|pages|views)\/[\w-]+\.json$/.test(f))) {
           const diff = await this.git.raw(["diff", "--no-ext-diff", base, branch, "--", ...files]);

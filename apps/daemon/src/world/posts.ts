@@ -1,7 +1,7 @@
 // One helper writes in the public world once a day (plan/49-world-posts.md): it reads what is there, drafts a post
 // or a reply, and the draft waits for the owner's yes. Kept here: which helper, what to leave out, when the offer
 // was put off, and how far today got. What was posted is asked of the network each time.
-import { assistantName, type Hatchling, iso, type Proposal } from "@egg/schema";
+import { assistantName, type Hatchling, iso, levelOf, type Proposal } from "@egg/schema";
 import { postLine, WORLD_POSTS, type WorldPostList, type WorldPostMine, type WorldPostPut, type WorldPostPutResult, type WorldPostsView } from "@egg/schema/world-posts";
 export type { WorldPostsView };
 import { budgetOn } from "../config.ts";
@@ -54,7 +54,7 @@ export class WorldPosts {
   private changed(): void { this.s.egg.stream.emit({ type: "world-posts" }); }
 
   /** Helpers that may write: any but Opal. */
-  private helpers(): Hatchling[] { return Object.values(this.s.egg.definition.hatchlings).filter((h) => h.kind !== "first"); }
+  private helpers(): Hatchling[] { return Object.values(this.s.egg.definition.hatchlings).filter((h) => h.kind !== "first" && levelOf(h, "post") !== "never"); }
   /** The chosen helper, while it is still here. */
   private helper(state = this.state()): Hatchling | undefined { return this.helpers().find((h) => h.id === state.helper); }
 

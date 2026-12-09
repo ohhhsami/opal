@@ -1,0 +1,9 @@
+{
+ "slug": "linear",
+ "name": "Linear",
+ "category": "work",
+ "url": "https://mcp.linear.app/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

@@ -1,4 +1,4 @@
-// New versions from a GitHub repository's releases (plan/58-kept-programs.md): the newest release whose tag starts
+// New versions from a GitHub repository's releases (plan/54-kept-programs.md): the newest release whose tag starts
 // with the program's prefix, and its archive for this computer, with the sha256 GitHub records for every file.
 // Some projects mark every release a pre-release, so those count; drafts never do.
 import type { Program } from "./catalog.ts";

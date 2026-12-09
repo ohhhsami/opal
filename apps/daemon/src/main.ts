@@ -11,7 +11,7 @@ import { setSiteReader } from "./data/search-sites.ts";
 import { attachTokenTerminal, TERMINAL_PATH } from "./cloud/token-terminal.ts";
 import { attachChatgptTerminal, CHATGPT_PATH } from "./runs/codex-sign-in.ts";
 import { attachClaudeTerminal, CLAUDE_PATH } from "./runs/claude-sign-in.ts";
-import { CODEX_HOME, CONFIG_DIR, EGGS_HOME, IN_USE, PORT } from "./config.ts";
+import { CODEX_HOME, CONFIG_DIR, EGGS_HOME, IN_USE, loadKeys, PORT } from "./config.ts";
 import { Router } from "./http/router.ts";
 import { routes } from "./http/routes.ts";
 import { onboardingRoutes } from "./onboarding.ts";
@@ -19,7 +19,10 @@ import { programRoutes } from "./programs/routes.ts";
 import { computerRoutes, computerWanted } from "./computer/here.ts";
 import { keepProgramsCurrent } from "./programs/update.ts";
 import { sendFile } from "./http/send.ts";
-import { setOwnApi } from "./http/self.ts";
+import { ownApi, setOwnApi } from "./http/self.ts";
+import { Mobile } from "./mobile/mobile.ts";
+import { mobileRoutes } from "./mobile/routes.ts";
+import { networkOf } from "./publish/network.ts";
 import { keepRunning } from "./keep-running.ts";
 import { offerLibraries } from "./make/libraries.ts";
 import { onRelease } from "./release-watch.ts";
@@ -48,6 +51,9 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   onboardingRoutes(router, app);
   programRoutes(router, () => !app.services?.runs.running().some((r) => BUSY.includes(r.status)));
   computerRoutes(router);
+  // Phones paired with this Mac reach it through its room on the network: plan/57-phone-app.md.
+  const phones = new Mobile({ dir: CONFIG_DIR, network: () => networkOf(loadKeys()) || null, base: () => ownApi()?.base ?? null });
+  mobileRoutes(router, phones);
   // A page left open across a release asks this when it reconnects, and loads itself again if the build is new.
   router.get("/api/build", async () => ({ build: webBuild() }));
   // The owner asks again after putting right whatever kept the egg from opening.
@@ -95,13 +101,14 @@ export async function startDaemon(options: { port?: number; app?: App } = {}): P
   await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); }); });
   server.on("error", (e) => console.error("Opal: the server reported", e));
   const forgetOwnApi = setOwnApi(router, (server.address() as { port: number }).port);
+  phones.start();
   // The port is this daemon's before it touches the egg: a second copy started by mistake stops at the line
   // above, and never tidies up, commits in or marks as interrupted the work of the one already running.
   // A website page built by its scripts is read in Chrome for search, from this daemon's own address. Not under test.
   if (!process.env.VITEST) setSiteReader(siteReader((server.address() as { port: number }).port, SITES_HOST));
   await app.wake();
   awake = true;
-  return { app, port, close: async () => { forgetOwnApi(); closeScreens(); closeTokenTerminal(); closeChatgptTerminal(); closeClaudeTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
+  return { app, port, close: async () => { phones.stop(); forgetOwnApi(); closeScreens(); closeTokenTerminal(); closeChatgptTerminal(); closeClaudeTerminal(); await new Promise((r) => server.close(r)); await app.close(); } };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -113,7 +120,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(`Opal ${IN_USE ? "in use" : "staging"} on http://127.0.0.1:${port} · workspaces in ${EGGS_HOME}`);
   // A release changed the code this daemon runs on: become the new daemon, in the same terminal. The page reloads itself.
   const idle = () => !app.services?.runs.running().some((r) => BUSY.includes(r.status));
-  // Claude Code and Codex stay current without a release (plan/58-kept-programs.md), and cua-driver while computer use is on.
+  // Claude Code and Codex stay current without a release (plan/54-kept-programs.md), and cua-driver while computer use is on.
   keepProgramsCurrent(idle, (id) => id === "cua-driver" && computerWanted());
   onRelease(join(WEB, "..", "..", "..", "release.json"), idle, () => {
     console.log("A release arrived. Starting again on it.");

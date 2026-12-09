@@ -2,7 +2,7 @@
 // a wider reach is a card for the owner, a new job wording is saved at once. Two hatchlings that do the same job,
 // in the same place, merge into one: the one that stays takes over the other's routines, reach and notes.
 import { randomBytes } from "node:crypto";
-import { assistantName, type Definition, Hatchling, type Proposal, type Routine, routinesOf, type Scope, scopeWithin, serialise, withRoutines } from "@egg/schema";
+import { assistantName, type Definition, Hatchling, mergeCharters, type Proposal, type Routine, routinesOf, type Scope, scopeWithin, serialise, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
@@ -100,6 +100,7 @@ export function merged(def: Definition, into: Hatchling, from: Hatchling, job?: 
       definition: di === true || df === true ? true : union(di, df), internet: internet === true ? true : internet.length ? internet : false,
     },
     approval: { auto: union(into.approval.auto, from.approval.auto).filter((k) => !ask.includes(k)), ask },
+    charter: mergeCharters(into, from),
     budget: { tokensPerRun: Math.max(into.budget.tokensPerRun, from.budget.tokensPerRun), runsPerDay: into.budget.runsPerDay + from.budget.runsPerDay },
   }, [...mine, ...theirs]);
   const parsed = Hatchling.parse(next);

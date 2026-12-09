@@ -1,4 +1,4 @@
-// Kept agent programs (plan/58-kept-programs.md): fetched from a registry, checked, started, and gone back from.
+// Kept agent programs (plan/54-kept-programs.md): fetched from a registry, checked, started, and gone back from.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

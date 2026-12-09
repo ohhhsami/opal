@@ -1,0 +1,9 @@
+{
+ "slug": "stripe",
+ "name": "Stripe",
+ "category": "money",
+ "url": "https://mcp.stripe.com",
+ "auth": {
+  "kind": "link"
+ }
+}

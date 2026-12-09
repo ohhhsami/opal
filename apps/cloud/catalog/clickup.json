@@ -1,0 +1,9 @@
+{
+ "slug": "clickup",
+ "name": "ClickUp",
+ "category": "work",
+ "url": "https://mcp.clickup.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

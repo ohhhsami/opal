@@ -71,6 +71,13 @@ export const CLOUD_ROUTES = {
   logins: "GET /logins",                // -> LoginsState: plan/47-logins.md
   loginPut: "PUT /logins/:site",        // body LoginPut. Seals the site's session, replacing the one before. -> LoginsState
   loginDelete: "DELETE /logins/:site",  // forgets a site's session. -> LoginsState
+  catalog: "GET /catalog?q=",           // -> { apps: CatalogEntry[] }: Opal's own catalog of apps: plan/58-connections.md
+  connections: "GET /connections",      // -> ConnectionsState
+  connectionAdd: "POST /connections",   // body ConnectionAdd. -> ConnectionAdded: a sign-in page for the owner's browser, or the state
+  connectionKey: "PUT /connections/:slug", // body ConnectionKey: a key listing's fields. -> ConnectionsState
+  connectionDelete: "DELETE /connections/:slug", // -> ConnectionsState
+  connectBack: "GET /connect/back",     // where an app's sign-in comes back to. No bearer: its state is sealed and lives 10 minutes
+  connectClient: "GET /connect/client.json", // Opal's OAuth client metadata document. No bearer
   sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
   sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
   copyLeave: "DELETE /copy",            // a copy that got a cloud of its own leaves the shared one: its chat apps, its apps and all it kept there go

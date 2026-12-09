@@ -10,27 +10,24 @@ import { go, openTalk, setState, talkTo, useStore } from "../state.ts";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
 
 type Tab = "you" | "hatchlings" | "groups";
-type Row = { key: string; members: string[]; user: boolean; helper: boolean; title: string; sub: string; at: string; current: boolean; open: () => void; remove?: () => void };
+export type Row = { key: string; members: string[]; user: boolean; helper: boolean; title: string; sub: string; at: string; current: boolean; open: () => void; remove?: () => void };
 
-const day = (at: string) => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
+export const day = (at: string) => { const d = new Date(at); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
 const tabOf = (t: TalkInfo | undefined): Tab => (t?.kind === "pair" ? "hatchlings" : t?.kind === "group" ? "groups" : "you");
 
-export function Conversations({ onDone }: { onDone: () => void }) {
+/** Every conversation as a row, whatever tab it is under. `onDone` runs after a row is opened. */
+export function useConversationRows(onDone: () => void, open: { thread?: (id: string) => void; talk?: (t: TalkInfo) => void } = {}): Record<Tab, Row[]> {
   const definition = useStore((s) => s.definition);
   const threads = useStore((s) => s.threads);
   const talks = useStore((s) => s.talks);
   const current = useStore((s) => s.thread);
   const nav = useStore((s) => s.nav);
-  const [tab, setTab] = useState<Tab>(() => tabOf(talks.find((t) => t.id === nav.talk)));
-  const [only, setOnly] = useState<string | null>(null);
-  const [making, setMaking] = useState<string[] | null>(null);
   const names = (ids: string[]) => [...ids].sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0)).map((id) => hatchlingName(definition, id)).join(" · ");
   const inThread = !nav.talk && !nav.to;
-
   const rows: Record<Tab, Row[]> = { you: [], hatchlings: [], groups: [] };
   for (const t of threads) rows.you.push({
     key: t.id, members: ["h_first"], user: true, helper: false, title: t.title || "New conversation", sub: `${day(t.at)}${t.cards ? ` · ${t.cards} on canvas` : ""}`, at: t.at,
-    current: inThread && t.id === current, open: () => { go({ to: null, talk: null }); void post(`/api/threads/${t.id}/open`).catch(() => undefined); onDone(); },
+    current: inThread && t.id === current, open: () => { if (open.thread) open.thread(t.id); else { go({ to: null, talk: null }); void post(`/api/threads/${t.id}/open`).catch(() => undefined); } onDone(); },
     remove: () => void del(`/api/threads/${t.id}`).catch(() => undefined),
   });
   for (const t of talks) {
@@ -38,10 +35,21 @@ export function Conversations({ onDone }: { onDone: () => void }) {
     rows[tabOf(t)].push({
       key: t.id, members: t.members, user: t.user, helper: t.kind === "helper", title: t.title ?? names(t.members), sub: day(t.at), at: t.at,
       current: t.kind === "helper" ? nav.to === t.members[0] && !nav.talk : nav.talk === t.id,
-      open: () => { if (t.kind === "helper") talkTo(t.members[0]!); else openTalk(t.id); onDone(); },
+      open: () => { if (open.talk) open.talk(t); else if (t.kind === "helper") talkTo(t.members[0]!); else openTalk(t.id); onDone(); },
       remove: t.kind === "helper" ? undefined : () => void del<{ talks: TalkInfo[] }>(`/api/talks/${t.id}`).then((r) => { setState({ talks: r.talks }); if (nav.talk === t.id) go({ talk: null }); }).catch(() => undefined),
     });
   }
+  return rows;
+}
+
+export function Conversations({ onDone }: { onDone: () => void }) {
+  const definition = useStore((s) => s.definition);
+  const talks = useStore((s) => s.talks);
+  const nav = useStore((s) => s.nav);
+  const [tab, setTab] = useState<Tab>(() => tabOf(talks.find((t) => t.id === nav.talk)));
+  const [only, setOnly] = useState<string | null>(null);
+  const [making, setMaking] = useState<string[] | null>(null);
+  const rows = useConversationRows(onDone);
   const shown = (tab: Tab) => rows[tab].filter((r) => !only || r.members.includes(only)).sort((a, b) => (a.at < b.at ? 1 : -1));
   const all = Object.keys(definition.hatchlings).sort((a, b) => (a === "h_first" ? -1 : b === "h_first" ? 1 : 0));
   const start = async () => {

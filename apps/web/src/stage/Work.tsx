@@ -7,7 +7,7 @@ import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
 import { modelQuotaLabel, type OwnerRequest, type RunStatus, type WorkQuestion } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
-import { getState, hideWork, setState, talkTo, toast, useStore } from "../state.ts";
+import { getState, go, hideWork, setState, talkTo, toast, useStore } from "../state.ts";
 import { Linked } from "./Linked.tsx";
 import { Face } from "./Face.tsx";
 import { GoalChoices } from "./GoalChoices.tsx";
@@ -124,6 +124,8 @@ export function WorkRow() {
             <span className="work-doing">{requestState(r, steps.get(r.id))}</span>
           </button>
         ) }))].sort((a, b) => Number(b.amber) - Number(a.amber)).flatMap((c) => (c.key === watching && panel ? [panel, c.el] : [c.el]))}
+        {/* Every task, done ones too, on a board of its own (plan/56-task-board.md). */}
+        <button type="button" className="work-chip work-all" onClick={() => { watch(null); go({ overlay: "board" }); }}><Icon name="columns-3" size={13} />View all</button>
     </div>
   );
 }

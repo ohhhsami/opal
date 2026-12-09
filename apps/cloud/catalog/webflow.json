@@ -1,0 +1,9 @@
+{
+ "slug": "webflow",
+ "name": "Webflow",
+ "category": "design",
+ "url": "https://mcp.webflow.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

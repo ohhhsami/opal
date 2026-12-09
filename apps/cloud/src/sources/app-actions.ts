@@ -5,9 +5,19 @@ import type { SourceAction, SourceApp, SourceName, SourceRan } from "@egg/schema
 import type { Held } from "./app-events.ts";
 import { SourceError, type Source } from "./source.ts";
 
+/** Apps connected from Opal's own catalog (plan/58-connections.md): used the same way, beside Composio's. */
+export type Connected = {
+  signedIn(): SourceApp[];
+  has(app: string): boolean;
+  actions(app: string, query: string): Promise<SourceAction[]>;
+  action(id: string): Promise<SourceAction | null>;
+  run(action: SourceAction, args: Record<string, unknown>): Promise<SourceRan>;
+};
+
 export type AppActionsDeps = {
   held(source: SourceName): Promise<Held | null>;
   source(name: SourceName): Source;
+  connections?: Connected;
 };
 
 /** A result past this is cut. What a run reads is data, and a whole inbox is not. */
@@ -29,18 +39,28 @@ export class AppActions {
     return slugs.map((slug, i) => named[i] ?? { app: slug, name: slug, logo: null });
   }
 
+  /** Every app the owner connected, by any way: the catalog's first, then Composio's not already there. */
+  async all(): Promise<SourceApp[]> {
+    const own = this.#d.connections?.signedIn() ?? [];
+    const composio = await this.signedIn("composio").catch(() => []);
+    return [...own, ...composio.filter((a) => !own.some((o) => o.app === a.app))];
+  }
+
   async actions(source: SourceName, app: string, query: string): Promise<SourceAction[]> {
+    if (this.#d.connections?.has(app)) return this.#d.connections.actions(app, query.trim().slice(0, 120));
     const held = await this.#need(source);
     return this.#d.source(source).actions(held.creds, app, query.trim().slice(0, 120));
   }
 
   async action(source: SourceName, action: string): Promise<SourceAction | null> {
+    if (action.includes(".")) return this.#d.connections?.action(action) ?? null;
     const held = await this.#need(source);
     return this.#d.source(source).action(held.creds, action);
   }
 
   /** Does it as the owner's account in that app. Not signed in, it says so in the owner's words. */
   async run(source: SourceName, action: SourceAction, args: Record<string, unknown>): Promise<SourceRan> {
+    if (action.action.includes(".")) return this.#d.connections ? this.#d.connections.run(action, args) : { ok: false, data: `${action.appName} is not connected` };
     const held = await this.#need(source);
     const src = this.#d.source(source);
     const account = await src.account(held.creds, held.user, action.app);
@@ -51,7 +71,7 @@ export class AppActions {
 
   async #need(source: SourceName): Promise<Held> {
     const held = await this.#d.held(source);
-    if (!held) throw new SourceError("No apps: the owner has not added the Composio key");
+    if (!held) throw new SourceError("No such app connected. The owner connects apps in Settings, Apps.");
     return held;
   }
 }

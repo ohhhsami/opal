@@ -1,0 +1,9 @@
+{
+ "slug": "granola",
+ "name": "Granola",
+ "category": "notes",
+ "url": "https://mcp.granola.ai/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

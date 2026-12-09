@@ -2,7 +2,11 @@
 
 What this file decides: a cloud assistant using the apps the owner signed in to (reading mail, sending one, adding an event, opening an issue), through the same source as app events. Serves E8, E9, E15 and E16 in [00-brief.md](00-brief.md). Events are in [41-app-events.md](41-app-events.md); the machine is in [09-cloud-halves.md](09-cloud-halves.md); outside facts are in [14-research-notes.md](14-research-notes.md), under "Composio".
 
+What the assistant may do here alone, must ask about or may never do is its access row "Read your apps, Act in your apps" ([56-helper-charter.md](56-helper-charter.md)).
+
 Decided by the owner on 2026-12-04: Composio's actions, Gmail first, and as many of Composio's apps as it signs the owner in to.
+
+Since 2026-12-09 Composio is one of three ways in ([58-connections.md](58-connections.md)): the apps of Opal's own catalog are used the same way, with the same cards, through the same `egg-app` and the `apps` MCP server. A yes to `Use <App>` covers the conversation for 2 hours, as a login's does.
 
 ## One sign-in for both
 
@@ -55,7 +59,7 @@ Decided by the owner on 2026-12-04: Opal can do anything, and by default delegat
 ## Not done
 
 - Several accounts of one app: the first active one is used.
-- Composio's tool router sessions and its MCP address: not used, because each puts a credential in the machine.
+- Composio's tool router sessions and its MCP address: not used, because each puts a credential in the machine. The machine's MCP server is Opal's own relay instead ([58-connections.md](58-connections.md)).
 
 ## Built
 

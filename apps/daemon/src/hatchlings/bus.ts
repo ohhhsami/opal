@@ -1,7 +1,7 @@
 // The bus: what brings a new hatchling. A provisioning routine, not an agent: a hatchling sends for a newcomer and
 // this sets it up. The room shows it as a bus driving in (plan/06-hatchlings-and-bus.md, The bus).
 // Adding a hatchling always asks the user.
-import { type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
+import { accessWithin, ACCESS_ROWS, charterOf, type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import { budgetOn } from "../config.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
@@ -27,6 +27,8 @@ export class Bus {
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
     if (h.kind === "first") throw new Error("A workspace has one Opal");
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
+    const wider = accessWithin(charterOf(h).levels, charterOf(requester).levels);
+    if (wider.length) throw new Error(`Its access is freer than yours for ${wider.map((r) => ACCESS_ROWS[r].label.toLowerCase()).join(", ")}. Narrow it`);
     // One hatchling per job: one of each kind in each place, and none beside a module's keeper in its module.
     // A need an existing one could meet grows that one (grow, merge, a routine) instead.
     const coming = this.s.proposals.list("waiting").filter((p) => p.kind === "bus").flatMap((p) => { const x = (p.payload as { hatchling?: Hatchling }).hatchling; return x ? [x] : []; });

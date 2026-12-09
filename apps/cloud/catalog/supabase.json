@@ -1,0 +1,9 @@
+{
+ "slug": "supabase",
+ "name": "Supabase",
+ "category": "code",
+ "url": "https://mcp.supabase.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

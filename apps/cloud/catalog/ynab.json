@@ -1,0 +1,9 @@
+{
+ "slug": "ynab",
+ "name": "YNAB",
+ "category": "money",
+ "url": "https://api.ynab.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "slug": "calendly",
+ "name": "Calendly",
+ "category": "work",
+ "url": "https://mcp.calendly.com",
+ "auth": {
+  "kind": "link"
+ }
+}

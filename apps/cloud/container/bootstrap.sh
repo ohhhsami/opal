@@ -45,7 +45,7 @@ npm install --global playwright-core@1.65.1
 npm install --global --allow-scripts=@openai/codex @openai/codex@0.175.0
 npm cache clean --force
 
-# Computer use (plan/59-computer-use.md): cua-driver drives the desktop's apps through X and the accessibility bus.
+# Computer use (plan/55-computer-use.md): cua-driver drives the desktop's apps through X and the accessibility bus.
 # Pinned and checked here; the machine works without it, so a failed fetch only leaves it out.
 cua_version=0.73.7
 case "$(uname -m)" in

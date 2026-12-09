@@ -1,0 +1,9 @@
+{
+ "slug": "monday",
+ "name": "monday.com",
+ "category": "work",
+ "url": "https://mcp.monday.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

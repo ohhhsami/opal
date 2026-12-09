@@ -1,0 +1,56 @@
+/* The chats page (Chats.tsx): one window, lines between its parts. Helpers and conversations on the left, the open
+   one in the middle, the helper on the right (none for Opal). The room blurs behind it as for Mission Control; the
+   talk line moves under the middle. */
+.chats { --chats-list: 272px; --chats-about: 380px; position: fixed; z-index: 19; top: 70px; bottom: 26px; left: var(--rail-space); right: 26px; display: grid; grid-template-columns: var(--chats-list) minmax(0, 1fr) var(--chats-about); overflow: hidden; border-radius: 24px; background: color-mix(in oklch, var(--egg-surface) 82%, transparent); backdrop-filter: blur(40px) saturate(1.5); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 30px 80px -30px var(--egg-shadow); animation: bubble-in 220ms var(--egg-ease); }
+.chats:has(> .chats-about[data-folded]) { --chats-about: 64px; }
+.chats:not(:has(> .chats-about)) { grid-template-columns: var(--chats-list) minmax(0, 1fr); }
+@media (max-width: 1240px) { .chats { --chats-list: 232px; --chats-about: 320px; } }
+.chats > * { min-height: 0; }
+
+.chats-list { display: flex; flex-direction: column; padding: 10px; overflow: hidden; box-shadow: inset -1px 0 0 var(--egg-line); }
+.chats-helpers { display: flex; flex-direction: column; gap: 2px; flex: none; max-height: 45%; overflow-y: auto; scrollbar-width: none; padding-bottom: 8px; box-shadow: inset 0 -1px 0 var(--egg-line); }
+.chats-threads-head { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 10px 4px 4px 10px; font-size: var(--egg-text-s); font-weight: 600; color: var(--egg-ink-3); }
+.chats-threads { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; scrollbar-width: none; }
+.chats-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px 10px; border-radius: 13px; cursor: pointer; }
+.chats-helpers > .chats-row:hover, .chats-thread:hover { background: var(--egg-hover); }
+.chats-helpers > .chats-row[aria-current], .chats-thread[aria-current] { background: var(--egg-accent-soft); }
+.chats-row:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+.chats-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats-row[data-busy] .hface { animation: egg-pulse 1.6s var(--egg-ease) infinite; }
+.chats-row[data-raised] .chats-name::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--egg-accent); vertical-align: middle; }
+.chats-thread { display: flex; align-items: center; padding-right: 4px; border-radius: 13px; }
+.chats-thread .egg-icon-button { opacity: 0; }
+.chats-thread:hover .egg-icon-button, .chats-thread .egg-icon-button:focus-visible { opacity: 1; }
+.chats-faces { display: inline-flex; align-items: center; flex: none; min-width: 52px; justify-content: center; }
+.chats-faces > *, .chats-faces .hface { flex: none; }
+.chats-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.chats-text > span { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chats-text > small { font-size: 12px; color: var(--egg-ink-3); }
+
+/* The middle: the conversation fills the column, leaving room at the bottom for the talk line. */
+.chats-main { display: flex; flex-direction: column; overflow: hidden; }
+.chats-main > .thread { flex: 1; min-height: 0; max-height: none; padding: 12px 18px 84px; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none; animation: none; }
+.chats-main > .thread .bubbles { flex: 1; }
+.thread-title:is(span) { cursor: default; }
+.thread-title:is(span):hover { background: none; }
+
+/* The right: what the helper's own window holds, scrolling on its own. */
+.chats-about { display: flex; flex-direction: column; gap: var(--egg-3); padding: 20px 20px 16px; overflow: hidden; box-shadow: inset 1px 0 0 var(--egg-line); }
+.chats-about { position: relative; }
+.chats-fold { position: absolute; z-index: 1; top: 14px; right: 14px; }
+.chats-about:not([data-folded]) .hatchling-head { padding-right: 30px; }
+.chats-about[data-folded] { align-items: center; padding: 14px 0; }
+.chats-about > .hatchling { flex: 1; }
+.chats-about .hatchling-head { flex-wrap: wrap; gap: var(--egg-3); }
+.chats-about .hatchling-title { flex: 1 1 180px; }
+.chats-about .computer-tile { flex: 1 1 100%; }
+.chats-members { display: flex; flex-wrap: wrap; gap: 4px; flex: none; }
+
+/* The talk line, kept where it was mounted, sits under the middle column. */
+.app[data-chats] .chrome-talk { left: calc(var(--rail-space) + var(--chats-list, 272px) + 18px); right: calc(26px + var(--chats-about, 380px) + 18px); bottom: 42px; width: auto; transform: none; }
+.app[data-chats]:not(:has(.chats-about)) .chrome-talk { right: calc(26px + 18px); }
+.app[data-chats]:has(.chats-about[data-folded]) .chrome-talk { right: calc(26px + 64px + 18px); }
+@media (max-width: 1240px) { .app[data-chats] .chrome-talk { --chats-list: 232px; --chats-about: 320px; } }
+@media (prefers-reduced-motion: reduce) { .chats { animation: none; } }
+/* What waits and what is at work would cover the helper's side; the bell still lists what waits, its Work tab the rest. */
+.app[data-chats] .side-column { display: none; }

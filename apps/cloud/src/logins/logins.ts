@@ -59,9 +59,9 @@ export class Logins {
   /** The session itself. Only the run's side calls this, after the owner's Once. */
   async open(site: string): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> {
     const row = this.#d.sql.exec<Row>(`SELECT * FROM logins WHERE site = ?`, site)[0];
-    if (!row) return { error: `No login for ${site}. The owner saves one in Settings, Logins.` };
+    if (!row) return { error: `No login for ${site}. The owner signs in on it in Settings, Apps.` };
     const text = await this.#d.open(sealName(site), { iv: row.iv, ct: row.ct });
-    if (text === null) return { error: `The login for ${site} could not be opened. The owner signs in again in Settings, Logins.` };
+    if (text === null) return { error: `The login for ${site} could not be opened. The owner signs in again in Settings, Apps.` };
     return { login: shown(row), session: JSON.parse(text) as LoginSession };
   }
 }

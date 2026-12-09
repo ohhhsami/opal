@@ -12,6 +12,8 @@ import { expectedResult, type ExpectedResult } from "@egg/schema";
 import { verifiedFile } from "./verify-file.ts";
 import { assessRequest } from "./request-outcome.ts";
 import { shortTitle, type Topics } from "./topics.ts";
+import { RequestMoves } from "./request-moves.ts";
+import type { BoardTask } from "@egg/schema";
 
 /** How a run ended, for the requests it carried. */
 export type RunEnd = { status: string; merged: boolean; held: boolean; said: string; cancelled: boolean; report?: {channel?: ChannelName; topic?: string} };
@@ -27,6 +29,9 @@ export class Requests {
   paceGoal: (tries: Try[]) => number = waitBefore;
   constructor(services: Services) { this.s = services; }
   private get db() { return this.s.egg.db; }
+  private kept?: RequestMoves;
+  /** Each move a request makes, for the task board (plan/56-task-board.md). */
+  get moves(): RequestMoves { return this.kept ??= new RequestMoves(this.db); }
 
   /** Its name: the name of the work it became (a topic, or the task handed to a helper), else from its words. */
   private title(r: Record<string, unknown>): string {
@@ -70,6 +75,20 @@ export class Requests {
       ))) ORDER BY at`, this.s.stage.thread, ...OPEN).map((r) => this.row(r));
   }
 
+  /**
+   * The task board: everything not done, in every conversation, and what closed since `since` (all of it, newest 300,
+   * with `all`), each with whose move it is and its moves (plan/56-task-board.md).
+   */
+  board(since: string, all = false): BoardTask[] {
+    const marks = OPEN.map(() => "?").join(", ");
+    const open = this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE status IN (${marks}) ORDER BY at`, ...OPEN);
+    const closed = this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE status IN ('done', 'dropped') AND (? OR updated >= ?) ORDER BY updated DESC LIMIT 300`, all ? 1 : 0, since);
+    return [...open, ...closed].map((raw) => {
+      const r = this.row(raw);
+      return this.moves.task(r, String(raw.updated), r.pendingStep ? this.get(r.pendingStep.id) : undefined);
+    });
+  }
+
   /** What is not done yet in a conversation, oldest first. */
   pending(thread: string, hatchling?: string): OwnerRequest[] {
     const marks = OPEN.map(() => "?").join(", ");
@@ -86,8 +105,11 @@ export class Requests {
   /** Tells the page what is not done in front of it. */
   tell(thread = this.s.stage.thread): void { if (thread === this.s.stage.thread || thread.startsWith("w.")) this.s.egg.stream.emit({ type: "requests", requests: this.inView() }); }
 
-  private set(id: string, status: RequestStatus, note: string | null, run?: string | null, retryAt: number | null = null): void {
+  /** `by`: who moved it, the owner or a hatchling. By default the hatchling it is with; a drop is always the owner's. */
+  private set(id: string, status: RequestStatus, note: string | null, run?: string | null, retryAt: number | null = null, by?: string): void {
     this.db.run(`UPDATE requests SET status = ?, note = ?, retry_at = ?, updated = ?${run !== undefined ? ", run = ?" : ""} WHERE id = ?`, status, note, retryAt, new Date().toISOString(), ...(run !== undefined ? [run] : []), id);
+    const who = by ?? (status === "dropped" ? "owner" : this.db.get<{ hatchling: string }>("SELECT hatchling FROM requests WHERE id = ?", id)?.hatchling);
+    if (who) this.moves.add(id, who, { status, note });
     this.tell(this.threadOf(id));
   }
 
@@ -120,14 +142,21 @@ export class Requests {
     // Work handed to a helper takes the request with it: it is done when the helper's work is.
     // It takes the name of the work it became, so its chip and the helper's work are called the same.
     this.forgetOpening(run);
+    const handing = from ? this.db.all<{ id: string; hatchling: string }>("SELECT id, hatchling FROM requests WHERE run = ? AND status = 'working'", from) : [];
     const handed = from ? Number(this.db.run("UPDATE requests SET run = ?, hatchling = ?, topic = COALESCE(?, topic), updated = ? WHERE run = ? AND status = 'working'", run, hatchling, topic ?? null, now, from).changes ?? 0) : 0;
+    for (const h of handing) if (h.hatchling !== hatchling) this.moves.add(h.id, h.hatchling, { action: "handed", to: hatchling });
     const prior = again && this.get(again);
     if (again && prior) {
       if (ownerWords !== undefined && prior.ownerWords !== ownerWords) this.db.setMeta("consent-changed:" + again, "1");
       this.s.steps.retry(again, run);
       this.db.run("UPDATE requests SET hatchling = ?, topic = COALESCE(?, topic) WHERE id = ?", hatchling, topic ?? null, again);
       this.set(again, "working", null, run);
-    } else if (!handed) this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal, owner_words, expected) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?, ?, ?)", intakeId ?? newId("rq"), now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0, ownerWords ?? null, expectedResult(text));
+    } else if (!handed) {
+      const id = intakeId ?? newId("rq");
+      this.db.run("INSERT INTO requests (id, at, thread, hatchling, text, run, topic, status, note, updated, goal, owner_words, expected) VALUES (?, ?, ?, ?, ?, ?, ?, 'working', NULL, ?, ?, ?, ?)", id, now, thread, hatchling, text, run, topic ?? null, now, goal ? 1 : 0, ownerWords ?? null, expectedResult(text));
+      this.moves.add(id, "owner", { action: "asked" });
+      this.moves.add(id, hatchling, { status: "working", note: null });
+    }
     this.db.run("UPDATE artifact_origins SET request=? WHERE run=? AND request IS NULL", this.ofRun(run) ?? null, run);
     this.takeCarried(thread, hatchling, run);
   }
@@ -137,9 +166,12 @@ export class Requests {
    * of their own: small talk is no request (runs/effort.ts), but takes on what it stopped.
    */
   takeCarried(thread: string, hatchling: string, run: string): void {
+    const taken = this.db.all<{ id: string }>(`SELECT id FROM requests WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'
+      AND EXISTS (SELECT 1 FROM runs WHERE id = ? AND COALESCE(source, origin, 'chat') = 'chat')`, thread, hatchling, run);
     this.db.run(`UPDATE requests SET run = ?, status = 'working', note = NULL, updated = ?
       WHERE thread = ? AND hatchling = ? AND note = 'carried' AND status = 'open'
       AND EXISTS (SELECT 1 FROM runs WHERE id = ? AND COALESCE(source, origin, 'chat') = 'chat')`, run, new Date().toISOString(), thread, hatchling, run);
+    for (const t of taken) this.moves.add(t.id, hatchling, { status: "working", note: null });
     this.tell(thread);
   }
 
@@ -184,7 +216,7 @@ export class Requests {
   }
 
   /** It is open again, with why. */
-  reopen(id: string, note: string): void { if (this.get(id)) this.set(id, "open", note); }
+  reopen(id: string, note: string, by?: string): void { if (this.get(id)) this.set(id, "open", note, undefined, null, by); }
 
   /** The goal a run is trying for, if it carries one. */
   goalOf(run: string): OwnerRequest | undefined { const r = this.db.get<Record<string, unknown>>("SELECT * FROM requests WHERE run = ? AND status = 'working' AND goal = 1", run); return r && this.row(r); }
@@ -197,6 +229,7 @@ export class Requests {
     const r = this.get(id);
     if (!r || !OPEN.includes(r.status) || r.status === "working") return false;
     if (r.run) changedAssignment(this.db, r.run);
+    this.moves.add(id, "owner", { action: "answered" });
     if (r.goal) this.tried(id, { end: "owner", said: "", owner: true, answer });
     return true;
   }
@@ -208,6 +241,7 @@ export class Requests {
     const now = text?.trim();
     const revised = !!now && now !== r.text;
     this.tried(id, { end: "owner", said: "", owner: true, ...(revised ? { was: r.text } : {}) });
+    this.moves.add(id, "owner", { action: "goal" });
     this.db.run("UPDATE requests SET goal = 1, options = NULL, text = ?, expected=? WHERE id = ?", revised ? now : r.text, expectedResult(revised ? now : r.text), id);
     return true;
   }
@@ -221,13 +255,17 @@ export class Requests {
   }
 
   /** The run is about to be stopped for new words that do not cancel it: what it carried goes to the next run. */
-  carry(run: string): void { this.db.run("UPDATE requests SET status = 'open', note = 'carried', updated = ? WHERE run = ? AND status = 'working'", new Date().toISOString(), run); }
+  carry(run: string): void {
+    const put = this.db.all<{ id: string; hatchling: string }>("SELECT id, hatchling FROM requests WHERE run = ? AND status = 'working'", run);
+    this.db.run("UPDATE requests SET status = 'open', note = 'carried', updated = ? WHERE run = ? AND status = 'working'", new Date().toISOString(), run);
+    for (const p of put) this.moves.add(p.id, p.hatchling, { status: "open", note: "carried" });
+  }
 
   /** The owner drops a request, or stops its work. */
   drop(id: string): boolean {
     const r = this.get(id);
     if (!r || !OPEN.includes(r.status)) return false;
-    this.set(id, "dropped", null);
+    this.set(id, "dropped", null, undefined, null, "owner");
     return true;
   }
 
@@ -300,7 +338,7 @@ export class Requests {
       if (cards.some(p => p.status === "waiting")) continue;
       if (!cards.length || cards.some(p => p.status !== "accepted")) {
         const declined = cards.some(p => p.status === "declined");
-        this.set(r.id, "open", declined ? "You declined the change" : "Approval no longer available");
+        this.set(r.id, "open", declined ? "You declined the change" : "Approval no longer available", undefined, null, declined ? "owner" : undefined);
         this.s.steps.reconcile();
         continue;
       }
@@ -309,6 +347,7 @@ export class Requests {
         const end: RunEnd = {status: r.runStatus, merged: false, held: false, said: r.said ?? "", cancelled: false};
         this.db.setMeta("checking:" + r.run, JSON.stringify(end));
         this.db.run("UPDATE work_steps SET state='checking' WHERE id=? AND run=? AND state='blocked'", r.id, r.run);
+        this.moves.add(r.id, "owner", { action: "approved" });
         this.set(r.id, "working", null);
       });
     }

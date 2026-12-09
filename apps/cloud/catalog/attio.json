@@ -1,0 +1,9 @@
+{
+ "slug": "attio",
+ "name": "Attio",
+ "category": "sales",
+ "url": "https://mcp.attio.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

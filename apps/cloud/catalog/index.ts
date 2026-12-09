@@ -1,0 +1,32 @@
+// Opal's own catalog of apps (plan/58-connections.md). One file a listing; a test checks each file and that this names it.
+import type { Listing } from "@egg/schema";
+import atlassian from "./atlassian.json" with { type: "json" };
+import attio from "./attio.json" with { type: "json" };
+import calendly from "./calendly.json" with { type: "json" };
+import canva from "./canva.json" with { type: "json" };
+import clickup from "./clickup.json" with { type: "json" };
+import cloudflare from "./cloudflare.json" with { type: "json" };
+import dropbox from "./dropbox.json" with { type: "json" };
+import evernote from "./evernote.json" with { type: "json" };
+import fastmail from "./fastmail.json" with { type: "json" };
+import github from "./github.json" with { type: "json" };
+import gitlab from "./gitlab.json" with { type: "json" };
+import granola from "./granola.json" with { type: "json" };
+import intercom from "./intercom.json" with { type: "json" };
+import linear from "./linear.json" with { type: "json" };
+import miro from "./miro.json" with { type: "json" };
+import monday from "./monday.json" with { type: "json" };
+import notion from "./notion.json" with { type: "json" };
+import sentry from "./sentry.json" with { type: "json" };
+import square from "./square.json" with { type: "json" };
+import stripe from "./stripe.json" with { type: "json" };
+import supabase from "./supabase.json" with { type: "json" };
+import todoist from "./todoist.json" with { type: "json" };
+import trello from "./trello.json" with { type: "json" };
+import vercel from "./vercel.json" with { type: "json" };
+import webflow from "./webflow.json" with { type: "json" };
+import wix from "./wix.json" with { type: "json" };
+import ynab from "./ynab.json" with { type: "json" };
+import zapier from "./zapier.json" with { type: "json" };
+
+export const CATALOG = [atlassian, attio, calendly, canva, clickup, cloudflare, dropbox, evernote, fastmail, github, gitlab, granola, intercom, linear, miro, monday, notion, sentry, square, stripe, supabase, todoist, trello, vercel, webflow, wix, ynab, zapier] as Listing[];

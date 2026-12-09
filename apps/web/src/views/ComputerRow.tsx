@@ -1,4 +1,4 @@
-// Opal using this computer's apps (plan/59-computer-use.md): the switch, and in Opal.app what macOS allows it.
+// Opal using this computer's apps (plan/55-computer-use.md): the switch, and in Opal.app what macOS allows it.
 import { useEffect } from "react";
 import { get } from "../api.ts";
 import type { Status } from "../App.tsx";

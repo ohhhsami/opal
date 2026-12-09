@@ -39,6 +39,9 @@ if [ "$agent" = codex ]; then
     fi
     echo 'wire_api = "responses"'
     echo 'supports_websockets = false'
+    # The owner's apps and sites, through the worker, which keeps every sign-in: plan/58-connections.md.
+    echo '[mcp_servers.apps]'
+    echo "url = \"$EGG_API/mcp\""
     if [ "$3" != offline ]; then
       echo '[mcp_servers.browser]'
       echo 'command = "/opt/egg/bin/egg-browser-mcp"'
@@ -61,12 +64,14 @@ if [ "$agent" = codex ]; then
 fi
 
 mkdir -p "$CLAUDE_CONFIG_DIR"
+# The owner's apps and sites, through the worker, which keeps every sign-in: plan/58-connections.md.
+printf '{"mcpServers":{"apps":{"type":"http","url":"%s/mcp"}}}\n' "$EGG_API" > "$dir/apps.json"
 tools=(--strict-mcp-config)
 case "$3" in
-  open) tools+=(--mcp-config /opt/egg/mcp.json) ;;
+  open) tools+=(--mcp-config /opt/egg/mcp.json "$dir/apps.json") ;;
   # Web search runs at the model provider, outside the allow list, so a limited hatchling goes without it.
-  listed) tools+=(--mcp-config /opt/egg/mcp.json --disallowedTools WebSearch) ;;
-  *) tools+=(--disallowedTools WebSearch WebFetch) ;;
+  listed) tools+=(--mcp-config /opt/egg/mcp.json "$dir/apps.json" --disallowedTools WebSearch) ;;
+  *) tools+=(--mcp-config "$dir/apps.json" --disallowedTools WebSearch WebFetch) ;;
 esac
 
 setsid nohup bash -c '

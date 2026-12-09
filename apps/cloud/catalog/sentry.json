@@ -1,0 +1,9 @@
+{
+ "slug": "sentry",
+ "name": "Sentry",
+ "category": "code",
+ "url": "https://mcp.sentry.dev/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

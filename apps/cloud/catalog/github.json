@@ -1,0 +1,18 @@
+{
+ "slug": "github",
+ "name": "GitHub",
+ "category": "code",
+ "url": "https://api.githubcopilot.com/mcp/",
+ "auth": {
+  "kind": "key",
+  "fields": [
+   {
+    "id": "token",
+    "label": "Personal access token",
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "hint": "https://github.com/settings/personal-access-tokens/new"
+   }
+  ]
+ }
+}

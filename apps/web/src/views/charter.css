@@ -1,0 +1,7 @@
+/* A helper's four parts, in its About tab (HelperCharter.tsx). */
+.charter { display: flex; flex-direction: column; gap: var(--egg-5, 20px); width: 100%; }
+.charter-part { display: flex; flex-direction: column; gap: var(--egg-2, 8px); }
+.charter-part h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--egg-ink-2); }
+.charter-text { width: 100%; min-height: 4.5rem; field-sizing: content; resize: none; font: inherit; line-height: 1.45; }
+.charter-held { display: flex; flex-wrap: wrap; gap: 4px var(--egg-4, 16px); margin: 0; font-size: 12px; color: var(--egg-ink-2); }
+.charter-held b { font-weight: 600; margin-right: 4px; }

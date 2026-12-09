@@ -1,5 +1,5 @@
 import { fileDelivery } from "../personal/filing.ts";
-import { expectedResult } from "@egg/schema";
+import { cloudAuto, expectedResult } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
@@ -345,7 +345,7 @@ export class LocalHalf {
         try { applyOps(egg.data, { actor: h.id, run: item.run, reason: item.why, ops }, { scope: h.scope, dryRun: true }); }
         catch (e) { return { seq, outcome: stale ? "stale" : "rejected", note: e instanceof OpsError ? e.message.slice(0, 280) : "Invalid" }; }
         // The local half decides the final risk. A cloud half cannot mark its own proposal safe.
-        const ask = item.risk === "ask" || ops.some((o) => !h.approval.auto.includes(o.op));
+        const ask = item.risk === "ask" || ops.some((o) => !cloudAuto(h, o.op));
         if (ask) { proposals.create({ hatchling: h.id, run: item.run, kind: "data-ops", title: item.why.slice(0, 80), why: item.why, payload: { ops, inbox: seq }, sources: item.sources }); return { seq, outcome: "held" }; }
         const done = applyOps(egg.data, { actor: h.id, run: item.run, reason: item.why, ops }, { scope: h.scope });
         // What the cloud half delivered to a collection that presents its records is designed here, by the local half.

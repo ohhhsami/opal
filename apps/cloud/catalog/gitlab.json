@@ -1,0 +1,9 @@
+{
+ "slug": "gitlab",
+ "name": "GitLab",
+ "category": "code",
+ "url": "https://gitlab.com/api/v4/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

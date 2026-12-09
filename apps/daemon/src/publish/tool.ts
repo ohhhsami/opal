@@ -1,6 +1,7 @@
 // The hatchling's way to put something online. Only what the owner asked to share: an address is public to whoever has it.
 import { gameTitle } from "../game-builds.ts";
 import { formatErrors } from "@egg/checker";
+import { levelOf } from "@egg/schema";
 import { z } from "zod";
 import type { EggTool } from "../runs/driver.ts";
 import type { RunContext } from "../runs/tools.ts";
@@ -16,6 +17,7 @@ export function publishTool(s: Services, run: RunContext): EggTool {
     description: "Puts a website page or a file online at an address, on the owner's account. Only when the owner asked to share or publish it. page: the id of a page that is one Embed (a website in sites/<page id>/, or inline html). file: the id of an HTML, Markdown or text file kept in the workspace. public: true lists it for everyone to find; false (the default) gives an address that only those who have it can open. Whether people use it together, and whether it asks visitors to sign in, come from opal.site.json beside the site's files: load the design-a-website skill. One thing has one address. Publishing again, from the same page or file or with the same title, updates that address. A website kept as a page is published from its page, never from an HTML file copy of it. Never publish to preview or test: an address is for people. When the owner already has things online, say which this is: replaces: the id of the one it is a new version of (it keeps that address), or new: true only for a different thing the owner asked to share. Returns the address.",
     shape: { page: z.string().max(80).optional(), file: z.string().max(80).optional(), public: z.boolean().optional(), title: z.string().max(120).optional(), about: z.string().max(300).optional(), replaces: z.string().max(40).optional(), new: z.boolean().optional() },
     handler: async (a) => {
+      if (levelOf(run.hatchling, "publish") === "never") return "Not published. Your access says never for publishing.";
       if (!s.network.account) return "Not published. The owner is not signed in: they sign in from Share, in the top bar at home.";
       const source = typeof a.page === "string" ? `page:${a.page}` : typeof a.file === "string" ? `file:${a.file}` : null;
       if (!source) return "Not published. Give a page or a file.";

@@ -1,4 +1,4 @@
-// Keeping the agent programs current (plan/58-kept-programs.md): a look shortly after start, then hourly, and when
+// Keeping the agent programs current (plan/54-kept-programs.md): a look shortly after start, then hourly, and when
 // the owner asks. A new version is fetched, checked against its checksum, unpacked and asked its version before
 // runs start it. Runs under way keep the copy they started, and the one before stays to go back to.
 import { execFile } from "node:child_process";

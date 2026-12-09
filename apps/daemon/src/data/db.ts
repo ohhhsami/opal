@@ -1,6 +1,6 @@
 // SQLite through Node's built-in driver, behind a thin wrapper so the driver can be swapped.
 import { PERSONAL_SCHEMA } from "../personal/tables.ts";
-import { MEMORY_SCHEMA } from "../memory/store.ts";
+import { openMemories } from "../memory/store.ts";
 import * as sqlite from "node:sqlite";
 
 type Row = Record<string, unknown>;
@@ -62,6 +62,8 @@ CREATE INDEX IF NOT EXISTS work_parent ON work_steps(parent);
 CREATE INDEX IF NOT EXISTS work_state ON work_steps(state);
 CREATE INDEX IF NOT EXISTS requests_run ON requests(run);
 CREATE INDEX IF NOT EXISTS requests_thread ON requests(thread, status);
+CREATE TABLE IF NOT EXISTS request_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, request TEXT NOT NULL, at TEXT NOT NULL, by TEXT NOT NULL, status TEXT, note TEXT, action TEXT, target TEXT);
+CREATE INDEX IF NOT EXISTS request_moves_request ON request_moves(request, id);
 `;
 
 export class Db {
@@ -77,7 +79,7 @@ export class Db {
     // The search index is rebuilt from what it indexes, so an older shape of it is dropped, not migrated (data/search-index.ts).
     if (this.all<{ name: string }>("PRAGMA table_info(search)").length && !this.all<{ name: string }>("PRAGMA table_info(search)").some((c) => c.name === "home")) this.db.exec("DROP TABLE search");
     this.db.exec(SCHEMA);
-    this.db.exec(MEMORY_SCHEMA);
+    openMemories(this);
     this.db.exec(PERSONAL_SCHEMA);
     if (!this.all<{name:string}>("PRAGMA table_info(personal_placements)").some(c=>c.name==="revision")) this.db.exec("ALTER TABLE personal_placements ADD COLUMN revision INTEGER NOT NULL DEFAULT 1");
     const mailColumns=new Set(this.all<{name:string}>("PRAGMA table_info(personal_messages)").map(c=>c.name));

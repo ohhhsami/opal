@@ -1,4 +1,4 @@
-// Settings, Logins (plan/47-logins.md). The Mac opens Opal's own Chrome for the owner to sign in, and passes the
+// Website logins in Settings, Apps (plan/47-logins.md). The Mac opens Opal's own Chrome for the owner to sign in, and passes the
 // session up once; what comes back is the sites and when each was saved, never a session.
 import type { LoginsView } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";

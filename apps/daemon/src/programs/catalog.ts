@@ -1,7 +1,7 @@
-// The agent programs Opal keeps up to date itself (plan/58-kept-programs.md). One entry each: where new versions
+// The agent programs Opal keeps up to date itself (plan/54-kept-programs.md). One entry each: where new versions
 // come from, where the program sits in what is fetched, and the copy that ships inside Opal's folder, which is the
 // floor: a kept copy older than it is never used. A new program is one more entry here. A program that is
-// `optional` is fetched only while something wants it (computer use wants cua-driver, plan/59-computer-use.md).
+// `optional` is fetched only while something wants it (computer use wants cua-driver, plan/55-computer-use.md).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";

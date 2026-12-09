@@ -1,5 +1,6 @@
 // Every HTTP and HTTPS request a machine makes arrives here, outside the machine. Nothing else leaves it.
 // This is where the allow list, the vault and the machine's own small API are enforced.
+import { relay } from "../relay.ts";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { otherCards, otherCardsError, type Scope } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
@@ -54,10 +55,20 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
 
   /** http://egg.internal/h/<id>/... The machine can only ever speak for its own hatchling. */
   async #inside(request: Request, url: URL, id: string, agent: Agent): Promise<Response> {
-    const match = /^\/h\/([^/]+)\/(model|propose|approval|memory|supervise|say|message|call|app|pay|login)(\/.*)?$/.exec(url.pathname);
+    const match = /^\/h\/([^/]+)\/(model|propose|approval|memory|supervise|say|message|call|app|pay|login|mcp)(\/.*)?$/.exec(url.pathname);
     if (!match || match[1] !== id) return fail(404, "unknown path");
     const [, , what, rest = ""] = match;
     if (what === "model") return modelProxy(request, rest, url.search, agent, this.env);
+    // The owner's apps and sites as MCP tools: the same calls as egg-app and egg-login (plan/58-connections.md).
+    if (what === "mcp") {
+      const hub = this.env.HUB.getByName("egg");
+      return relay(request, {
+        app: (body) => agent.app(body),
+        login: (body) => agent.login(body),
+        status: (id) => agent.approvalStatus(id),
+        sites: async () => (await hub.logins()).logins.map((l: { site: string }) => l.site),
+      });
+    }
     if (what === "approval" && request.method === "GET") {
       const card = await agent.approvalStatus(rest.slice(1));
       return card ? json(card) : fail(404, "unknown approval");

@@ -1,0 +1,9 @@
+{
+ "slug": "canva",
+ "name": "Canva",
+ "category": "design",
+ "url": "https://mcp.canva.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

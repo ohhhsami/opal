@@ -19,7 +19,7 @@ What this file decides: the parts of the system, where each runs, the stack, and
 2. **You talk.** The voice converses while a fast drawer model calls tools in the page. Small things happen at once, as in flow 1. Bigger things go to an assistant run.
 3. **An assistant extends the app.** It works in a worktree. The daemon checks the result at the gate, commits it, and the app reloads the definition.
 4. **A cloud assistant finds something.** It writes a proposal to its inbox. The local half pulls it and applies it through flows 1 and 3, with your approval where needed.
-5. **The owner asks to look from their chat.** The worker hosts a private link for 5 minutes. For Opal's own UI the local half opens a socket out to the worker and answers requests through it: the one way anything outside the Mac reaches the daemon, and only while that link lives ([52-private-links.md](52-private-links.md)).
+5. **The owner asks to look from their chat.** The worker hosts a private link for 5 minutes. For Opal's own UI the local half opens a socket out to the worker and answers requests through it: one of two ways anything outside the Mac reaches the daemon, and only while that link lives ([52-private-links.md](52-private-links.md)). The other is a paired phone, through a sealed channel the Mac answers ([57-phone-app.md](57-phone-app.md)).
 
 ## Invariants
 

@@ -1,0 +1,9 @@
+{
+ "slug": "vercel",
+ "name": "Vercel",
+ "category": "code",
+ "url": "https://mcp.vercel.com",
+ "auth": {
+  "kind": "link"
+ }
+}

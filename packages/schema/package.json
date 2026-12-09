@@ -11,7 +11,9 @@
     "./platform-motion": "./src/platform-motion.ts",
     "./creature": "./src/creature.ts",
     "./personality": "./src/personality.ts",
-    "./creature-look": "./src/creature-look.ts"
+    "./creature-look": "./src/creature-look.ts",
+    "./mobile": "./src/mobile.ts",
+    "./mobile-seal": "./src/mobile-seal.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

@@ -1,6 +1,9 @@
 // Who is here, as Opal and the helpers are told it. Read from the definition every time it is asked, so a helper
 // that joined, left, merged into another or took a new job shows as it is now (plan/06-hatchlings-and-bus.md).
 import { type Definition, type Hatchling, routinesOf } from "@egg/schema";
+
+/** What is handed to it, in the owner's words, when its charter says more than its job. */
+const handedOf = (h: Hatchling): string => (h.charter?.responsibility ?? "").replace(/\s+/g, " ").slice(0, 200);
 import { z } from "zod";
 import type { EggTool } from "../runs/driver.ts";
 
@@ -18,7 +21,8 @@ export function othersOf(definition: Definition, self: Hatchling): Hatchling[] {
 function line(definition: Definition, h: Hatchling, nameOf: NameOf, job: boolean): string {
   const module = h.module ? definition.egg.modules.find((m) => m.id === h.module) : undefined;
   const of = h.module ? ` of ${module ? `${module.name}, ${h.module}` : h.module}` : "";
-  return `${h.id} (${nameOf(h.id)}, ${h.kind}${of}${job ? `: ${h.job}` : ""})`;
+  const handed = handedOf(h);
+  return `${h.id} (${nameOf(h.id)}, ${h.kind}${of}${job ? `: ${h.job}${handed ? `; handed: ${handed}` : ""}` : ""})`;
 }
 
 /** The list as it goes in a brief or a tool's description. */
@@ -35,7 +39,7 @@ export function findHelpers(definition: Definition, list: Hatchling[], query: st
   if (!asked.length) return list;
   const scored = list.map((h) => {
     const module = definition.egg.modules.find((m) => m.id === h.module)?.name ?? "";
-    const text = words([h.id, nameOf(h.id), h.kind, h.module ?? "", module, h.job, ...routinesOf(h).map((r) => `${r.name} ${r.do}`)].join(" "));
+    const text = words([h.id, nameOf(h.id), h.kind, h.module ?? "", module, h.job, handedOf(h), ...routinesOf(h).map((r) => `${r.name} ${r.do}`)].join(" "));
     return { h, score: asked.filter((w) => text.some((t) => t.startsWith(w) || w.startsWith(t))).length };
   });
   return scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, FOUND).map((x) => x.h);

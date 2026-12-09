@@ -54,7 +54,7 @@ export type LoginPut = z.infer<typeof LoginPut>;
 /** What may be shown of a login: never the session. `at`: when it was last saved. */
 export type LoginShown = { site: string; domains: string[]; at: string };
 export type LoginsState = { logins: LoginShown[] };
-/** Settings, Logins: the sites kept, the site whose window is open on the Mac, and why the last save did not keep. */
+/** Website logins in Settings, Apps: the sites kept, the site whose window is open on the Mac, and why the last save did not keep. */
 export type LoginsView = LoginsState & { cloud: boolean; open: string | null; failed: string | null };
 
 /** Only the parts of a session on the login's domains. */

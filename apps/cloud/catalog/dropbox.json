@@ -1,0 +1,9 @@
+{
+ "slug": "dropbox",
+ "name": "Dropbox",
+ "category": "files",
+ "url": "https://mcp.dropbox.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

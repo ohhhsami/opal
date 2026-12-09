@@ -4,6 +4,8 @@ What this file decides: how something happening in an app the owner uses (new ma
 
 Decided by the owner on 2026-12-03: Composio is the first source. It was chosen over Nango and Pipedream Connect as the least to build, and free at this scale.
 
+Only Composio sends events. An app connected from Opal's own catalog ([58-connections.md](58-connections.md)) can be acted in but cannot start a routine.
+
 ## The trigger
 
 A new kind of trigger, `app`, beside time, records, build and webhook.

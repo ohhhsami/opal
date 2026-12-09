@@ -1,0 +1,9 @@
+{
+ "slug": "fastmail",
+ "name": "Fastmail",
+ "category": "mail",
+ "url": "https://api.fastmail.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

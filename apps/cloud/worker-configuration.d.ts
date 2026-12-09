@@ -20,11 +20,12 @@ interface __BaseEnv_Env {
 	DIRECTORY: DurableObjectNamespace<import("./src/index").Directory>;
 	WORLD: DurableObjectNamespace<import("./src/index").World>;
 	OWN: DurableObjectNamespace<import("./src/index").OwnWorld>;
+	MOBILE: DurableObjectNamespace<import("./src/index").MobileRoom>;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
 		mainModule: typeof import("./src/index");
-		durableNamespaces: "HatchlingAgent" | "Hub" | "Accounts" | "Site" | "Directory" | "World" | "OwnWorld";
+		durableNamespaces: "HatchlingAgent" | "Hub" | "Accounts" | "Site" | "Directory" | "World" | "OwnWorld" | "MobileRoom";
 	}
 	interface Env extends __BaseEnv_Env {}
 }

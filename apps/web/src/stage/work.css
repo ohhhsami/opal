@@ -17,6 +17,7 @@
 .work-chip[data-state="done"] .work-mark { background: var(--egg-tone-green); }
 .work-chip[data-state="ended"] .work-mark { background: var(--egg-ink-3); }
 .work-chip[data-state="done"], .work-chip[data-state="ended"] { opacity: 0.85; animation: work-out 2.6s ease-in forwards; }
+.work-all { color: var(--egg-ink-2); }
 .work-more { align-self: center; font: 500 12px/1 var(--egg-font, inherit); color: var(--egg-ink-2); }
 @keyframes work-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
 @keyframes work-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(4px); } }

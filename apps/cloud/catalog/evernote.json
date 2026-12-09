@@ -1,0 +1,9 @@
+{
+ "slug": "evernote",
+ "name": "Evernote",
+ "category": "notes",
+ "url": "https://mcp.evernote.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

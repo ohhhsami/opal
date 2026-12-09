@@ -5,7 +5,7 @@
 import { loginAction, siteOf, type Approval } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
-import type { Ask } from "./inside-apps.ts";
+import { YES_COVERS_MS, type Ask } from "./inside-apps.ts";
 import { BIN } from "./machine/env.ts";
 import { getApproval, spend, yesInScope } from "./store/approvals.ts";
 import { activeRun } from "./store/runs.ts";
@@ -17,8 +17,7 @@ export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: str
 type Open = { site: string; domains: string[]; origins: string[] };
 
 const USAGE = "usage: egg-login <site> [--renew]";
-/** How long a yes to a site covers the conversation it was given in, from when it was asked. */
-export const YES_COVERS_MS = 2 * 60 * 60_000;
+export { YES_COVERS_MS };
 /** How long a run waits for the Mac to renew a session. */
 export const RENEW_WAIT_MS = 60_000;
 const RENEW_STEP_MS = 3000;
@@ -46,7 +45,7 @@ export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Pr
     const id = text(body.approval, 40);
     if (!id) {
       const login = await hub.login(site);
-      if (!login) return { ok: false, error: `No login for ${site}. The owner saves one in Settings, Logins.` };
+      if (!login) return { ok: false, error: `No login for ${site}. The owner signs in on it in Settings, Apps.` };
       // The owner said yes to this site in this conversation already: the same work goes on without a second card.
       const said = run.scope ? yesInScope(core.sql, run.scope, loginAction(site), deps.now?.() ?? new Date(), YES_COVERS_MS) : null;
       if (said) {
@@ -90,7 +89,7 @@ async function openIn(core: Core, deps: LoginDeps, site: string, renewFirst: boo
 }
 
 const macDidNot = (site: string): string =>
-  `The saved session for ${site} ran out and the owner's Mac did not renew it. Ask the owner with egg-approve to take over the screen and sign in, or to sign in again in Settings, Logins.`;
+  `The saved session for ${site} ran out and the owner's Mac did not renew it. Ask the owner with egg-approve to take over the screen and sign in, or to sign in again in Settings, Apps.`;
 
 /** Puts the session in the machine's browser and opens the site. */
 async function put(core: Core, site: string): Promise<{ code: number; out: string } | { error: string }> {

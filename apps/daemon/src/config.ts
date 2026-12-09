@@ -18,13 +18,8 @@ export const CONFIG_DIR = process.env.EGG_CONFIG_DIR ?? (IN_USE ? join(homedir()
 /** The voice models Egg fetched for this computer (models/store.ts). Staging keeps one set for every egg it tries. */
 export const MODELS_DIR = process.env.EGG_MODELS_DIR ?? (IN_USE ? join(CONFIG_DIR, "models") : join(STAGING_DIR, "models"));
 export const PORT = Number(process.env.EGG_PORT ?? (IN_USE ? 4317 : 4318));
-/**
- * The agent programs Opal keeps up to date itself (plan/58-kept-programs.md). Outside `~/.egg`, which helpers'
- * sandbox may not read, since helpers run these programs.
- */
-export const PROGRAMS_DIR = process.env.EGG_PROGRAMS_DIR ?? (!IN_USE ? join(STAGING_DIR, "programs")
-  : process.platform === "darwin" ? join(homedir(), "Library", "Application Support", "Opal", "programs")
-  : join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"), "opal", "programs"));
+/** The agent programs Opal keeps up to date itself (programs/home.ts). */
+export { PROGRAMS_DIR } from "./programs/home.ts";
 /**
  * Opal's own Codex folder (`CODEX_HOME`): its sign-in, settings and sessions, apart from the owner's `~/.codex`, so
  * helpers' runs never show in the Codex app. Staging keeps one for every test home, so it is signed in once.

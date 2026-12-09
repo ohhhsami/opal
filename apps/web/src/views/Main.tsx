@@ -44,6 +44,9 @@ import { Tips } from "./Tips.tsx";
 import { Usage } from "./Usage.tsx";
 import { Waiting, WaitingBell } from "./Waiting.tsx";
 import { WorkRow, WorkToggle } from "../stage/Work.tsx";
+import { AppsPage } from "./AppsPage.tsx";
+import { Board } from "./Board.tsx";
+import { Chats } from "./Chats.tsx";
 import { Wisps } from "../wisp/Wisps.tsx";
 import { Front, useFrontHelper } from "../orb/Front.tsx";
 import { Loading } from "../orb/Loading.tsx";
@@ -258,6 +261,8 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
     homeScroll.show(down);
   };
   const bellOpen = useStore(s => s.bell);
+  // The chats page: the conversation as a page of its own, the line kept below it (Chats.tsx).
+  const chats = nav.overlay === "chats" && nav.chat;
   const swipable = !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
   const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
@@ -277,7 +282,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined} data-chats={chats || undefined}>
       <Backdrop accent={accent} dark={dark} />
       <Room solarTint={solarTint} covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
         {row.map((s) => {
@@ -303,6 +308,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
           <span className="chrome-more" onClick={() => setMore(false)}>
             <button type="button" className="egg-icon-button" aria-label="Search" data-keys="⌘K" onClick={() => go({ overlay: "palette" })}><Icon name="search" size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="Timeline" onClick={() => go({ overlay: "timeline" })}><Icon name="history" size={16} /></button>
+            <button type="button" className="egg-icon-button" aria-label="Tasks" onClick={() => go({ overlay: "board" })}><Icon name="columns-3" size={16} /></button>
             <button type="button" className="egg-icon-button" aria-label="Usage" onClick={() => go({ overlay: "usage" })}><Icon name="chart-column" size={16} /></button>
             {!camera && handsButton}
             <button type="button" className="egg-icon-button" aria-label="Settings" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={16} /></button>
@@ -324,6 +330,9 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "usage" && <Usage />}
+      {nav.overlay === "board" && <Board />}
+      {nav.overlay === "apps" && <AppsPage />}
+      {chats && <Chats />}
       {nav.overlay === "file" && nav.subject && <FileSheet key={nav.subject} id={nav.subject} />}
       {/* A hatchling's growth is a tab of its own window, never a place apart. */}
       {nav.overlay === "growth" && nav.subject && (definition.hatchlings[nav.subject] ? <Hatchling key={nav.subject} id={nav.subject} open="growth" /> : <Growth subject={nav.subject} />)}
@@ -333,7 +342,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       <Mini dark={dark} small={site || visiting} />
       <CreatureDrafts accent={accent} />
       <Wisps accent={accent} dark={dark} />
-      <Front accent={accent} dark={dark} />
+      {!chats && <Front accent={accent} dark={dark} />}
       <Loading accent={accent} dark={dark} />
       <Rail home={home} below={homeScroll.below} navigateStop={navigateStop} showWeb={showWeb} />
       {home && <Greeting />}

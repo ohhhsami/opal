@@ -1,4 +1,4 @@
-// Computer use on this computer (plan/59-computer-use.md). Opal's daemon starts cua-driver itself, outside the runs'
+// Computer use on this computer (plan/55-computer-use.md). Opal's daemon starts cua-driver itself, outside the runs'
 // sandbox, and offers its tools to Opal's own runs as Opal tools, so Claude and Codex get the same hands with no
 // rule of their own. On a Mac it runs in-process (`--direct`): macOS asks about Accessibility and Screen Recording
 // for the app that started Opal, which is Opal.app, or Terminal in staging. One driver serves every run.

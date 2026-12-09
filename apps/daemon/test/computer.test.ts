@@ -1,4 +1,4 @@
-// Computer use (plan/59-computer-use.md): cua-driver from GitHub releases, and its tools offered as Opal tools.
+// Computer use (plan/55-computer-use.md): cua-driver from GitHub releases, and its tools offered as Opal tools.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

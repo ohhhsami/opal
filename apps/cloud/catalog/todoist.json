@@ -1,0 +1,9 @@
+{
+ "slug": "todoist",
+ "name": "Todoist",
+ "category": "work",
+ "url": "https://ai.todoist.net/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

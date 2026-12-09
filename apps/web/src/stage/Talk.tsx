@@ -4,19 +4,20 @@ import { Icon } from "@egg/blocks";
 import type { Bubble, TalkInfo } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { get } from "../api.ts";
-import { go, setState, useStore } from "../state.ts";
+import { setState, useStore } from "../state.ts";
 import { GameBuildProgress } from "./GameBuildProgress.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { Face, Faces, hatchlingName } from "./Face.tsx";
 import { useReceiptCaption } from "./receipt-caption.ts";
 import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
 import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
+import { ChatsButton } from "./ChatsButton.tsx";
 
 const NONE: Bubble[] = [];
 const BUSY = ["running", "checking"];
 
 /** `members` is who is in it before the daemon has said: a helper's talk can be opened before anything is said in it. */
-export function TalkThread({ id, members: before = [] }: { id: string; members?: string[] }) {
+export function TalkThread({ id, members: before = [], page = false }: { id: string; members?: string[]; page?: boolean }) {
   const definition = useStore((s) => s.definition);
   const stored = useStore((s) => s.talkBubbles[id] ?? NONE);
   const receipt = useReceiptCaption(stored, id);
@@ -44,12 +45,14 @@ export function TalkThread({ id, members: before = [] }: { id: string; members?:
     <div className="thread egg-surface" data-egg-panel data-talk={id}>
       <header className="thread-head">
         <span className="presence talk-faces" data-busy={busy || undefined}>{members.length > 0 && <Faces ids={members} size={many ? 22 : 28} />}</span>
-        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" onClick={() => setListing(!listing)}><span>{talk?.title ?? members.map((m) => hatchlingName(definition, m)).join(" · ")}</span><Icon name="chevron-down" size={14} /></button>
-        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
+        {page
+          ? <span className="thread-title"><span>{talk?.title ?? members.map((m) => hatchlingName(definition, m)).join(" · ")}</span></span>
+          : <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" onClick={() => setListing(!listing)}><span>{talk?.title ?? members.map((m) => hatchlingName(definition, m)).join(" · ")}</span><Icon name="chevron-down" size={14} /></button>}
+        <ChatsButton page={page} />
       </header>
       {listing ? <Conversations onDone={() => setListing(false)} /> : (
         <><ChatUpdates key={id} bubbles={stored} /><div className="bubbles">
-          {bubbles.slice(-40).map((b) => (b.mark === "compacted" ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div> : said(b)))}
+          {(page ? bubbles : bubbles.slice(-40)).map((b) => (b.mark === "compacted" ? <div key={b.id} className="thread-mark"><span>Earlier part summarised</span></div> : said(b)))}
           {receipt && <div className="bubble" data-who="hatchling" data-draft>{receipt}</div>}
           {draft && live && (many ? <div className="said"><Face id={live[0]} size={22} /><div className="bubble" data-who="hatchling" data-draft>{draft}</div></div> : <div className="bubble" data-who="hatchling" data-draft>{draft}</div>)}
           <div ref={end} />

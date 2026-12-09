@@ -1,0 +1,30 @@
+/* The Memory page: a search well and the kept facts, newest first. Tools show on hover or focus. */
+.memory-search { position: relative; display: flex; align-items: center; margin-bottom: 14px; }
+.memory-search > svg { position: absolute; left: 12px; color: var(--egg-ink-3); pointer-events: none; }
+.memory-search > .well { padding-left: 34px; }
+.memory-search > .well::-webkit-search-cancel-button { display: none; }
+
+.memory-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.memory { display: flex; align-items: flex-start; gap: 12px; padding: 12px 10px; border-radius: 12px; transition: background 140ms; }
+.memory + .memory { box-shadow: 0 -1px 0 var(--egg-line); }
+.memory:hover, .memory:focus-within { background: var(--egg-hover); box-shadow: none; }
+.memory:hover + .memory, .memory:focus-within + .memory { box-shadow: none; }
+.memory-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.memory-subject { font-size: 12px; font-weight: 600; color: var(--egg-ink-3); }
+.memory-fact { font-size: 14px; line-height: 1.45; color: var(--egg-ink); overflow-wrap: anywhere; }
+.memory-meta { font-size: 12px; color: var(--egg-ink-3); }
+
+.memory-tools { display: flex; gap: 2px; opacity: 0; transition: opacity 140ms; }
+.memory:hover .memory-tools, .memory:focus-within .memory-tools { opacity: 1; }
+.memory-tool { all: unset; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--egg-ink-2); cursor: pointer; transition: background 140ms, color 140ms; }
+.memory-tool:hover { background: var(--egg-surface); color: var(--egg-ink); }
+.memory-tool:focus-visible { box-shadow: 0 0 0 2px var(--egg-accent); }
+
+.memory-open { background: var(--egg-hover); }
+.memory-form { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.memory-form > .well { flex: none; width: 100%; }
+.memory-fact-input { height: auto; padding: 10px 12px; line-height: 1.45; resize: vertical; white-space: pre-wrap; }
+.memory-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.memory-none { margin: 24px 0; text-align: center; font-size: 14px; color: var(--egg-ink-3); }
+
+@media (hover: none) { .memory-tools { opacity: 1; } }

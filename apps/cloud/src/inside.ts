@@ -1,5 +1,5 @@
 // What a run may ask of its object from inside the machine. These are the only ways out, and none changes the egg.
-import { DataOpsPayload, type Approval } from "@egg/schema";
+import { ACCESS_ROWS, DataOpsPayload, levelOf, rowOfAction, type Approval } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
 import { LIBRARY } from "./machine/env.ts";
@@ -62,7 +62,11 @@ export function askApproval(core: Core, action: string, detail: string): Approva
   const run = activeRun(core.sql);
   if (!run || run.status !== "running") return { error: NO_RUN };
   if (!action.trim()) return { error: "action: say what you want to do" };
-  const card = requestApproval(core.sql, { run: run.id, action, detail, scheduled: run.trigger === "schedule" }, new Date());
+  // The helper's charter decides first: never is refused here, do needs no card (plan/56-helper-charter.md).
+  const row = rowOfAction(action.trim());
+  const level = row ? levelOf(core.identity().hatchling, row) : "ask";
+  if (row && level === "never") return { error: `Not allowed: your access says never for ${ACCESS_ROWS[row].label.toLowerCase()}` };
+  const card = requestApproval(core.sql, { run: run.id, action, detail, scheduled: run.trigger === "schedule", allowed: level === "do" }, new Date());
   core.log("approval", card.status === "always" ? `Allowed by rule: ${card.action}` : `Asked: ${card.action}`, run.id);
   return card;
 }

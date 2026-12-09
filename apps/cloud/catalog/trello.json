@@ -1,0 +1,9 @@
+{
+ "slug": "trello",
+ "name": "Trello",
+ "category": "work",
+ "url": "https://mcp.trello.com/v1",
+ "auth": {
+  "kind": "link"
+ }
+}

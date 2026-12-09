@@ -21,10 +21,10 @@ export function hasRule(sql: Sql, action: string): boolean {
 }
 
 /** Raises a card, or answers at once when the user already said "always" for this action. */
-export function requestApproval(sql: Sql, ask: { run: string; action: string; detail: string; scheduled: boolean }, now: Date): Approval {
+export function requestApproval(sql: Sql, ask: { run: string; action: string; detail: string; scheduled: boolean; allowed?: boolean }, now: Date): Approval {
   const action = ask.action.trim().slice(0, 80);
   // A payment is never allowed by a rule, and nor is a screen to take over: the owner has to do that each time.
-  const ruled = !noRule(action) && hasRule(sql, action);
+  const ruled = !noRule(action) && (ask.allowed === true || hasRule(sql, action));
   const row: ApprovalRow = {
     id: `ap_${shortId()}`, at: now.toISOString(), run: ask.run, action, detail: ask.detail.slice(0, DETAIL_MAX),
     expires_at: new Date(now.getTime() + (ask.scheduled ? SCHEDULED_WAIT_MS : MANUAL_WAIT_MS)).toISOString(),

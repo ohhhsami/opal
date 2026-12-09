@@ -2,7 +2,7 @@
 // ships in Opal's folder. A kept copy older than the shipped one is passed over, so a release never goes back.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PROGRAMS_DIR } from "../config.ts";
+import { PROGRAMS_DIR } from "./home.ts";
 import { type Program, type ProgramId, PROGRAMS } from "./catalog.ts";
 
 export type Copy = { version: string; file: string };

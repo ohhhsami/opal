@@ -5,7 +5,7 @@
 import { intake } from "../personal/mail.ts";
 import type { Correspondence } from "@egg/schema";
 import { createHash } from "node:crypto";
-import { CHANNELS, ContactPut, MESSAGE_DECISIONS, type Contact, type Hatchling, type MessageAsked, type MessageDecision, type People } from "@egg/schema";
+import { CHANNELS, ContactPut, levelOf, MESSAGE_DECISIONS, type Contact, type Hatchling, type MessageAsked, type MessageDecision, type People } from "@egg/schema";
 import { z } from "zod";
 import { HttpError, type Router } from "../http/router.ts";
 import type { EggTool } from "../runs/driver.ts";
@@ -110,6 +110,7 @@ export function messageTool(s: Services, h: Hatchling, run?: string): EggTool {
     shape: { to: z.string().max(60).optional(), text: z.string().max(4000).optional() },
     handler: async (a) => {
       const people = s.phone.people;
+      if (levelOf(h, "message") === "never") return "Your access says never for messaging people.";
       if (!s.reach.begun) return "No channel is connected, so you can message nobody.";
       if (typeof a.to !== "string" || !a.to.trim() || typeof a.text !== "string" || !a.text.trim()) {
         const { contacts } = await people.state();

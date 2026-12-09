@@ -31,11 +31,10 @@ What this file decides: what an assistant is, how the first one grows the app, a
 ```
 
 - **Scope** is enforced by the daemon, not by the assistant's good behaviour.
-- **Approval** says which kinds of change apply directly and which wait for the user. On this computer (decided by the owner on 2026-11-30, `hatchlings/approvals.ts`):
-  - Adding and changing records, and links, apply at once, whatever the file says.
-  - Three things normally ask: removing a record, any change to a money field, and a change that removes or retypes structure (the gate's held changes). Spending, paying or moving real money waits for the owner's yes too (`ask_user`).
-  - Once the owner says not to ask again, it does not: "Always" on the card, or their own words in a turn they gave (the `asking` tool, only on a turn from the owner). That kind goes into `auto`, per assistant; Opal can set it for one or all. Saying to ask again puts it back.
-  - A new assistant, a change of reach, the house rules and the workspace's settings always ask. A cloud half keeps its file's rules.
+- **Charter**: what is handed to it, what it does alone, asks about or never does, what it brings back, and how far past the ask it goes. The same four parts for every assistant: [56-helper-charter.md](56-helper-charter.md). It replaces the approval rules each feature kept.
+  - Adding and changing records apply at once by default; removing a record, a money field and removing or retyping structure ask (the gate's held changes). Spending real money waits for the owner's yes (`ask_user`).
+  - "Always" on a card, or the owner's own words (the `asking` tool, only on their turn), set that row to Alone; asking again sets it back. The older `approval.auto` still reads as Alone.
+  - A new assistant, a change of reach, the house rules and the workspace's settings always ask.
 - **Budget** caps cost only when the owner turns Budget on in Settings. It is off by default: no run is stopped or refused for cost. With it on, a run that hits `tokensPerRun` stops and reports. `runsPerDay` counts only work nobody asked for in words: routines, reviews, messages between assistants. What the owner asks (a turn, run now, the turn that brings back what its computer found) is never refused by it and does not use it up.
 - A run answers with what it said. An assistant that asked it, or a phone, gets those words, or why there were none.
 - **Why** is shown to the user whenever they ask what an assistant is for.
@@ -182,7 +181,7 @@ Picking an assistant other than the first in the room opens it. Opal is talked t
 
 ## What automated assistants produce
 
-Never silent changes beyond their approval settings. Each run ends with one of:
+Never silent changes beyond their access ([56-helper-charter.md](56-helper-charter.md)). Each run ends with one of:
 
 - **Applied changes**, listed in the timeline with the reason.
 - **Proposals**, waiting for the user: a diff for definition changes, a preview for data changes.

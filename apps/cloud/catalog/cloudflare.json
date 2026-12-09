@@ -1,0 +1,9 @@
+{
+ "slug": "cloudflare",
+ "name": "Cloudflare",
+ "category": "code",
+ "url": "https://mcp.cloudflare.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

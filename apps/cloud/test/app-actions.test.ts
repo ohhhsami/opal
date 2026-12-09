@@ -164,7 +164,7 @@ describe("a run acting in an app", () => {
     const o = object();
     expect(await o.call({ op: "list" })).toEqual({ ok: true, apps: [{ app: "gmail", name: "Gmail", logo: null }] });
     expect(await o.call({ op: "find", app: "gmail", query: "send" })).toMatchObject({ ok: true, actions: [{ action: "GMAIL_SEND_EMAIL" }, { action: "GMAIL_FETCH_EMAILS" }] });
-    expect(await o.call({ op: "run", action: "NOPE_NOTHING" })).toEqual({ ok: false, error: "No action NOPE_NOTHING. Look with egg-app find." });
+    expect(await o.call({ op: "run", action: "NOPE_NOTHING" })).toEqual({ ok: false, error: "No action NOPE_NOTHING. Find it first." });
     expect(o.cards).toHaveLength(0);
     o.sql.exec(`UPDATE runs SET status = 'done'`);
     expect(await o.call({ op: "list" })).toEqual({ ok: false, error: "No run is going. App actions belong to a run." });

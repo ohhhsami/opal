@@ -17,7 +17,7 @@ function sourceOf(route: Match): SourceName | null {
 }
 
 /** A page for the browser that came back from a sign-in. A label and nothing else. */
-const page = (label: string): Response => new Response(
+export const page = (label: string): Response => new Response(
   `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Opal</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#fff;color:#111;font:500 20px system-ui,sans-serif">${label}</body>`,
   { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
 );

@@ -85,7 +85,7 @@ async function macAllows(types) {
 }
 
 /**
- * Computer use (plan/59-computer-use.md): the daemon this app started runs cua-driver, so macOS asks this app for
+ * Computer use (plan/55-computer-use.md): the daemon this app started runs cua-driver, so macOS asks this app for
  * Accessibility and Screen Recording. The app says what is allowed; the page asks through `opal-app:computer`.
  * A daemon started elsewhere (Opal.command) answers to its own app, so it is told nothing.
  */

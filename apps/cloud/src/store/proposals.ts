@@ -1,7 +1,7 @@
 // Turns what a run proposes into an inbox item, or says why not. A cloud half can only propose.
 import { z } from "zod";
 import {
-  CARD_KINDS, CardContent, DataOpsPayload, DefinitionPatchPayload, FilePayload, InboxKind, QuestionPayload,
+  CARD_KINDS, CardContent, cloudAuto, DataOpsPayload, DefinitionPatchPayload, FilePayload, InboxKind, QuestionPayload,
   type Hatchling, type InboxItem,
 } from "@egg/schema";
 import type { NewItem } from "./inbox.ts";
@@ -64,7 +64,7 @@ export function riskOf(kind: InboxItem["kind"], payload: unknown, hatchling: Hat
   if (kind === "definition-patch" || kind === "question") return "ask";
   if (kind !== "data-ops") return "auto";
   const ops = (payload as z.infer<typeof DataOpsPayload>).ops;
-  return ops.every((op) => hatchling.approval.auto.includes(op.op) && !hatchling.approval.ask.includes(op.op)) ? "auto" : "ask";
+  return ops.every((op) => cloudAuto(hatchling, op.op)) ? "auto" : "ask";
 }
 
 const mayWrite = (write: string[], collection: string): boolean =>

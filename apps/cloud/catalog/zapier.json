@@ -1,0 +1,9 @@
+{
+ "slug": "zapier",
+ "name": "Zapier",
+ "category": "work",
+ "url": "https://mcp.zapier.com/api/v1/connect",
+ "auth": {
+  "kind": "link"
+ }
+}

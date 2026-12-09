@@ -37,10 +37,13 @@ import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
+import { charterRoutes } from "../hatchlings/charter-routes.ts";
+import { memoryRoutes } from "../memory/routes.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
 import { sourceRoutes } from "../cloud/sources.ts";
 import { walletRoutes } from "../cloud/wallet.ts";
 import { loginRoutes } from "../cloud/logins.ts";
+import { connectionRoutes } from "../cloud/connections.ts";
 import { cloudRoutes } from "../cloud/routes.ts";
 import { called } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
@@ -238,7 +241,9 @@ export function routes(r: Router, app: App): void {
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
   r.get("/api/requests", () => ({ requests: s().runs.requests.inView() }));
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
-  r.post("/api/requests/:id/again", (c) => ({ started: s().carryOn(c.params.id!) }));
+  r.post("/api/requests/:id/again", (c) => { const id = c.params.id!; if (s().runs.requests.get(id)) s().runs.requests.moves.add(id, "owner", { action: "again" }); return { started: s().carryOn(id) }; });
+  // Every request in the column of whoever it waits on, with its moves (plan/56-task-board.md).
+  r.get("/api/board", (c) => ({ tasks: s().runs.requests.board(c.query.get("since") ?? new Date(Date.now() - 864e5).toISOString(), c.query.has("all")) }));
   // Kept at as a goal, rewritten or as it is (plan/26-several-at-once.md).
   r.post("/api/requests/:id/answer", async (c) => { const b = await c.body<{ text?: string }>(); return { started: typeof b.text === "string" && s().answer(c.params.id!, b.text.slice(0, 4000)) }; });
   r.post("/api/requests/:id/goal", async (c) => { const b = await c.body<{ text?: string }>(); return { started: s().keepAt(c.params.id!, typeof b.text === "string" ? b.text.slice(0, 4000) : undefined) }; });
@@ -305,10 +310,13 @@ export function routes(r: Router, app: App): void {
   r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
   r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
   teachRoutes(r, s);
+  charterRoutes(r, s);
+  memoryRoutes(r, s);
   phoneRoutes(r, s);
   sourceRoutes(r, s);
   walletRoutes(r, s);
   loginRoutes(r, s);
+  connectionRoutes(r, s);
   publishRoutes(r, s);
   worldRoutes(r, s);
   creatureRoutes(r, s);

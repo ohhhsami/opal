@@ -1,0 +1,9 @@
+{
+ "slug": "atlassian",
+ "name": "Atlassian",
+ "category": "work",
+ "url": "https://mcp.atlassian.com/v2/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

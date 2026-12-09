@@ -13,6 +13,7 @@ import { Canvas } from "./Canvas.tsx";
 import { HatchlingSwitch } from "./HatchlingSwitch.tsx";
 import { Conversations } from "./Conversations.tsx";
 import { TalkThread } from "./Talk.tsx";
+import { ChatsButton } from "./ChatsButton.tsx";
 import { watch } from "./Work.tsx";
 import { turnScreen } from "./screen.ts";
 import { useReceiptCaption } from "./receipt-caption.ts";
@@ -71,8 +72,8 @@ function Activity() {
   return <div className="egg-activity-line"><span className="egg-pulse" /><span className="egg-ink-3">{rt.definition.hatchlings[line[0]]?.name ?? ""} {line[1]}</span></div>;
 }
 
-/** The whole conversation, opened from the line. */
-function Thread() {
+/** The whole conversation, opened from the line. On the chats page (`page`) it shows all of it, with no list or close. */
+export function Thread({ page = false }: { page?: boolean }) {
   const stored = useStore(s => s.bubbles);
   const thread = useStore(s => s.thread);
   const bubbles = chatTranscript(stored.filter(b => !isChatUpdate(b)), "h_first");
@@ -87,14 +88,16 @@ function Thread() {
   // The list shows how each conversation stands now, not how it stood when the page loaded.
   useEffect(() => { if (listing) void loadStage().catch(() => undefined); }, [listing]);
   const fresh = () => { void post("/api/threads").catch(() => undefined); setListing(false); };
-  const recent = bubbles.slice(-40);
+  const recent = page ? bubbles : bubbles.slice(-40);
   return (
     <div className="thread egg-surface" data-egg-panel>
       <header className="thread-head">
         <Presence />
-        <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" data-tip={`${count} conversation${count === 1 ? "" : "s"}`} onClick={() => setListing(!listing)}><span>{title || "New conversation"}</span><Icon name="chevron-down" size={14} /></button>
+        {page
+          ? <span className="thread-title"><span>{title || "New conversation"}</span></span>
+          : <button type="button" className="thread-title" aria-expanded={listing} aria-label="Conversations" data-tip={`${count} conversation${count === 1 ? "" : "s"}`} onClick={() => setListing(!listing)}><span>{title || "New conversation"}</span><Icon name="chevron-down" size={14} /></button>}
         <button type="button" className="egg-icon-button" aria-label="New conversation" onClick={fresh}><Icon name="plus" size={16} /></button>
-        <button type="button" className="egg-icon-button" aria-label="Close" onClick={() => go({ chat: false })}><Icon name="x" size={15} /></button>
+        <ChatsButton page={page} />
       </header>
       {listing ? <Conversations onDone={() => setListing(false)} /> : <>
         {proposals.length > 0 && <div className="egg-proposals">{proposals.slice(0, 3).map((p) => <ProposalRow key={p.id} p={p} />)}</div>}
@@ -167,7 +170,7 @@ function Captions() {
 /** Typed at the start of the line, `/goal` makes the turn a goal. */
 const GOAL = /^\/goal\b\s*/i;
 
-function TalkLine() {
+function TalkLine({ wide = false }: { wide?: boolean }) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<BubbleAttachment[]>([]);
   const [focused, setFocused] = useState(false);
@@ -231,7 +234,7 @@ function TalkLine() {
   // While the voice is on the line stays open to type into, and says whether it can hear you.
   const voiceOn = v.status !== "off";
   // Talking, not typing: the line draws in to its status and the voice's buttons, and opens again when pressed.
-  const small = voiceOn && !chat && !focused && !text && !attachments.length;
+  const small = !wide && voiceOn && !chat && !focused && !text && !attachments.length;
   const goal = !talk && GOAL.test(text);
   return (
     <>
@@ -275,9 +278,11 @@ export function TalkDock() {
   const chat = useStore((s) => s.nav.chat);
   const helper = useStore((s) => (s.nav.to && s.definition.hatchlings[s.nav.to] ? s.nav.to : null));
   const talk = useStore((s) => s.nav.talk);
+  // On the chats page the conversation is the page's middle; the line stays here, full width, below it.
+  const page = useStore((s) => s.nav.overlay === "chats");
   // A press anywhere else shuts the thread and lets go of the line, even where the room keeps the press to itself.
   useEffect(() => {
-    if (!chat) return;
+    if (!chat || page) return;
     const away = (e: PointerEvent) => {
       // A file opened from the conversation is read over it: the conversation is still there when the sheet shuts.
       if ((e.target as Element | null)?.closest?.(".chrome-talk, .sheet-back")) return;
@@ -287,7 +292,8 @@ export function TalkDock() {
     };
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
-  }, [chat]);
+  }, [chat, page]);
+  if (page) return <TalkLine wide />;
   return <>{chat ? (talk ? <TalkThread id={talk} /> : helper ? <TalkThread key={helper} id={`w.${helper}`} members={[helper]} /> : <Thread />) : <Captions />}<TalkLine /></>;
 }
 

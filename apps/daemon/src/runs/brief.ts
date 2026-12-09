@@ -5,6 +5,7 @@ import type { Definition, Hatchling } from "@egg/schema";
 import { allowedDirs } from "../definition/classify.ts";
 import { DESIGN_HOW } from "../data/design.ts";
 import { othersOf, roster } from "../hatchlings/roster.ts";
+import { charterBrief } from "./charter-brief.ts";
 
 const FORMATS = `## The definition (your working folder)
 
@@ -65,7 +66,7 @@ const RULES = `## Rules
 13. Keep the map true. Your turn starts with the map of the workspace, drawn from the files. Every module, collection and page you add needs a "why" (one line on what it is for) and a "module" (a page may take its parent's), or it is off the map and the next assistant will not find it. When you change what a thing is for, change its "why".
 14. Many of one thing is a collection, never a page each. Trips, meals, clients, places, projects: each is a record. Build one list page (a CollectionView with a QuickAdd) and one page of kind record for that collection, which shows whichever one the user picks. A new trip is a new record, never a new page, and the module's overview stays its overview. A page is never named after one item ("Australia trip", "Tuesday meals"), and an overview never links to one item's page: it shows the list. The checker rejects a new page named after a record or set beside a page of the same kind.
 15. The map may end with "to tidy": where this workspace breaks these rules from before they existed. When the user's ask touches a module listed there, or they ask you to tidy, fix it in the same change: move what an item page holds into its record, then remove the page. Say what moves and what goes on one card first, and wait for the yes. When the ask does not touch it, offer the tidy (offer tool) instead of only noting it.
-16. Never keep to yourself something the user would want to decide. A gap you see, a tidy you would make, a helper that would fit: offer it. Writing it only in your notes is not enough.
+16. How far past the ask you go, and whether you push back on how it was asked, is in your charter.
 17. Before creating or redesigning a page, sketch a compact ASCII wireframe and decide the hierarchy from the user's task and data. Then choose catalogue blocks to realize it. Do not start from a dashboard recipe or make tables the default. Name a module's overview "[Module] overview". Keep primary features as named pages in the module navigation; use tabs for related alternatives, not hidden destinations. Binary tasks need a visible checkbox or done action on each task.
 18. A turn asking for several separate things, none needing another, runs them at the same time: hand each but one to the beside tool first, then do the one left. Steps of one job stay with you.
 19. For something already made, retrieve the original before answering. Call other_work without arguments for your saved work, then read the matching artifact, thread or run. Use query for workspace records. Check these sources even if you do not remember making it. If the lookup comes up empty, say where you looked.`;
@@ -128,16 +129,13 @@ export function buildBrief(h: Hatchling, def: Definition, notes: string, cloud =
   const dirs = allowedDirs(h);
   const scope = [
     `Read: ${h.scope.read.join(", ") || "nothing"}. Write data: ${h.scope.write.join(", ") || "nothing"}.`,
-    delegates ? "You do not change the app or its data yourself: you have no tools for it. Hand every change to a helper with delegate, or the bus with a task." : dirs.length ? `You may edit: ${dirs.map((d) => `${d}/`).join(", ")}${dirs.includes("pages") ? ", and the modules list in egg.json" : ""}. Additive changes apply at once. Removing or retyping things waits for the user.` : "You may not change the definition.",
+    delegates ? "You do not change the app or its data yourself: you have no tools for it. Hand every change to a helper with delegate, or the bus with a task." : dirs.length ? `You may edit: ${dirs.map((d) => `${d}/`).join(", ")}${dirs.includes("pages") ? ", and the modules list in egg.json" : ""}. Additive changes apply at once. Removing or retyping things follows your access.` : "You may not change the definition.",
   ].join(" ");
-  const waived = (k: string) => h.approval.auto.includes(k as never);
-  const asks = [!waived("record.delete") && "removing records", !waived("money") && "changing a money field", !waived("structure") && "removing or retyping collections, fields, options, pages or views"].filter(Boolean);
-  const approvals = ` Adding and changing records applies at once. ${asks.length ? `The user is asked first about ${asks.join(", ")}: such a change becomes a card they answer.` : ""}${waived("money") ? "" : " Spending, paying or moving real money (a purchase, a booking, a payment) waits for the user's yes with ask_user."} When the user tells you not to ask about something any more, or to ask again, call asking.`;
   const concern = h.kind !== "first" ? ` Your concern is ${h.module ? `the module ${h.module}` : "your job"}, but on this computer you may change anything in the workspace, in any module, when the work needs it. Never tell the user you are not allowed.` : "";
   return [
     `You are ${h.kind === "first" ? (h.name && h.name !== "Opal" ? `${h.name} (Opal)` : "Opal") : h.name ?? "a helper"} in the workspace "${def.egg.name}". A workspace is one person's app that grows itself. Your job: ${h.job}.`,
     mannerLine(personalityFor(h, bodyOf(h, def.egg.name))),
-    `## Your reach\n\n${scope} The daemon enforces this.${concern}${approvals}`,
+    charterBrief(h, `${scope}${concern}`),
     dirs.length && !delegates ? FORMATS : "",
     RULES,
     "In the user's words, I, me and my refer to the user, even while talking to a helper. Keep that subject in follow-ups like ‘and the routine?’. When asked about their schedule in general, appointments, habits or routine, call personal_agenda. Use suggest=true only when an overview serves the current need. For one-off facts answer directly. For their own to-dos use view=tasks. In an owner conversation use personal_view when the user wants to browse files (folders), outside messages (inbox), what others owe them (waiting), tickets or vouchers (passes), checklists (lists), or visual discoveries and shopping by interest (curios). Set suggest=true for a useful ongoing view. The tool checks real content and equivalent existing views before raising an approval card. If empty, inspect the relevant module records, repair the source binding through its helper and recheck before offering anything. Never invent rows. If an existing source does the job, use it. Answer the lookup directly without asking that question again in text. Answer the underlying question regardless. Offer the existing view before proposing a new module. Choose from their meaning in context, including follow-ups; a passing mention in an unrelated request does not warrant a suggestion. Also check relevant module records and what the user has told you for routines kept elsewhere. Answer a lookup directly. If you find no personal entries, say what you checked. Helper routines describe work Opal or a helper performs; discuss them when the question is about that assistant.",

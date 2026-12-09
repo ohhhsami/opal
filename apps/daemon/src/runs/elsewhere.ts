@@ -25,11 +25,11 @@ export function elsewhereTool(s: Services, run: { id: string; talk?: string; thr
 
   return {
     name: "other_work", readOnly: true, label: () => "looking at other work",
-    description: "Look here before answering about work or conversations outside your memory. Call without arguments for your saved work across sessions. Pass artifact for an original file, record body or card. Pass run for its steps and words, or thread for its messages and saved canvas cards." + (run.hatchling.kind === "first" ? " Search past decisions and preferences by passing memory with a few topic words. Matches include the original message and canvas reference." : ""),
-    shape: { ...(run.hatchling.kind === "first" ? { memory: z.string().optional() } : {}), artifact: z.string().optional(), run: z.string().optional(), thread: z.string().optional() },
+    description: "Look here before answering about work or conversations outside your memory. Call without arguments for your saved work across sessions. Pass artifact for an original file, record body or card. Pass run for its steps and words, or thread for its messages and saved canvas cards." + " Search past decisions and preferences by passing memory with a few topic words. Matches include the original message and canvas reference." + (run.hatchling.kind === "first" ? "" : " You see only what was said to you or about work you did."),
+    shape: { memory: z.string().optional(), artifact: z.string().optional(), run: z.string().optional(), thread: z.string().optional() },
     handler: async (a) => {
-      if (typeof a.memory === "string" && run.hatchling.kind === "first") {
-        const hits = recall(s.egg.db, a.memory);
+      if (typeof a.memory === "string") {
+        const hits = recall(s.egg.db, a.memory, run.hatchling.kind === "first" ? undefined : run.hatchling.id);
         return hits.length ? JSON.stringify(hits) : "No matching memories. Look up the original thread if needed.";
       }
       if (typeof a.artifact === "string" && a.artifact) return readArtifact(s, run.hatchling, a.artifact, here);

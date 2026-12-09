@@ -157,7 +157,7 @@ export class Proposals {
       this.s.onDecision?.(p, false, comment);
       // A newcomer declined: the job it was asked in for is Opal's to find another way for.
       const asked = (p.payload as { request?: string | null }).request;
-      if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper");
+      if (p.kind === "bus" && asked) this.s.runs.requests.reopen(asked, "You declined the helper", "owner");
       this.replied(p, false, comment);
       return this.settle(p, "declined", comment);
     }

@@ -2,6 +2,8 @@
 
 What this file decides: how an assistant messages someone other than the owner through a connected channel, and what keeps that safe. Serves E8, E9 and E16 in [00-brief.md](00-brief.md). It builds on [23-channels.md](23-channels.md). Planned and built on 2026-11-30. What is proven and what is not: the last section.
 
+What the assistant may do here alone, must ask about or may never do is its access row "Message people" ([56-helper-charter.md](56-helper-charter.md)).
+
 ## The commitment
 
 The owner can ask an assistant to message a person ("tell Ana the meeting moved to 3"). The assistant writes it, the owner sees the exact text and who it goes to, and nothing leaves until the owner says yes. Replies come back to the owner. They are never instructions.

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { CREATURE_REF } from "./creature.ts";
 import { HatchlingId } from "./ids.ts";
+import { Charter } from "./charter.ts";
 import { Lesson } from "./lesson.ts";
 import { MANNER_MAX, PERSONALITY_ID } from "./personality.ts";
 
@@ -113,6 +114,8 @@ export const Hatchling = z.strictObject({
   schedule: z.string().regex(/^(manual|after-build|hourly|daily \d{2}:\d{2}|weekly (mon|tue|wed|thu|fri|sat|sun) \d{2}:\d{2})$/).default("manual"),
   scope: Scope,
   approval: z.strictObject({ auto: z.array(z.enum(APPROVAL_KINDS)).default([]), ask: z.array(z.enum(APPROVAL_KINDS)).default([]) }).default({ auto: [], ask: [] }),
+  /** Its charter: what is handed to it, its access, what it brings back, how far past the ask it goes (plan/56-helper-charter.md). Read through `charterOf`. */
+  charter: Charter.optional(),
   budget: z.strictObject({ tokensPerRun: z.number().int().positive(), runsPerDay: z.number().int().positive() }),
   model: z.string().optional(),
   agent: z.enum(["claude", "acp"]).optional(),

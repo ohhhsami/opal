@@ -115,7 +115,7 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
 describe("signing in from a run", () => {
   it("asks naming the site, then hands the session to the machine on its input only, once per yes", async () => {
     const s = await signingIn();
-    expect(await s.call({ site: "nowhere.example" })).toEqual({ ok: false, error: "No login for nowhere.example. The owner saves one in Settings, Logins." });
+    expect(await s.call({ site: "nowhere.example" })).toEqual({ ok: false, error: "No login for nowhere.example. The owner signs in on it in Settings, Apps." });
     expect(await s.call({ site: "https://www.shop.example" })).toMatchObject({ ok: false, ask: { action: "Sign in to shop.example", detail: "Saved 2026-12-06", onceOnly: true } });
     const id = s.cards[0]!.id;
     expect(await s.call({ site: "shop.example", approval: id })).toMatchObject({ ask: { status: "waiting" } });
@@ -208,7 +208,7 @@ describe("a yes covers the conversation it was given in", () => {
     expect(await next(s, "run_b", "thread_2", later(5)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
     expect(await next(s, "run_c", null, later(6)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting", detail: "Saved 2026-12-06" } });
     expect(await next(s, "run_d", "thread_1", later(121)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
-    expect(await next(s, "run_e", "thread_1", later(7)).call({ site: "bank.example" })).toMatchObject({ ok: false, error: "No login for bank.example. The owner saves one in Settings, Logins." });
+    expect(await next(s, "run_e", "thread_1", later(7)).call({ site: "bank.example" })).toMatchObject({ ok: false, error: "No login for bank.example. The owner signs in on it in Settings, Apps." });
   });
 
   it("is not covered by a card left unanswered or a deny, and is by a yes the run that asked never lived to use", async () => {

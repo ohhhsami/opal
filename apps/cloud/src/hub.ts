@@ -4,7 +4,7 @@ import { fail } from "./http.ts";
 import { isCopyHub } from "./copy.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type CatalogEntry, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import { chooseMac, chosenMac, mayTake, pickMac, type MacSocket } from "./channels/macs.ts";
@@ -23,6 +23,8 @@ import { AppActions } from "./sources/app-actions.ts";
 import { AppEvents } from "./sources/app-events.ts";
 import { Wallet } from "./wallet/wallet.ts";
 import { Logins } from "./logins/logins.ts";
+import { Connections } from "./connections/connections.ts";
+import { CATALOG } from "../catalog/index.ts";
 import { migrateSources } from "./store/sources.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
@@ -41,6 +43,8 @@ export class Hub extends DurableObject<Env> {
   #actions: AppActions;
   #wallet: Wallet;
   #logins: Logins;
+  /** Apps from Opal's own catalog: plan/58-connections.md. */
+  #connections: Connections;
   /** Private links to Opal and to a helper's screen: plan/52-private-links.md. */
   #links: Links;
 
@@ -120,7 +124,15 @@ export class Hub extends DurableObject<Env> {
       background: (work) => ctx.waitUntil(work),
       now: () => new Date(),
     });
-    this.#actions = new AppActions({ held: (name) => this.#apps.held(name), source: (name) => from[name] });
+    this.#connections = new Connections({
+      sql: this.#sql,
+      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
+      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
+      fetcher: (input, init) => fetch(input, init),
+      catalog: CATALOG,
+      now: () => new Date(),
+    });
+    this.#actions = new AppActions({ held: (name) => this.#apps.held(name), source: (name) => from[name], connections: this.#connections });
     this.#wallet = new Wallet({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
@@ -298,10 +310,20 @@ export class Hub extends DurableObject<Env> {
 
   // Acting in those apps: plan/43-app-actions.md. Whether a run may is its own object's to decide.
 
-  appsSignedIn(source: SourceName = "composio"): Promise<SourceApp[]> { return this.#actions.signedIn(source); }
+  /** With a source, that source's apps only (Settings); without, every app connected by any way. */
+  appsSignedIn(source?: SourceName): Promise<SourceApp[]> { return source ? this.#actions.signedIn(source) : this.#actions.all(); }
   appActions(app: string, query: string, source: SourceName = "composio"): Promise<SourceAction[]> { return this.#actions.actions(source, app, query); }
   appAction(action: string, source: SourceName = "composio"): Promise<SourceAction | null> { return this.#actions.action(source, action); }
   appRun(action: SourceAction, args: Record<string, unknown>, source: SourceName = "composio"): Promise<SourceRan> { return this.#actions.run(source, action, args); }
+
+  // Apps from Opal's own catalog: plan/58-connections.md. A sign-in is opened only to call the app.
+
+  catalog(query: string): CatalogEntry[] { return this.#connections.catalog(query); }
+  connections(): ConnectionsState { return this.#connections.state(); }
+  connectionAdd(input: ConnectionAdd, origin: string): Promise<ConnectionAdded | { error: string }> { return this.#connections.add(input, origin); }
+  connectionKey(slug: string, fields: Record<string, string>): Promise<ConnectionsState | { error: string }> { return this.#connections.putKey(slug, fields); }
+  connectionRemove(slug: string): ConnectionsState { return this.#connections.remove(slug); }
+  connectionBack(state: string, code: string, iss: string | null): Promise<{ name: string } | { error: string }> { return this.#connections.back(state, code, iss); }
 
   // The wallet: plan/44-wallet.md. The card is opened only by walletOpen, for a fill the owner said Once to.
 

@@ -14,7 +14,7 @@ import { voiceChanged } from "../stage/voice.ts";
 import { go, setState, toast, useStore } from "../state.ts";
 import { Apps } from "./Apps.tsx";
 import { Wallet } from "./Wallet.tsx";
-import { Logins } from "./Logins.tsx";
+import { Memory } from "./Memory.tsx";
 import { Channels } from "./Channels.tsx";
 import { ChatgptRow } from "./ChatgptRow.tsx";
 import { ComputerRow } from "./ComputerRow.tsx";
@@ -78,11 +78,12 @@ function ClaudeToken({ saved, onSave }: { saved: boolean; onSave: (token: string
   );
 }
 
-/** Settings is three pages, one at a time, picked from a side column. The page last open opens again. */
+/** Settings is four pages, one at a time, picked from a side column. The page last open opens again. */
 const PAGES = [
   { id: "general", label: "General", icon: "settings" },
   { id: "helpers", label: "Helpers", icon: "bot" },
   { id: "look", label: "Look", icon: "sun-moon" },
+  { id: "memory", label: "Memory", icon: "bookmark" },
 ] as const;
 type Page = (typeof PAGES)[number]["id"];
 let lastPage: Page = "general";
@@ -188,7 +189,6 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <People />
         <Apps />
         <Wallet />
-        <Logins />
         <Link icon="hand" label="Hands" state={hands ? "On" : "Off"} ok={hands ? true : null} action="Set up" onAction={() => go({ overlay: "hands" })} />
       </section>
     </>,
@@ -227,6 +227,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         </Link>
       </section>
     </>,
+    memory: <Memory />,
     look: <section className="group"><Look looks={looks} busy={themeBusy} waiting={waiting} onTheme={theme} /></section>,
   };
 

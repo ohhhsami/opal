@@ -1,0 +1,9 @@
+{
+ "slug": "miro",
+ "name": "Miro",
+ "category": "design",
+ "url": "https://mcp.miro.com/",
+ "auth": {
+  "kind": "link"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "slug": "wix",
+ "name": "Wix",
+ "category": "design",
+ "url": "https://mcp.wix.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

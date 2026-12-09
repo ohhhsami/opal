@@ -10,9 +10,11 @@ import { own } from "./own/router.ts";
 import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { walletAsked } from "./wallet/router.ts";
 import { loginsAsked } from "./logins/router.ts";
+import { connectionsAsked, connectOpen } from "./connections/router.ts";
 import { figures } from "./figures/router.ts";
 import { linkDoor, through } from "./links/door.ts";
 import { world } from "./world/router.ts";
+import { mobile } from "./mobile/router.ts";
 import { matchRoute } from "./routes.ts";
 import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MAC_ID, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
@@ -26,6 +28,7 @@ export { Site } from "./network/site-object.ts";
 export { Directory } from "./network/directory-object.ts";
 export { World } from "./world/world-object.ts";
 export { OwnWorld } from "./own/own-object.ts";
+export { MobileRoom } from "./mobile/object.ts";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -35,7 +38,7 @@ export default {
     if (linked) return linked;
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     // The network is open to visitors: it asks for no cloud token.
-    const open = (await world(request, env)) ?? (await own(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));
+    const open = (await world(request, env)) ?? (await own(request, env)) ?? (await mobile(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));
     if (open) return open;
     // A copy with no cloud of its own is called at /c/<its id>/...: copy.ts.
     const at = copyPath(url.pathname);
@@ -50,7 +53,7 @@ export default {
       return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
     }
     // A source's deliveries, and a sign-in coming back, carry no bearer either.
-    const sourced = await sourceOpen(route, request, env, there);
+    const sourced = (await sourceOpen(route, request, env, there)) ?? (await connectOpen(route, url, there));
     if (sourced) return sourced;
     const channel = route.params.channel as ChannelName | undefined;
     if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
@@ -73,7 +76,7 @@ export default {
       if (auth !== "ok") return fail(401, "unauthorized");
     }
     const here = place(env, url, who.copy);
-    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env));
+    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env)) ?? (await connectionsAsked(route, request, url, here));
     if (asked) return asked;
     const hub = here.hub;
     switch (route.name) {

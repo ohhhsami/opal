@@ -1,0 +1,9 @@
+{
+ "slug": "intercom",
+ "name": "Intercom",
+ "category": "sales",
+ "url": "https://mcp.intercom.com/mcp",
+ "auth": {
+  "kind": "link"
+ }
+}

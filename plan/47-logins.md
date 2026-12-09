@@ -2,11 +2,15 @@
 
 What this file decides: a helper signed in to a website as the owner (a shop, a bank's portal, any account) without the owner typing anything into Opal and without any password being kept. Serves E1, E8, E15 and E16 in [00-brief.md](00-brief.md). The machine and its browser are in [09-cloud-halves.md](09-cloud-halves.md); the wallet, whose cards work the same way, is in [44-wallet.md](44-wallet.md).
 
+What the assistant may do here alone, must ask about or may never do is its access row "Sign in to sites" ([56-helper-charter.md](56-helper-charter.md)).
+
 Decided by the owner on 2026-12-06: sign in once in a browser Opal opens, keep the session and never the password, ask the owner before a helper signs in, and when a session has run out renew it from the Mac's browser, which is still signed in. The same day: one yes for a site covers the conversation's work for 2 hours, because every piece of work asked again and nothing got done.
+
+Since 2026-12-09 a login is one of three ways in ([58-connections.md](58-connections.md)): its row is in Settings, Apps, beside the apps, and a run also reaches it as the `site_open` tool of the `apps` MCP server.
 
 ## Signing in, on the Mac
 
-- Settings, Logins: a site field and Sign in. Opal opens its own Chrome window on this Mac at that site. The owner signs in there as usual, with a code, a passkey or "Sign in with Google" if the site asks.
+- The Apps page (Settings, Apps, Open): a site typed in its search shows Sign in on it. Opal opens its own Chrome window on this Mac at that site. The owner signs in there as usual, with a code, a passkey or "Sign in with Google" if the site asks.
 - Opal's Chrome has a profile of its own in the config folder (`logins-chrome`), kept between sign-ins. It is not the owner's everyday Chrome and holds only these sign-ins. The window is a bare Chrome: no debugging port and nothing attached while the owner signs in. A debugging port alone makes Chrome tell every page it is automated (`navigator.webdriver`), and Google then refuses "Sign in with Google" with "This browser or app may not be secure".
 - While the window is open the row shows the site with Save and Cancel. Save, or quitting Chrome, keeps the session. Cancel keeps nothing. On a Mac, closing the last window leaves Chrome running, so Save is still needed.
 - Opal quits the window with an interrupt, which writes its cookies to the profile first (a TERM signal loses those under 30 seconds old). Chrome always starts with `--restore-last-session`, so session cookies outlive a quit. The session is then read from the same profile opened without a window, which reopens the window's last tabs.
@@ -55,7 +59,7 @@ egg-login <site> --renew     the session ran out: renews it from the Mac and ope
 
 2026-12-06.
 
-- Mac: `apps/daemon/src/logins/` (Opal's Chrome, signing in, renewing), routes in `apps/daemon/src/cloud/logins.ts`, Settings, Logins in `apps/web/src/views/Logins.tsx`.
+- Mac: `apps/daemon/src/logins/` (Opal's Chrome, signing in, renewing), routes in `apps/daemon/src/cloud/logins.ts`, its tiles on the Apps page (`apps/web/src/views/AppsPage.tsx`, `useApps.ts`).
 - Worker: the sealed store in `apps/cloud/src/logins/`, `egg-login` in `apps/cloud/src/inside-login.ts`, the nudge to the Mac through the Hub.
 - Machine: `container/bin/egg-login.mjs`.
 

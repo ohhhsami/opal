@@ -2,6 +2,8 @@
 
 What this file decides: putting a website, an HTML file or a document online at an address, who may open and edit it, the public list, playing together, sign-in for visitors, and where all of it sits at home. Serves E1, E3, E8, E11, E16. Owner asked for it on 2026-11-30.
 
+What the assistant may do here alone, must ask about or may never do is its access row "Publish" ([56-helper-charter.md](56-helper-charter.md)).
+
 ## The network
 
 - **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. No worker address ships in the source. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
