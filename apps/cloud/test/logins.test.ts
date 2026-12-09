@@ -95,7 +95,7 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
   };
   const machine: { command: string[]; stdin?: string }[] = [];
   const core = {
-    id: "h_shop", sql, env: { HUB: { getByName: () => hub } }, log: () => undefined,
+    id: "h_shop", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
     machine: {
       running: true,
       run: async (command: string[], o: { stdin?: string }) => {

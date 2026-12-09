@@ -23,7 +23,7 @@ it("delivers the routine's full final answer once across a failed download and a
   const files = new Map<string, Uint8Array>();
   let read = false;
   const core = {
-    sql, id: pip.id, identity: () => ({ hatchling: pip }), watched: () => false,
+    sql, id: pip.id, object: pip.id, identity: () => ({ hatchling: pip }), watched: () => false,
     machine: { running: true, keepAwake: async () => {}, touch: () => {}, bytes: async () => { if (read) return new Uint8Array(); read = true; return bytes; },
       sh: async () => ({ out: "0" }), run: async () => ({ out: "" }), sleep: async () => true },
     env: { WORKSPACES: { put: async (key: string, body: Uint8Array) => files.set(key, body) } },

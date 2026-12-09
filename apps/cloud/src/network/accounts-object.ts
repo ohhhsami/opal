@@ -7,6 +7,7 @@ import type { Sql } from "../store/sql.ts";
 import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, nameTaken, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
 import { randomId } from "./token.ts";
 import type { CreatureDoc } from "@egg/schema/creature";
+import { countComputer, dropComputer, migrateComputers, MOST_COMPUTERS } from "./computers.ts";
 import { dropFigure, figure, figuresOf, keepFigure, lookOf, migrateFigures, ownerOf, setLook, type Kept } from "../figures/store.ts";
 
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -31,6 +32,7 @@ export class Accounts extends DurableObject<Env> {
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrateAccounts(this.#sql);
     migrateFigures(this.#sql);
+    migrateComputers(this.#sql);
   }
 
   async registerOptions(name: string, origin: string, from: string): Promise<Answer<unknown>> {
@@ -118,6 +120,10 @@ export class Accounts extends DurableObject<Env> {
   /** Worlds of an account's own: at most this many. False when there is no room for another. */
   ownWorld(account: string, world: string): boolean { return ownWorld(this.#sql, account, world, MOST_WORLDS, new Date()); }
   disownWorld(account: string, world: string): void { disownWorld(this.#sql, account, world); }
+
+  /** A helper's computer on the shared worker, counted against the account (computers.ts). False when there is no room. */
+  computer(account: string, object: string): boolean { return this.ctx.storage.transactionSync(() => countComputer(this.#sql, account, object, MOST_COMPUTERS, new Date())); }
+  computerGone(account: string, object: string): void { dropComputer(this.#sql, account, object); }
   ownedWorlds(account: string): string[] { return ownedWorlds(this.#sql, account); }
 
   /** A person's own figures (plan/37-creatures.md) and the reference they wear. */

@@ -21,7 +21,7 @@ export async function queueRoutineAnswer(core: Core, run: Run): Promise<void> {
   const key = `replies/${run.id}.md`;
   const bytes = new TextEncoder().encode(answer);
   const title = /^Routine "([^"\n]+)"/.exec(run.task ?? "")?.[1] ?? "Helper reply";
-  await core.env.WORKSPACES.put(r2Key(core.id, key), bytes, { httpMetadata: { contentType: "text/markdown" } });
+  await core.env.WORKSPACES.put(r2Key(core.object, key), bytes, { httpMetadata: { contentType: "text/markdown" } });
   core.append({
     run: run.id, key: `reply_${run.id}`, baseCommit: null, kind: "file", risk: "auto",
     payload: { name: `${title} — ${run.at.slice(0, 10)}.md`, key, size: bytes.length, mime: "text/markdown" },

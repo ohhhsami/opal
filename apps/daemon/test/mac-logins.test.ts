@@ -47,7 +47,7 @@ function mac(c: ReturnType<typeof chrome>, saved: string[] = []) {
   const meta = new Map<string, string>();
   const services = {
     cloud: {
-      connected: true,
+      connected: true, own: true,
       call: async (method: string, path: string, body?: unknown) => {
         if (method === "PUT") puts.push({ path, body: body as never });
         return { logins: saved.map((site) => ({ site, domains: [site], at: "2026-12-06T10:00:00.000Z" })) };

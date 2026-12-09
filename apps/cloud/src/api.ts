@@ -91,7 +91,7 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
     case "inbox": {
       const named = url.searchParams.get("mac");
       const mac = named && MAC_ID.test(named) ? named : null;
-      const page = pull(sql, core.id, after(url), undefined, mac ? { mac, claims: await core.env.HUB.getByName("egg").macMayTake(mac) } : undefined);
+      const page = pull(sql, core.id, after(url), undefined, mac ? { mac, claims: await core.hub().macMayTake(mac) } : undefined);
       for (const item of page.items) {
         if ("elsewhere" in item) continue;
         const work = workFor(sql,item.run);
@@ -142,7 +142,7 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
         const catalog = await registeredFiles(sql, core.id);
         const saved = catalog.find(f => f.id === key || f.key === key || f.original === key);
         if (saved?.ambiguous || !saved && /^file_[0-9a-f]{64}$/.test(key)) return fail(404, "Original bytes unavailable");
-        const response = await serveFile(machine, core.env.WORKSPACES, core.id, saved?.key ?? key, saved?.name);
+        const response = await serveFile(machine, core.env.WORKSPACES, core.object, saved?.key ?? key, saved?.name);
         if (machine.running) await hooks.housekeeping();
         return response;
       } catch (cause) {

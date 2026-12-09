@@ -30,6 +30,7 @@ import { readDigest } from "./store/digest.ts";
 import { appendItem } from "./store/inbox.ts";
 import { activeRun } from "./store/runs.ts";
 import { getMeta, migrate, putBlob, setMeta, type Sql } from "./store/sql.ts";
+import { hubOf, whose } from "./whose.ts";
 
 const HOUSEKEEP_SECONDS = 300;
 type Chain = "tickRun" | "housekeep";
@@ -50,8 +51,11 @@ export class HatchlingAgent extends Agent<Env> {
     const sql: Sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrate(sql);
     this.#sql = sql;
-    const id = this.name;
-    const machine = new Machine(ctx, env, sql, id, () => this.#identity()?.model ?? env.EGG_MODEL, (kind, text) => this.#log(kind, text));
+    // A copy's helper is named by the copy and its id (whose.ts). The Mac knows it by its id; storage by the whole name.
+    const object = this.name;
+    const id = whose(object).helper;
+    const hub = () => hubOf(env, object);
+    const machine = new Machine(ctx, env, sql, object, () => this.#identity()?.model ?? env.EGG_MODEL, (kind, text) => this.#log(kind, text));
     // Programs a hatchling registered do not survive sleep. They come back on every start, whoever asked for it.
     machine.woke = async (origin) => {
       this.#log("note", `Machine woke (${origin})`);
@@ -77,7 +81,7 @@ export class HatchlingAgent extends Agent<Env> {
     });
     this.lifecycle.use(this.#shell);
     this.#core = {
-      id, env, sql, machine,
+      id, object, hub, env, sql, machine,
       identity: () => {
         const identity = this.#identity();
         if (!identity) throw new Error("not provisioned");
@@ -86,13 +90,13 @@ export class HatchlingAgent extends Agent<Env> {
       log: (kind, text, run) => this.#log(kind, text, run),
       append: (item) => {
         const appended = appendItem(sql, id, item, new Date());
-        if (appended.fresh) ctx.waitUntil(env.HUB.getByName("egg").nudge({ type: "inbox", hatchling: id, seq: appended.seq }));
+        if (appended.fresh) ctx.waitUntil(hub().nudge({ type: "inbox", hatchling: id, seq: appended.seq }));
         return appended;
       },
       after: (seconds, callback) => this.#after(seconds, callback),
       background: (work) => ctx.waitUntil(this.keepAliveWhile(work).catch((cause) => this.#log("error", errorText(cause)))),
       watched: () => this.#watched(),
-      say: (text, reply, channel, request, operation) => env.HUB.getByName("egg").channelSay(channel ?? chatChannel(sql), text, reply, request, operation),
+      say: (text, reply, channel, request, operation) => hub().channelSay(channel ?? chatChannel(sql), text, reply, request, operation),
       ended: (run) => afterRun(this.#core, this.#loop, run),
     };
     this.#loop = new RunLoop(this.#core);
@@ -110,7 +114,7 @@ export class HatchlingAgent extends Agent<Env> {
   override async onRequest(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const route = matchRoute(request.method, url.pathname);
-    if (!route || route.id !== this.name) return fail(404, "unknown route");
+    if (!route || route.id !== this.#core.id) return fail(404, "unknown route");
     if (route.name === "provision") return this.#provision(request);
     if (!this.#identity()) return fail(404, "not provisioned");
     try {
@@ -130,7 +134,7 @@ export class HatchlingAgent extends Agent<Env> {
     const agent = body.data.agent ?? null;
     // Each provider has its own model names. With none given, Claude uses the worker's default and the others their own.
     const chosen = model ?? hatchling.model ?? (agent === "codex" ? "" : this.env.EGG_MODEL);
-    if (hatchling.id !== this.name) return fail(400, "the helper id does not match the path");
+    if (hatchling.id !== this.#core.id) return fail(400, "the helper id does not match the path");
     if (hatchling.runs !== "cloud+local") return fail(400, "this helper has no cloud half");
     const first = this.#identity() === null;
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
@@ -159,7 +163,7 @@ export class HatchlingAgent extends Agent<Env> {
     const key = JSON.stringify(wants);
     if (!wants.length && key === (getMeta<string>(this.#sql, "sources.wants") ?? "[]")) return;
     setMeta(this.#sql, "sources.wants", key);
-    this.ctx.waitUntil(this.env.HUB.getByName("egg").sourceSync(this.name, wants).catch((cause: unknown) => this.#log("error", `App events: ${errorText(cause)}`)));
+    this.ctx.waitUntil(this.#core.hub().sourceSync(this.#core.id, wants).catch((cause: unknown) => this.#log("error", `App events: ${errorText(cause)}`)));
   }
 
   /** Something happened in an app, for one of this hatchling's triggers. Called by the Hub, which has checked that it came from the source. */
@@ -192,10 +196,10 @@ export class HatchlingAgent extends Agent<Env> {
   askApproval(action: string, detail: string): Approval | { error: string } {
     const card = this.#identity() ? askApproval(this.#core, action, detail) : { error: "not provisioned" };
     if ("id" in card && card.status === "waiting") {
-      const hub = this.env.HUB.getByName("egg");
-      this.ctx.waitUntil(hub.nudge({ type: "approval", hatchling: this.name, id: card.id }));
+      const hub = this.#core.hub();
+      this.ctx.waitUntil(hub.nudge({ type: "approval", hatchling: this.#core.id, id: card.id }));
       // The owner may be away from the Mac: the card also goes to their main channel, with its answers numbered.
-      this.ctx.waitUntil(hub.channelApproval(this.name, assistantName(this.#identity()?.hatchling), card));
+      this.ctx.waitUntil(hub.channelApproval(this.#core.id, assistantName(this.#identity()?.hatchling), card));
     }
     return card;
   }
@@ -237,9 +241,9 @@ export class HatchlingAgent extends Agent<Env> {
     if (!to.trim() || !text.trim()) return { ok: false, error: "to and text: say who and what" };
     const run = activeRun(this.#sql);
     if (!run) return { ok: false, error: "No active helper run" };
-    const operation = "ms_" + (await deriveKey(run.id, "send", { helper: this.name, to, text })).slice(2);
+    const operation = "ms_" + (await deriveKey(run.id, "send", { helper: this.#core.id, to, text })).slice(2);
     setMeta(this.#sql, "send:" + operation, { run: run.id, to, text, outcome: "unknown" });
-    const asked = await this.env.HUB.getByName("egg").message({ operation, hatchling: this.name, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
+    const asked = await this.#core.hub().message({ operation, hatchling: this.#core.id, by: identity.hatchling.name ?? undefined, to: to.slice(0, 60), text: text.slice(0, 4000) });
     if (asked.ok) setMeta(this.#sql, "send:" + operation, { run: run.id, to, text, outcome: asked.status });
     this.#log("note", asked.ok ? `Message to ${to}: ${asked.status}` : `Message to ${to} refused: ${asked.error}`, activeRun(this.#sql)?.id ?? null);
     return asked;
@@ -250,7 +254,7 @@ export class HatchlingAgent extends Agent<Env> {
     const identity = this.#identity();
     if (!identity) return { ok: false, error: "not provisioned" };
     if (!text.trim()) return { ok: false, error: "text: say what to tell them" };
-    const rung = await this.env.HUB.getByName("egg").callRing({ hatchling: this.name, by: identity.hatchling.name?.slice(0, 60) ?? undefined, text: text.trim().slice(0, 600) });
+    const rung = await this.#core.hub().callRing({ hatchling: this.#core.id, by: identity.hatchling.name?.slice(0, 60) ?? undefined, text: text.trim().slice(0, 600) });
     this.#log("note", rung.ok ? "Rang the owner" : `Call to the owner refused: ${rung.error}`, activeRun(this.#sql)?.id ?? null);
     return rung;
   }
@@ -337,7 +341,7 @@ export class HatchlingAgent extends Agent<Env> {
 
   async selfDestruct(): Promise<void> {
     // Whatever it waited for in apps is no longer watched for.
-    await this.env.HUB.getByName("egg").sourceSync(this.name, []).catch(() => undefined);
+    await this.#core.hub().sourceSync(this.#core.id, []).catch(() => undefined);
     await this.destroy();
   }
 

@@ -12,7 +12,8 @@ export type Profile = {
   thinks: { family: "claude" | "openai" | null; own: Tier | null };
   routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
-  computer: "yes" | "possible" | "no-cloud";
+  /** `sign-in`: the shared cloud has computers once the owner signs in to Opal (plan/50-shared-reach.md). */
+  computer: "yes" | "possible" | "sign-in" | "no-cloud";
 };
 
 /** A trigger as the owner writes it: no id yet for a new one. */
@@ -23,7 +24,7 @@ export type RoutineInput = { id?: string; name: string; do: string; steps?: stri
 export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   const def = s.egg.definition;
   const name = (id: string) => def.collections[id]?.name ?? id;
-  const hooked = s.cloud.connected && h.runs === "cloud+local";
+  const hooked = s.cloud.own && h.runs === "cloud+local";
   const states = hooked && routinesOf(h).some((r) => r.when.some((t) => t.kind === "app")) ? await s.sources.states(h) : {};
   const routines = await Promise.all(routinesOf(h).map(async (r) => {
     const when = await Promise.all(r.when.map(async (t): Promise<TriggerView> => ({
@@ -41,7 +42,7 @@ export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   return {
     routines,
     work: { running: s.runs.running(h.id).find((r) => ["queued", "running", "checking", "waiting"].includes(r.status)) ?? null, waiting: s.proposals.list("waiting").filter((p) => p.hatchling === h.id), deferred: h.kind === "keeper" ? deferred : [] },
-    computer: h.runs === "cloud+local" ? "yes" : s.cloud.connected ? "possible" : "no-cloud",
+    computer: h.runs === "cloud+local" ? "yes" : s.cloud.connected ? "possible" : s.reach.connected ? "sign-in" : "no-cloud",
     // Which ladder its model is on, and its own tier when it has one: unset follows the work (or Opal's setting).
     thinks: { family: familyOf(s.driver.name), own: isTier(h.model) ? h.model : null },
   };
@@ -131,9 +132,12 @@ export async function removeRoutine(s: Services, h: Hatchling, id: string, autho
 
 /** The owner gives a hatchling its own computer in the cloud: it then also browses and researches there. */
 export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling> {
-  if (!s.cloud.connected) throw new Error("No cloud is connected");
+  if (!s.cloud.connected) throw new Error(s.reach.connected ? "Sign in to Opal first" : "No cloud is connected");
   if (h.kind === "first") throw new Error("Opal works on this computer");
-  return save(s, { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } }, `${assistantName(h)} gets a computer`);
+  const next: Hatchling = { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } };
+  // On the shared cloud an account has so many computers: that is known before the helper changes.
+  if (!s.cloud.own) await s.cloud.provision(next).catch((e: Error) => { throw new Error(/"error":"([^"]+)"/.exec(e.message)?.[1] ?? e.message); });
+  return save(s, next, `${assistantName(h)} gets a computer`);
 }
 
 /**

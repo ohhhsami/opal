@@ -155,7 +155,7 @@ async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number,
   const checks = { n: 0 };
   const fills = Array.isArray(typed) ? [...typed] : [typed];
   const core = {
-    id: "h_shop", sql, env: { HUB: { getByName: () => hub } }, log: () => undefined,
+    id: "h_shop", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
     identity: () => ({ hatchling: { name: "Pip" } }),
     machine: { run: async (command: string[], o: { stdin?: string } = {}) => {
       if (command.includes("--check")) { checks.n++; return look.shift() ?? { code: 0, out: "A card number box is open", err: "" }; }

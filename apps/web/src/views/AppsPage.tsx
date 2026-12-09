@@ -15,13 +15,13 @@ import "./apps.css";
 const keyOf = (p: Picked | null) =>
   !p ? "" : p.kind === "item" ? p.item.key : p.kind === "entry" ? `catalog:${p.entry.slug}` : p.kind === "composio-app" ? `composio:${p.app.app}` : "composio";
 
-/** `onClose`: shown by setup, which it returns to. Without it the page belongs to Settings. */
-export function AppsPage({ onClose }: { onClose?: () => void } = {}) {
+/** `onClose`: shown by setup, which it returns to. Without it the page belongs to Settings. `start`: open on that app. */
+export function AppsPage({ onClose, start }: { onClose?: () => void; start?: CatalogEntry } = {}) {
   const apps = useApps();
   const [search, setSearch] = useState("");
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [found, setFound] = useState<SourceApp[]>([]);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(start ? { kind: "entry", entry: start } : null);
   const words = search.trim();
   const close = onClose ?? (() => go({ overlay: "settings" }));
   useEffect(() => {

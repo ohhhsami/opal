@@ -8,6 +8,7 @@ import { go, toast } from "../state.ts";
 import { connectApp, WAITS } from "./RoutineApp.tsx";
 import { RoutineEditor } from "./RoutineEditor.tsx";
 import { TeachWindow } from "./Teach.tsx";
+import { signIn } from "./published/store.ts";
 import "./routines.css";
 
 /** `app` is an app trigger as it is kept; `state` is where it stands at its source, when the cloud could say. */
@@ -17,7 +18,7 @@ export type Profile = {
   thinks?: { family: "claude" | "openai" | null; own: Tier | null };
   routines: RoutineView[];
   work: { running: Run | null; waiting: Proposal[]; deferred: { what: string; why: string }[] };
-  computer: "yes" | "possible" | "no-cloud";
+  computer: "yes" | "possible" | "sign-in" | "no-cloud";
 };
 
 const ICON: Record<TriggerView["kind"], string> = { time: "clock", records: "database", webhook: "link", build: "hammer", app: "layout-grid" };
@@ -86,8 +87,9 @@ export function Work({ p }: { p: Profile }) {
   );
 }
 
-/** For a hatchling with no computer of its own: give it one, or connect a cloud first. */
+/** For a hatchling with no computer of its own: give it one, or sign in to Opal (the shared cloud) first. */
 export function NoComputer({ id, p, changed }: { id: string; p: Profile; changed: () => void }) {
+  if (p.computer === "sign-in") return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void signIn().then(changed)}><Icon name="user" size={13} />Sign in for a computer</button></div>;
   if (p.computer === "no-cloud") return <div className="routine-line"><span className="egg-ink-2">No cloud connected</span><button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={13} />Connect</button></div>;
   return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void post(`/api/hatchlings/${id}/computer`).then(changed).catch((e: Error) => toast(e.message))}><Icon name="monitor" size={13} />Give it a computer</button></div>;
 }

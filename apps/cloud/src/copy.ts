@@ -1,6 +1,7 @@
 // A copy of Opal with no cloud of its own, on the shared worker (plan/50-shared-reach.md). It has a hub of its
 // own, named by its id, so no copy can reach another's chat apps, apps or messages.
-// A copy gets chat apps and apps here and nothing else: no helper's computer, no keys, no card, no saved sign-ins.
+// A copy gets chat apps and apps here. Signed in to an Opal account, it also gets its helpers' computers and the
+// model keys they think with (whose.ts). Never a card, saved sign-ins, calls, mail or webhooks.
 import { COPY_ID, COPY_KEY, copyId, OWN_CHANNELS } from "@egg/schema";
 import type { Match, RouteName } from "./routes.ts";
 
@@ -36,13 +37,21 @@ export function copyMay(route: Match): boolean {
   return ROUTES.has(route.name) && !OWN_CHANNELS.includes(route.params.channel ?? "");
 }
 
-/** Whose request this is, once its bearer was read. `keyed` is the copy of the bearer, `path` the copy in the address. */
-export type Asked = { copy: string | null } | { refuse: 401 | 403 | 404 };
-export function copyAsked(route: Match, keyed: string | null, path: string | null): Asked {
+/** A route of a helper's computer, or the keys it thinks with: a copy's only behind an account's session. */
+export const computerRoute = (route: Match): boolean => (route.id !== null && route.name !== "hook") || route.name === "keysList" || route.name === "keysPut";
+
+/**
+ * Whose request this is, once its bearer was read. `keyed` is the copy of the bearer, `path` the copy in the address,
+ * `signed` whether it carries a live session of an account.
+ */
+export type Asked = { copy: string | null } | { refuse: 401 | 403 | 404; why?: string };
+export function copyAsked(route: Match, keyed: string | null, path: string | null, signed = false): Asked {
   // The owner's own token works on plain addresses only.
   if (!keyed) return path ? { refuse: 404 } : { copy: null };
   if (path && path !== keyed) return { refuse: 401 };
-  return copyMay(route) ? { copy: keyed } : { refuse: 403 };
+  if (copyMay(route)) return { copy: keyed };
+  if (computerRoute(route) && !path) return signed ? { copy: keyed } : { refuse: 403, why: "Sign in to Opal first" };
+  return { refuse: 403, why: "That needs a cloud of your own" };
 }
 
 /** Where a request is served: the hub, and the address platforms are told to call. */

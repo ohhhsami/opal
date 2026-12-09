@@ -262,7 +262,7 @@ export class Runs extends RunRegistry {
     const tools = eggTools(this.s, { id: run.id, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds });
     // Opal's hands on this computer, when the owner turned them on (plan/55-computer-use.md).
     if (usesComputer(h.id)) tools.push(...await computer.tools().catch((e: Error) => { this.event(run, { type: "status", status: "running", note: `no computer use: ${e.message.slice(0, 120)}` }); return []; }));
-    const baseBrief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", !!(this.s.keys.cloudUrl && this.s.keys.cloudToken), delegates, !!input.make);
+    const baseBrief = buildBrief(h, egg.definition, egg.definition.notes[h.id] ?? "", this.s.cloud.connected, delegates, !!input.make);
     const brief = run.source === "chat" ? baseBrief + "\nAnswer the current human turn. Consult other_work for pending tasks, reviews or approvals only when the user brings them up. Leave unrelated work quiet." : baseBrief;
     // Every hatchling may search and read the whole web (the owner, 2026-11-30). Its file's internet scope still
     // decides what its cloud half may reach.

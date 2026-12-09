@@ -6,6 +6,7 @@ import type { Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, CONFIG_DIR } from "./env.ts";
 import { getMeta, setMeta } from "../store/sql.ts";
+import { hubOf, whose } from "../whose.ts";
 
 export type ThinksWith = NonNullable<CloudState["machine"]["thinksWith"]>;
 
@@ -53,16 +54,16 @@ export async function findSignIns(core: Core): Promise<CloudAgent[]> {
   return now;
 }
 
-/** The names of what the app sent: keys by provider, and the subscription token. An Anthropic key set on the worker itself still counts. */
-export async function heldCredentials(env: Env): Promise<string[]> {
-  const sent = await env.HUB.getByName("egg").modelProviders();
-  const own = (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY;
+/** The names of what the app sent: keys by provider, and the subscription token. An Anthropic key set on the worker itself counts for the owner's helpers only. */
+export async function heldCredentials(env: Env, name = ""): Promise<string[]> {
+  const sent = await hubOf(env, name).modelProviders();
+  const own = whose(name).copy ? undefined : (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY;
   return own && own !== "not-set-yet" && !sent.includes("anthropic") ? [...sent, "anthropic"] : sent;
 }
 
 /** Works out what the next run will think with, from what is known now, and keeps it for the state the app reads. */
 export async function decideThinking(core: Core): Promise<ThinksWith> {
-  const chosen = thinksWith(core.identity().agent ?? null, signedIn(core), await heldCredentials(core.env));
+  const chosen = thinksWith(core.identity().agent ?? null, signedIn(core), await heldCredentials(core.env, core.object));
   setMeta(core.sql, "thinksWith", chosen);
   return chosen;
 }

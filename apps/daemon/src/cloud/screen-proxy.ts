@@ -134,11 +134,13 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
     if (!["localhost", "127.0.0.1", "[::1]"].includes(host!)) return refuse(socket, 403);
     const origin = req.headers.origin;
     if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return refuse(socket, 403);
-    const keys = app.services?.keys;
-    if (!keys?.cloudUrl || !keys.cloudToken) return refuse(socket, 503);
+    // The owner's own cloud, or the shared one as this copy and its signed-in account (reach.ts).
+    const cloud = app.services?.cloud;
+    if (!cloud?.connected) return refuse(socket, 503);
+    const at = cloud.at();
     const control = url.searchParams.get("control") === "1";
     let target: URL;
-    try { target = new URL(`${keys.cloudUrl.replace(/\/$/, "")}/h/${id}/${what}${control ? "?control=1" : ""}`); } catch { return refuse(socket, 503); }
+    try { target = new URL(`${at.url}/h/${id}/${what}${control ? "?control=1" : ""}`); } catch { return refuse(socket, 503); }
     if (what === "shell") for (const name of SHELL_QUERY) { const value = url.searchParams.get(name); if (value) target.searchParams.set(name, value); }
     target.protocol = target.protocol === "http:" ? "ws:" : "wss:";
     const protocols = (req.headers["sec-websocket-protocol"] ?? "").split(",").map((p) => p.trim()).filter(Boolean);
@@ -146,7 +148,7 @@ export function attachScreenProxy(server: Server, app: Pick<App, "services">): (
     // The page is accepted only once the cloud side is open, so nothing has to be held back for it.
     // An address or key the socket will not take (a mistyped scheme, a stray character) is a refusal, not a throw.
     let upstream: InstanceType<typeof Upstream>;
-    try { upstream = new Upstream(target.href, { headers: { authorization: `Bearer ${keys.cloudToken}` }, protocols }); } catch { return refuse(socket, 502); }
+    try { upstream = new Upstream(target.href, { headers: at.headers, protocols }); } catch { return refuse(socket, 502); }
     upstream.binaryType = "arraybuffer";
     let bridged = false;
     const timer = setTimeout(() => upstream.close(), CONNECT_MS);

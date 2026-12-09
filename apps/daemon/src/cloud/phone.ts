@@ -141,7 +141,7 @@ export class Phone {
   /** The cloud half is a computer of Opal's, so it is only on the owner's own cloud. */
   private async provision(): Promise<void> {
     const half = this.half();
-    if (half && this.s.cloud.connected) await this.s.cloud.provision(half);
+    if (half && this.s.cloud.own) await this.s.cloud.provision(half);
   }
 
   /** Keeps one socket to the worker open while Egg runs. It carries nudges only: each is followed by a pull or a take. */

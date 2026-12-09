@@ -105,6 +105,8 @@ export const CHANNEL_TAKE_MS = 5000;
  * A chat message goes to one of them, and an answer to a card goes back to the Mac that sent the card (plan/23-channels.md).
  */
 export const MAC_HEADER = "x-egg-mac";
+/** A copy of Opal's account session, beside its own key, for its helpers' computers on the shared worker. */
+export const SESSION_HEADER = "x-egg-session";
 export const MAC_ID = /^[0-9a-f-]{36}$/;
 /** What a Mac sends on its nudge socket when the owner uses Opal on it: chat messages go to it from then on. */
 export const MAC_HERE = "here";

@@ -45,7 +45,7 @@ export class MacLogins {
 
   async view(): Promise<LoginsView> {
     const base = { open: this.open?.site ?? null, failed: this.failed };
-    if (!this.s.cloud.connected) return { cloud: false, logins: [], ...base };
+    if (!this.s.cloud.own) return { cloud: false, logins: [], ...base };
     const { logins } = await this.s.cloud.call<LoginsState>("GET", "/logins");
     return { cloud: true, logins, ...base };
   }
@@ -94,7 +94,7 @@ export class MacLogins {
   /** The session ran out in the worker: Opal's Chrome, still signed in, sends a fresh one. False when it cannot. */
   renew(site: string): Promise<boolean> {
     return this.one(async () => {
-      if (this.open || !this.s.cloud.connected) return false;
+      if (this.open || !this.s.cloud.own) return false;
       const login = (await this.s.cloud.call<LoginsState>("GET", "/logins")).logins.find((l) => l.site === site);
       if (!login) return false;
       const chrome = await this.chromes.headless({ profile: this.profile, url: `https://${site}` });
@@ -114,7 +114,7 @@ export class MacLogins {
 
   /** Each login, one after another, unless the owner opens the window meanwhile. */
   async renewAll(): Promise<void> {
-    if (!this.s.cloud.connected) return;
+    if (!this.s.cloud.own) return;
     const { logins } = await this.s.cloud.call<LoginsState>("GET", "/logins");
     for (const l of logins) {
       if (this.open) return;

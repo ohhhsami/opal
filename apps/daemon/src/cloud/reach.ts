@@ -1,9 +1,9 @@
-// Where chat apps and apps live (plan/50-shared-reach.md): the owner's own cloud when there is one, else the shared
-// worker, where this copy has a store of its own behind a key made here. Nothing is asked of the shared worker until
-// the owner has kept something there. Cloud computers, the card and saved logins are never here: they need a cloud
-// of the owner's own.
+// Where chat apps, apps and helpers' computers live (plan/50-shared-reach.md): the owner's own cloud when there is
+// one, else the shared worker, where this copy has a store of its own behind a key made here. Nothing is asked of the
+// shared worker until the owner has kept something there. Its computers also need the owner signed in to Opal (an
+// account, plan/34-publishing.md). The card and saved logins are never here: they need a cloud of the owner's own.
 import { randomBytes } from "node:crypto";
-import { copyId } from "@egg/schema";
+import { copyId, SESSION_HEADER } from "@egg/schema";
 import { type Keys, saveKeys } from "../config.ts";
 import { networkOf } from "../publish/network.ts";
 import type { Services } from "../services.ts";
@@ -16,7 +16,7 @@ export class Reach {
   constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.save = fetcher ? () => undefined : saveKeys; }
 
   /** On the owner's own cloud. Only there: Opal's cloud half, voice notes, mail and calls. */
-  get own(): boolean { return this.s.cloud.connected; }
+  get own(): boolean { return this.s.cloud.own; }
   private get shared(): string | null { return networkOf({ networkUrl: this.s.keys.networkUrl }); }
   /** There is somewhere to keep a chat app or an app. */
   get connected(): boolean { return this.own || !!this.shared; }
@@ -26,6 +26,15 @@ export class Reach {
   get mark(): string { const k = this.s.keys; return this.own ? `${k.cloudUrl}\n${k.cloudToken}` : `${this.shared}\n${k.copyKey ?? ""}`; }
 
   private keep(keys: Keys): void { this.s.keys = { ...this.s.keys, ...keys }; this.save(keys); }
+  /** Helpers' computers on the shared worker: there is one, and the owner is signed in to Opal there. */
+  get computers(): boolean { return !this.own && !!this.shared && !!this.s.keys.networkToken && !!this.s.keys.networkAccount; }
+  /** Where a helper's computer is asked, and as whom: this copy's key and the owner's session. */
+  computer(): { url: string; headers: Record<string, string> } {
+    return { url: this.shared!, headers: { authorization: `Bearer ${this.key()}`, [SESSION_HEADER]: this.s.keys.networkToken! } };
+  }
+  /** Something is kept on the shared worker now, so the nudge socket opens. */
+  kept(): void { if (!this.s.keys.copyBegun) this.keep({ copyBegun: true }); }
+
   private key(): string {
     if (!this.s.keys.copyKey) this.keep({ copyKey: `egc_${randomBytes(32).toString("hex")}` });
     return this.s.keys.copyKey!;
@@ -50,7 +59,7 @@ export class Reach {
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
     });
     if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    if (method !== "GET" && !this.s.keys.copyBegun) this.keep({ copyBegun: true });
+    if (method !== "GET") this.kept();
     return (await res.json()) as T;
   }
 

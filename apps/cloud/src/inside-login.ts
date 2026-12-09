@@ -35,7 +35,7 @@ export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Pr
   if (!run || run.status !== "running") return { ok: false, error: "No run is going. Signing in belongs to a run." };
   const site = siteOf(text(body.site, 200));
   if (!site) return { ok: false, error: USAGE };
-  const hub = core.env.HUB.getByName("egg");
+  const hub = core.hub();
   const approved = getMeta<string[]>(core.sql, approvedKey(run.id)) ?? [];
   try {
     if (body.renew === true) {
@@ -93,7 +93,7 @@ const macDidNot = (site: string): string =>
 
 /** Puts the session in the machine's browser and opens the site. */
 async function put(core: Core, site: string): Promise<{ code: number; out: string } | { error: string }> {
-  const opened = await core.env.HUB.getByName("egg").loginOpen(site);
+  const opened = await core.hub().loginOpen(site);
   if ("error" in opened) return opened;
   const open: Open = { site, domains: opened.login.domains, origins: opened.session.origins.map((o: { origin: string }) => o.origin) };
   const list = (getMeta<Open[]>(core.sql, OPEN) ?? []).filter((o) => o.site !== site);
@@ -104,7 +104,7 @@ async function put(core: Core, site: string): Promise<{ code: number; out: strin
 
 /** Asks the Mac to renew a site's session from its own Chrome, and waits for it. */
 async function renew(core: Core, deps: LoginDeps, site: string): Promise<boolean> {
-  const hub = core.env.HUB.getByName("egg");
+  const hub = core.hub();
   const before = (await hub.login(site))?.at;
   if (!before || !(await hub.listening())) return false;
   await hub.nudge({ type: "login", site });

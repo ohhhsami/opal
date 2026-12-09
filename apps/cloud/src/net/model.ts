@@ -3,6 +3,7 @@
 import { CLAUDE_TOKEN, type ModelProvider } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { UsageMeter, usageOfJson } from "./usage.ts";
+import { hubOf, whose } from "../whose.ts";
 
 type Agent = DurableObjectStub<HatchlingAgent>;
 const STRIP = ["x-api-key", "host", "cookie", "cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-real-ip"];
@@ -50,7 +51,10 @@ export function ownSignIn(headers: Headers): string | null {
  * `path` is what follows /h/:id/model: the provider, then that provider's own path, for example
  * /openai/v1/responses. A path with no provider in front is Anthropic's, as it always was.
  */
-export async function modelProxy(request: Request, path: string, search: string, agent: Agent, env: Env): Promise<Response> {
+/** `name` is the helper's object: a copy's helper thinks only with what its copy sent (whose.ts). */
+export async function modelProxy(request: Request, path: string, search: string, agent: Agent, env: Env, name = ""): Promise<Response> {
+  const hub = hubOf(env, name);
+  const copy = whose(name).copy !== null;
   const first = /^\/([a-z]+)(\/.*)$/.exec(path);
   const provider = first && named(first[1]!) ? first[1] : "anthropic";
   if (first && provider === first[1]) path = first[2]!;
@@ -60,12 +64,12 @@ export async function modelProxy(request: Request, path: string, search: string,
   let token: string | null = null;
   if (!signIn && provider === "anthropic" && holdsStandInToken(request.headers)) {
     // Claude Code was started with the stand-in for the owner's subscription token. The real one is kept here.
-    token = await env.HUB.getByName("egg").modelKey(CLAUDE_TOKEN);
+    token = await hub.modelKey(CLAUDE_TOKEN);
     if (!token) return refuse("no Claude subscription token is in Opal's settings");
   } else if (!signIn) {
     if (!upstreamOf.auth) return refuse("this machine is not signed in to ChatGPT. Sign in from its terminal");
-    // The key the app sent. An Anthropic key set on the worker itself still works, for older setups.
-    key = (await env.HUB.getByName("egg").modelKey(provider)) ?? (provider === "anthropic" ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
+    // The key the app sent. An Anthropic key set on the worker itself still works for the owner, never for a copy.
+    key = (await hub.modelKey(provider)) ?? (provider === "anthropic" && !copy ? (env as { ANTHROPIC_API_KEY?: string }).ANTHROPIC_API_KEY || null : null);
     if (!key || key === "not-set-yet") return refuse(`no ${provider} key has been sent from Opal's settings, and this machine is not signed in`);
   }
   const counted = request.method === "POST" && upstreamOf.counted.test(path);

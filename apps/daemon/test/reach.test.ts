@@ -1,7 +1,7 @@
 // Chat apps and apps with no cloud of one's own (plan/50-shared-reach.md): they go to the shared worker, behind a
 // key this copy made, and nothing is asked of it before something is kept there. The worker is a stand-in.
 import { Readable } from "node:stream";
-import { copyId, COPY_KEY } from "@egg/schema";
+import { copyId, COPY_KEY, SESSION_HEADER } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { connectionRoutes } from "../src/cloud/connections.ts";
 import type { Keys } from "../src/config.ts";
@@ -88,6 +88,22 @@ describe("with no cloud of one's own", () => {
     await ask(r, "GET", "/api/connections");
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET ${SHARED}/catalog?q=lin`, `POST ${SHARED}/connections`, `GET ${SHARED}/connections`]);
     expect(calls.every((c) => c.bearer === s.keys.copyKey)).toBe(true);
+  });
+
+  it("gives helpers computers there once signed in to Opal, as this copy and that account", async () => {
+    const out = await world({ networkUrl: SHARED });
+    expect(out.s.cloud).toMatchObject({ own: false, connected: false });
+    await expect(out.s.cloud.call("GET", "/hatchlings/h_pip/state")).rejects.toThrow("Sign in to Opal first");
+    const { s, calls } = await world({ networkUrl: SHARED, networkToken: "ses_test", networkAccount: { id: "acc_1", name: "Ana" } });
+    expect(s.cloud).toMatchObject({ own: false, connected: true });
+    expect(s.reach.computers).toBe(true);
+    const at = s.cloud.at();
+    expect(at.url).toBe(SHARED);
+    expect(at.headers).toEqual({ authorization: `Bearer ${s.keys.copyKey}`, [SESSION_HEADER]: "ses_test" });
+    expect(s.reach.begun).toBe(false);
+    await s.cloud.call("POST", "/hatchlings/h_pip/provision", {});
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`POST ${SHARED}/hatchlings/h_pip/provision`]);
+    expect(s.reach.begun).toBe(true);
   });
 
   it("has nowhere when there is no shared worker either", async () => {

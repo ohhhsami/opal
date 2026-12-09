@@ -2,6 +2,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
 import { isCopyHub } from "./copy.ts";
+import { helperObject } from "./whose.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
 import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
@@ -53,6 +54,11 @@ export class Hub extends DurableObject<Env> {
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     this.#migrate();
     const copy = (): boolean => this.#copy();
+    // A helper of this hub's own: the owner's by its id, a copy's by the copy and its id (whose.ts).
+    const helper = (hatchling: string) => {
+      const mine = this.#copyId();
+      return mine === undefined ? null : env.HATCHLING.getByName(helperObject(mine, hatchling));
+    };
     const key = (): Promise<string | null> => this.modelKey("openai");
     this.#calls = new Calls({
       sql: this.#sql, fetcher: (input, init) => fetch(input, init), key, socket: workerSocket,
@@ -82,7 +88,7 @@ export class Hub extends DurableObject<Env> {
       chat: async (hatchling, channel, text, spoken, request, conversation) => (copy() ? { ok: false, reason: "not-provisioned" } : env.HATCHLING.getByName(hatchling).chat(channel, text, spoken, request, conversation)),
       // Voice notes are heard and said by Workers AI, on the owner's own account: never for a copy.
       get speech() { return env.AI && !copy() ? workersSpeech(env.AI as unknown as Runner) : null; },
-      decide: async (hatchling, approval, decision, remark) => (copy() ? { ok: false, reason: "No cloud computer" } : env.HATCHLING.getByName(hatchling).decideApproval(approval, decision, remark)),
+      decide: async (hatchling, approval, decision, remark) => (await helper(hatchling)?.decideApproval(approval, decision, remark)) ?? { ok: false, reason: "No cloud computer" },
       ring: (call) => this.#calls.incoming(call),
       links: { on: () => this.#links.on(), make: (want) => this.#links.make(want) },
       now: () => new Date(),
@@ -120,7 +126,7 @@ export class Hub extends DurableObject<Env> {
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
       source: (name) => from[name],
-      fire: async (hatchling, trigger, event) => (copy() ? undefined : env.HATCHLING.getByName(hatchling).appEvent(trigger, event)),
+      fire: async (hatchling, trigger, event) => helper(hatchling)?.appEvent(trigger, event),
       background: (work) => ctx.waitUntil(work),
       now: () => new Date(),
     });
@@ -169,7 +175,14 @@ export class Hub extends DurableObject<Env> {
     const named = isCopyHub(this.ctx.id.name);
     if (named === null) return getMeta(this.#sql, "copy") === "1";
     if (named && getMeta(this.#sql, "copy") !== "1") setMeta(this.#sql, "copy", "1");
+    if (named && getMeta(this.#sql, "copy.id") !== this.ctx.id.name!.slice(2)) setMeta(this.#sql, "copy.id", this.ctx.id.name!.slice(2));
     return named;
+  }
+
+  /** The copy this hub is, null for the owner's own. undefined when a copy's id is not known: none of its helpers is reached. */
+  #copyId(): string | null | undefined {
+    if (!this.#copy()) return null;
+    return getMeta(this.#sql, "copy.id") ?? undefined;
   }
 
   /** A copy leaves: each chat app and app is told to stop calling, then everything it kept here goes. */

@@ -14,7 +14,7 @@ export class CallLog {
 
   /** A nudge said a call changed, or Egg woke. What is true is always read, never taken from the nudge. */
   async refresh(): Promise<void> {
-    if (!this.s.cloud.connected) return;
+    if (!this.s.cloud.own) return;
     const { calls = [] } = await this.s.cloud.call<{ calls?: CallRecord[] }>("GET", "/calls");
     this.seen(calls);
   }
@@ -37,7 +37,7 @@ export class CallLog {
 
   /** A hatchling on this Mac rings the owner's phone. */
   async ring(h: Hatchling, text: string): Promise<CallRung> {
-    if (!this.s.cloud.connected) return { ok: false, error: "No phone is paired." };
+    if (!this.s.cloud.own) return { ok: false, error: "No phone is paired." };
     return this.s.cloud.call<CallRung>("POST", "/calls", { hatchling: h.id, ...(h.name ? { by: h.name.slice(0, 60) } : {}), text: text.trim().slice(0, 600) });
   }
 }

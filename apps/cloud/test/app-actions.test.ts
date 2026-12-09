@@ -98,7 +98,7 @@ function object(options: Parameters<typeof standIn>[0] = {}) {
     appRun: (a: SourceAction, args: Record<string, unknown>) => w.actions.run("composio", a, args),
   };
   const logged: string[] = [];
-  const core = { id: "h_mail", sql, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
+  const core = { id: "h_mail", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
   const cards: Approval[] = [];
   const ask: Ask = (action, detail) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, new Date()); cards.push(c); return c; };
   return { sql, core, ask, cards, ran: w.ran, logged, call: (body: Record<string, unknown>) => appCall(core, ask, body) };

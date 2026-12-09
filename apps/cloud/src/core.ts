@@ -10,7 +10,12 @@ import type { Sql } from "./store/sql.ts";
 export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null; budget?: boolean };
 
 export type Core = {
+  /** The helper's id, as the Mac knows it. */
   id: string;
+  /** Its object's whole name: the same as `id` for the owner, `<copy>-<id>` for a copy (whose.ts). Files in R2 are kept under it. */
+  object: string;
+  /** The hub it belongs to: the owner's, or its copy's. */
+  hub(): DurableObjectStub<import("./hub.ts").Hub>;
   env: Env;
   sql: Sql;
   machine: Machine;

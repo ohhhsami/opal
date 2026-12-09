@@ -60,7 +60,7 @@ function track(core: Core, id: string, on: boolean): void {
 export async function closePays(core: Core): Promise<void> {
   const list = getMeta<string[]>(core.sql, GOING) ?? [];
   if (!list.length) return;
-  const hub = core.env.HUB.getByName("egg");
+  const hub = core.hub();
   for (const id of list) await hub.paymentSettle(core.id, id, "failed", "The card was typed only in part");
   setMeta(core.sql, GOING, []);
 }
@@ -68,7 +68,7 @@ export async function closePays(core: Core): Promise<void> {
 export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAnswer> {
   const run = activeRun(core.sql);
   if (!run || run.status !== "running") return { ok: false, error: "No run is going. Paying belongs to a run." };
-  const hub = core.env.HUB.getByName("egg");
+  const hub = core.hub();
   const { hatchling } = core.identity();
   const flag = text(body.into, 10);
   const into = flag ? INTO[flag] : null;

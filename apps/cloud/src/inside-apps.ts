@@ -29,7 +29,7 @@ export const changeAction = (a: SourceAction): string => `${a.appName}: ${a.name
 export async function appCall(core: Core, ask: Ask, body: AppAsk, now: () => Date = () => new Date()): Promise<AppAnswer> {
   const run = activeRun(core.sql);
   if (!run || run.status !== "running") return { ok: false, error: NO_RUN };
-  const hub = core.env.HUB.getByName("egg");
+  const hub = core.hub();
   try {
     if (body.op === "list") return { ok: true, apps: await hub.appsSignedIn() };
     if (body.op === "find") {

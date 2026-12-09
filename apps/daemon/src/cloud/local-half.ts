@@ -46,7 +46,10 @@ export class LocalHalf {
     this.s.egg.stream.emit({ type: "approvals", hatchling, approvals: list });
   }
 
-  get connected(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
+  /** A cloud of the owner's own. Only there: the card, saved logins, calls, mail, webhooks (cloud/reach.ts). */
+  get own(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
+  /** Helpers have computers: on the owner's own cloud, or on the shared one once signed in to Opal. */
+  get connected(): boolean { return this.own || !!this.s.reach?.computers; }
 
   /**
    * Which agent the owner chose for cloud hatchlings, if they chose. With no choice the cloud half picks for each
@@ -80,18 +83,31 @@ export class LocalHalf {
   /** Every hatchling with a cloud half: those made with one, and Opal once a chat channel is connected. */
   halves(): Hatchling[] {
     const made = Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local");
-    const phone = this.s.phone?.half();
+    // Opal answers chat apps from a computer on the owner's own cloud only. On the shared one this Mac answers.
+    const phone = this.own ? this.s.phone?.half() : null;
     return phone && !made.some((h) => h.id === phone.id) ? [...made, phone] : made;
   }
 
   private async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-    if (!this.connected) throw new Error("No cloud account is connected");
-    const res = await this.fetcher(`${this.s.keys.cloudUrl!.replace(/\/$/, "")}${path}`, {
-      method, headers: { authorization: `Bearer ${this.s.keys.cloudToken}`, ...(body ? { "content-type": "application/json" } : {}), ...headers },
+    if (!this.connected) throw new Error("Sign in to Opal first");
+    const at = this.at();
+    const res = await this.fetcher(`${at.url}${path}`, {
+      method, headers: { ...at.headers, ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
     });
-    if (!res.ok) throw new Error(`Cloud ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const said = (await res.text()).slice(0, 200);
+      // The account's session ran out or was ended: signed out here too, and the page offers the sign-in again.
+      if (!this.own && res.status === 403 && said.includes("Sign in to Opal")) this.s.network.forget();
+      throw new Error(`Cloud ${res.status}: ${said}`);
+    }
+    if (!this.own && method !== "GET") this.s.reach.kept();
     return res;
+  }
+
+  /** Where helpers' computers are asked, and as whom. */
+  at(): { url: string; headers: Record<string, string> } {
+    return this.own ? { url: this.s.keys.cloudUrl!.replace(/\/$/, ""), headers: { authorization: `Bearer ${this.s.keys.cloudToken}` } } : this.s.reach.computer();
   }
 
   libraryFile(helper: string, key: string): Promise<Response> {

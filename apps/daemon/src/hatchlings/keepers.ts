@@ -41,7 +41,8 @@ export class Keepers {
       const h = p.kind === "bus" ? (p.payload as { hatchling?: Hatchling }).hatchling : undefined;
       if (h?.kind === "keeper") kept.add(h.module);
     }
-    const cloud = !!(this.s.keys.cloudUrl && this.s.keys.cloudToken);
+    // Keepers get computers on the owner's own cloud only: on the shared one an account has few (plan/50-shared-reach.md).
+    const cloud = this.s.cloud.own;
     const taken = new Set(Object.keys(def.hatchlings));
     const raised: Proposal[] = [];
     for (const m of modulesOf(def)) {

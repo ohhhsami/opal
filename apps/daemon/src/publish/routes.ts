@@ -18,6 +18,8 @@ export function publishRoutes(r: Router, s: () => Services): void {
   r.get("/api/account/linked", async (c) => {
     const html = await s().network.finishLink(c.query.get("code") ?? "", c.query.get("grant") ?? "").then(() => page("Linked. Back to Opal."), (e: Error) => page(e.message));
     s().egg.stream.emit({ type: "notice", text: s().network.account ? `Signed in as ${s().network.account!.name}` : "Not signed in" });
+    // Signed in, helpers' computers on the shared cloud open: the keys go up and those that had one get it back.
+    if (s().network.account) void s().cloud.sync().catch(() => undefined);
     c.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
     c.res.end(html);
   });

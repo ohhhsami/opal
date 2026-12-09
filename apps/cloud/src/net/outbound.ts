@@ -6,6 +6,7 @@ import { otherCards, otherCardsError, type Scope } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { fail, json, readJson } from "../http.ts";
 import { directModelPath, modelProxy } from "./model.ts";
+import { hubOf } from "../whose.ts";
 import { INTERNAL_HOST, SIGN_IN_HOSTS, injectVault, isPageVisit, mayReach, parseHosts, vaultNamesIn } from "./policy.ts";
 
 type Agent = DurableObjectStub<HatchlingAgent>;
@@ -22,7 +23,7 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     if (url.hostname === INTERNAL_HOST) return this.#inside(request, url, id, agent);
     // A model call made straight to the provider is counted like one made through the worker's own address.
     const direct = directModelPath(url);
-    if (direct) return modelProxy(request, direct, url.search, agent, this.env);
+    if (direct) return modelProxy(request, direct, url.search, agent, this.env, id);
 
     const internet = await this.#scope(id, agent);
     if (internet === null) return new Response("Opal: this machine has no helper", { status: 403 });
@@ -33,7 +34,7 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     let headers = request.headers;
     const names = vaultNamesIn(request.headers);
     if (names.length) {
-      const swapped = injectVault(request.headers, url.hostname, await this.env.HUB.getByName("egg").secretsFor(url.hostname, names));
+      const swapped = injectVault(request.headers, url.hostname, await hubOf(this.env, id).secretsFor(url.hostname, names));
       if (swapped.refused.length) return new Response(`Opal: vault ${swapped.refused.join(", ")} is not bound to ${url.hostname}`, { status: 403 });
       headers = swapped.headers;
       this.ctx.waitUntil(agent.seen("visit", `Used vault ${swapped.used.join(", ")} at ${url.hostname}`));
@@ -58,10 +59,10 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     const match = /^\/h\/([^/]+)\/(model|propose|approval|memory|supervise|say|message|call|app|pay|login|mcp)(\/.*)?$/.exec(url.pathname);
     if (!match || match[1] !== id) return fail(404, "unknown path");
     const [, , what, rest = ""] = match;
-    if (what === "model") return modelProxy(request, rest, url.search, agent, this.env);
+    if (what === "model") return modelProxy(request, rest, url.search, agent, this.env, id);
     // The owner's apps and sites as MCP tools: the same calls as egg-app and egg-login (plan/58-connections.md).
     if (what === "mcp") {
-      const hub = this.env.HUB.getByName("egg");
+      const hub = hubOf(this.env, id);
       return relay(request, {
         app: (body) => agent.app(body),
         login: (body) => agent.login(body),
@@ -78,7 +79,7 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     const text = (key: string): string => (typeof body[key] === "string" ? (body[key] as string) : "");
     // What reaches the owner or the helper's memory names no card but the wallet's (plan/44-wallet.md).
     if (what === "propose" || what === "approval" || what === "memory") {
-      const { cards } = await this.env.HUB.getByName("egg").wallet();
+      const { cards } = await hubOf(this.env, id).wallet();
       const others = otherCards(JSON.stringify(body), cards);
       if (others.length) return fail(400, otherCardsError(others, cards));
     }

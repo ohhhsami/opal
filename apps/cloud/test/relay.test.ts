@@ -85,7 +85,7 @@ describe("a yes to use an app", () => {
   function world() {
     const sql = memoryDb();
     const hub = { appAction: async () => LIST, appRun: async () => ({ ok: true, data: "issues" }), appsSignedIn: async () => [] };
-    const core = { id: "h_1", sql, env: { HUB: { getByName: () => hub } }, log: () => undefined } as unknown as Core;
+    const core = { id: "h_1", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined } as unknown as Core;
     const run = (id: string, scope: string | null, at: Date) => {
       sql.exec(`UPDATE runs SET status = 'done' WHERE status != 'done'`);
       startRun(sql, { id, trigger: "conversation", task: "Triage", base_commit: null, scope }, at);

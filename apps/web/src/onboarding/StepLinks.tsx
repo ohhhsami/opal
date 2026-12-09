@@ -2,8 +2,10 @@
 // for helpers' cloud computers, comes first: a chat app paired before it has to be paired again after. Chat apps
 // and apps need none, like Everyone and publishing: they are on the shared worker (plan/50-shared-reach.md). The
 // card does. Each line says why it is worth having; the card's also says which card. A line's button opens the row
-// from Settings in a pop-up; apps open the Apps page itself (plan/58-connections.md). The workspace is made here, unasked, because connections belong to one. All of it can
+// from Settings in a pop-up; apps open the Apps page itself (plan/58-connections.md), and the catalog's apps are
+// listed under their bullet to press there. The workspace is made here, unasked, because connections belong to one. All of it can
 // be skipped. When one of them becomes connected here, Opal acts it out in the scene, once, with the owner there to see.
+import type { CatalogEntry } from "@egg/schema";
 import type { Act } from "@egg/shell/genesis";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -16,6 +18,7 @@ import { Channels } from "../views/Channels.tsx";
 import { Wallet } from "../views/Wallet.tsx";
 import { anyConnected } from "../views/useApps.ts";
 import { CARD_RULE } from "../views/WalletForm.tsx";
+import { AppChips } from "./AppChips.tsx";
 import { Bullet } from "./Bullet.tsx";
 import type { GlyphName } from "./glyphs.ts";
 import { useWhenHere } from "./here.ts";
@@ -43,6 +46,7 @@ export const FIRST = "Cloud computers first";
 export function StepLinks({ status, onStatus, report, show }: StepProps) {
   const [home, setHome] = useState(!!status.egg);
   const [open, setOpen] = useState<What | null>(null);
+  const [pick, setPick] = useState<CatalogEntry | undefined>();
   const [linked, setLinked] = useState<Linked>({ chat: false, apps: false, card: false });
   const [looked, setLooked] = useState(false);
   const cloud = status.keys.cloud;
@@ -99,7 +103,7 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
       state: linked[what] ? "done" as const : can ? "active" as const : "idle" as const,
       wait: can ? null : FIRST,
       action: !can || !home ? null : linked[what] ? "Change" : "Open",
-      onAction: () => setOpen(what),
+      onAction: () => { setPick(undefined); setOpen(what); },
     };
   };
   const shut = useCallback(() => setOpen(null), []);
@@ -111,11 +115,12 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
           action={cloud || !home ? null : setup.status === "failed" ? "Try again" : "Set up"}
           onAction={() => void post<Status>("/api/cloud/setup").then(onStatus, (e: Error) => toast(e.message))} />
         <Bullet {...row("chat")} />
-        <Bullet {...row("apps")} />
+        {/* The apps it can connect, there to press. Made again when the Apps page shuts, so what was connected there shows. */}
+        <Bullet {...row("apps")}>{home && open === null && <AppChips onOpen={(e) => { setPick(e); setOpen("apps"); }} />}</Bullet>
         <Bullet {...row("card")} />
       </ul>
       {/* The Apps page is full screen of its own: beside the setup sheet, as the pop-up is, since the sheet is moved and blurred. */}
-      {open === "apps" && createPortal(<AppsPage onClose={shut} />, document.querySelector(".onb") ?? document.body)}
+      {open === "apps" && createPortal(<AppsPage onClose={shut} start={pick} />, document.querySelector(".onb") ?? document.body)}
       {open && open !== "apps" && (cloud || open !== "card") && (
         <Popup title={TITLES[open]} onClose={shut}>
           {open === "chat" ? <Channels /> : <Wallet adding={!linked.card} onDone={shut} />}

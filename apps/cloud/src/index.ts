@@ -1,7 +1,7 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
-import { copyAsked, copyMay, copyOf, copyPath, place } from "./copy.ts";
+import { computerRoute, copyAsked, copyMay, copyOf, copyPath, place } from "./copy.ts";
 import { keysAnswer } from "./build.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
@@ -16,6 +16,8 @@ import { linkDoor, through } from "./links/door.ts";
 import { world } from "./world/router.ts";
 import { mobile } from "./mobile/router.ts";
 import { matchRoute } from "./routes.ts";
+import { helperObject } from "./whose.ts";
+import { session } from "./network/computers.ts";
 import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MAC_ID, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
@@ -68,8 +70,13 @@ export default {
       return note ? new Response(note.bytes as Uint8Array<ArrayBuffer>, { headers: { "content-type": note.type, "content-length": String(note.bytes.length), "cache-control": "private, max-age=600" } }) : fail(404, "unknown route");
     }
     // A copy's own key opens its own hub, for chat apps and apps only. Anything else is the owner's token.
-    const who = copyAsked(route, await copyOf(request.headers.get("Authorization")), at.copy);
-    if ("refuse" in who) return fail(who.refuse, who.refuse === 403 ? "That needs a cloud of your own" : who.refuse === 401 ? "unauthorized" : "unknown route");
+    // Its helpers' computers also need an account's session: whose.ts.
+    const keyed = await copyOf(request.headers.get("Authorization"));
+    const account = keyed && computerRoute(route) ? await session(request, env) : null;
+    const who = copyAsked(route, keyed, at.copy, account !== null);
+    if ("refuse" in who) return fail(who.refuse, who.why ?? (who.refuse === 401 ? "unauthorized" : "unknown route"));
+    // Each account may give so many helpers a computer.
+    if (who.copy && account && route.name === "provision" && !(await env.ACCOUNTS.getByName("all").computer(account, helperObject(who.copy, route.id!)))) return fail(403, "No room for another computer");
     if (!who.copy) {
       const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
       if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
@@ -184,9 +191,12 @@ export default {
       case "vaultDelete":
         return json({ deleted: await hub.deleteSecret(route.params.name ?? "") });
       default: {
-        // Everything under /h/:id belongs to that hatchling's own object.
-        const agent = await getAgentByName(env.HATCHLING, route.id!);
-        return agent.fetch(request);
+        // Everything under /h/:id belongs to that hatchling's own object: a copy's own, for a copy.
+        const agent = await getAgentByName(env.HATCHLING, helperObject(here.copy, route.id!));
+        const answer = await agent.fetch(request);
+        // A removed computer frees its account's place.
+        if (here.copy && account && route.name === "remove" && answer.ok) await env.ACCOUNTS.getByName("all").computerGone(account, helperObject(here.copy, route.id!));
+        return answer;
       }
     }
   },

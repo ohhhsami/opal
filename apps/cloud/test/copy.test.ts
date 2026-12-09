@@ -2,13 +2,15 @@
 import { describe, expect, it } from "vitest";
 import { CHANNEL_TAKE_MS, COPY_ID, copyId, type Nudge } from "@egg/schema";
 import { connectOpen } from "../src/connections/router.ts";
-import { copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB, type Place } from "../src/copy.ts";
+import { computerRoute, copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB, type Place } from "../src/copy.ts";
 import { Phone } from "../src/channels/phone.ts";
 import { telegram } from "../src/channels/telegram.ts";
 import { matchRoute } from "../src/routes.ts";
 import { sourceUser } from "../src/sources/app-events.ts";
 import { migrateChannels } from "../src/store/channels.ts";
 import { memoryDb } from "./db.ts";
+import { helperObject, whose } from "../src/whose.ts";
+import { countComputer, dropComputer, migrateComputers } from "../src/network/computers.ts";
 
 const KEY = `egc_${"ab".repeat(32)}`;
 const OTHER = `egc_${"cd".repeat(32)}`;
@@ -59,8 +61,30 @@ describe("what a copy may ask", () => {
     expect(copyAsked(channels, me, null)).toEqual({ copy: me });
     expect(copyAsked(channels, me, me)).toEqual({ copy: me });
     expect(copyAsked(channels, me, them)).toEqual({ refuse: 401 });
-    expect(copyAsked(route("GET", "/wallet"), me, null)).toEqual({ refuse: 403 });
-    expect(copyAsked(route("POST", "/h/h_first/run"), me, null)).toEqual({ refuse: 403 });
+    expect(copyAsked(route("GET", "/wallet"), me, null)).toMatchObject({ refuse: 403 });
+    expect(copyAsked(route("POST", "/h/h_first/run"), me, null)).toEqual({ refuse: 403, why: "Sign in to Opal first" });
+  });
+
+  it("opens a copy's helpers' computers and keys behind an account's session only", async () => {
+    const me = await copyId(KEY);
+    for (const [method, path] of [["POST", "/h/h_first/provision"], ["GET", "/h/h_first/state"], ["GET", "/h/h_first/screen"], ["PUT", "/keys"], ["GET", "/keys"]] as const) {
+      expect(computerRoute(route(method, path)), path).toBe(true);
+      expect(copyAsked(route(method, path), me, null, true), path).toEqual({ copy: me });
+      expect(copyAsked(route(method, path), me, me, true), path).toMatchObject({ refuse: 403 });
+    }
+    // A session never opens what stays the owner's.
+    for (const [method, path] of [["POST", "/hook/h_first/w_1/abc"], ["GET", "/wallet"], ["GET", "/logins"], ["GET", "/vault"], ["POST", "/calls"]] as const) {
+      expect(copyAsked(route(method, path), me, null, true), path).toEqual({ refuse: 403, why: "That needs a cloud of your own" });
+    }
+  });
+
+  it("keeps each copy's helpers apart from the owner's and each other's", async () => {
+    const me = await copyId(KEY);
+    expect(helperObject(null, "h_first")).toBe("h_first");
+    expect(helperObject(me, "h_first")).toBe(`${me}-h_first`);
+    expect(whose(helperObject(me, "h_first"))).toEqual({ copy: me, helper: "h_first" });
+    expect(whose("h_first")).toEqual({ copy: null, helper: "h_first" });
+    expect(helperObject(me, "h_first")).not.toBe(helperObject(await copyId(OTHER), "h_first"));
   });
 
   it("keeps the owner's token to plain addresses", async () => {
@@ -152,5 +176,20 @@ describe("a copy's messages", () => {
     expect(w.waiting().map((p) => p.state)).toEqual(["waiting", "waiting"]);
     await w.phone.due();
     expect(w.chats).toEqual([]);
+  });
+});
+
+describe("computers on the shared worker", () => {
+  it("gives an account so many, counts each helper once, and frees a removed one", () => {
+    const sql = memoryDb();
+    migrateComputers(sql);
+    const now = new Date("2026-12-09T10:00:00Z");
+    expect(countComputer(sql, "a_1", "c-h_1", 2, now)).toBe(true);
+    expect(countComputer(sql, "a_1", "c-h_1", 2, now)).toBe(true);
+    expect(countComputer(sql, "a_1", "c-h_2", 2, now)).toBe(true);
+    expect(countComputer(sql, "a_1", "c-h_3", 2, now)).toBe(false);
+    expect(countComputer(sql, "a_2", "d-h_3", 2, now)).toBe(true);
+    dropComputer(sql, "a_1", "c-h_1");
+    expect(countComputer(sql, "a_1", "c-h_3", 2, now)).toBe(true);
   });
 });

@@ -173,22 +173,22 @@ export class RunLoop {
     await machine.run(["mkdir", "-p", dir]);
     await machine.write(`${EGG_DIR}/digest.json`, JSON.stringify(files));
     await machine.run([`${BIN}/egg-unpack`, `${EGG_DIR}/digest.json`, `${EGG_DIR}/digest`]);
-    const vault = browser ? await env.HUB.getByName("egg").listSecrets() : [];
+    const vault = browser ? await this.#core.hub().listSecrets() : [];
     // People it may message: only those who can be reached now.
-    const known: People | null = await env.HUB.getByName("egg").people().catch(() => null);
+    const known: People | null = await this.#core.hub().people().catch(() => null);
     const people = known?.contacts.filter((c) => !!c.address).map((c) => c.name) ?? [];
     if (browser) await writeLessons(machine, lessonsOf(hatchling));
     // Memory lines naming a card the site keeps are left out: the run sees only the wallet's (plan/44-wallet.md).
-    const cards = await (async () => (await env.HUB.getByName("egg").wallet()).cards)().catch(() => []);
+    const cards = await (async () => (await this.#core.hub().wallet()).cards)().catch(() => []);
     const memory = (getMeta<string>(sql, "memory") ?? "").split("\n").filter((l) => !otherCards(l, cards).length).join("\n");
     await machine.write(`${dir}/rules.md`, rules(hatchling));
     await machine.write(`${dir}/brief.md`, brief({
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
       memory, vault, budget: this.#core.identity().budget === true, people,
-      phone: await (async () => (await env.HUB.getByName("egg").channel("call")).paired)().catch(() => false),
-      apps: await (async () => (await env.HUB.getByName("egg").appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
+      phone: await (async () => (await this.#core.hub().channel("call")).paired)().catch(() => false),
+      apps: await (async () => (await this.#core.hub().appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
       wallet: cards.map(cardLine),
-      logins: browser ? await (async () => (await env.HUB.getByName("egg").logins()).logins.map((l: LoginShown) => l.site))().catch(() => []) : [],
+      logins: browser ? await (async () => (await this.#core.hub().logins()).logins.map((l: LoginShown) => l.site))().catch(() => []) : [],
     }));
   }
 

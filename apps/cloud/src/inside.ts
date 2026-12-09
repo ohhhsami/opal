@@ -54,7 +54,7 @@ async function withFile(core: Core, input: unknown, run: string): Promise<unknow
   const key = safeKey(given.startsWith(`${LIBRARY}/`) ? given.slice(LIBRARY.length + 1) : given);
   if (!key) throw new Error("path: must be a file under /workspace/library");
   const snapshot = "snapshots/" + await deriveKey(run, "file", { key, proposal: (input as {key?: string}).key ?? null });
-  const kept = await keepInR2(core.machine, core.env.WORKSPACES, core.id, key, snapshot);
+  const kept = await keepInR2(core.machine, core.env.WORKSPACES, core.object, key, snapshot);
   return { ...input, payload: { name: key.slice(key.lastIndexOf("/") + 1), key, snapshot, ...kept } };
 }
 
