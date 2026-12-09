@@ -64,6 +64,8 @@ The worker is the OAuth client. Settings opens the sign-in page in the owner's b
 - The page, top to bottom: Connected (each with how: signed in, key, address, Composio, website), then Opal's catalog by kind (Work, Notes, Code, Design, Sales, Money, Mail, Files), then Composio. One search at the top narrows all of it; a site typed there shows `Sign in on <site>`, an https address shows Connect. Anything new connected clears the search.
 - One app at a time up close on the side: a `link` listing has Connect, which opens its sign-in; a `key` listing has its fields and Get it; a connected one has Sign in again (not for a key) and Remove. A site opens Opal's Chrome, with a band at the top holding Save and Cancel ([47-logins.md](47-logins.md)).
 - Composio is a tile of its own: its key and Get it, or Remove once in. Its apps show only when searched for. Nothing pushes it.
+- With no cloud of one's own the catalog, addresses and Composio work on the shared worker, in the copy's own hub ([50-shared-reach.md](50-shared-reach.md), the owner, 2026-12-09). Website logins do not: they open in a helper's cloud browser. The search then says "App or address" and finds no site.
+- Setup's Connections step opens this same page ([48-onboarding.md](48-onboarding.md)), with no way back to Settings; its cross returns to the step.
 
 ## Not done
 

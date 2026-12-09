@@ -4,7 +4,7 @@ import { fail } from "./http.ts";
 import { isCopyHub } from "./copy.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type CatalogEntry, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import { chooseMac, chosenMac, mayTake, pickMac, type MacSocket } from "./channels/macs.ts";
@@ -318,7 +318,6 @@ export class Hub extends DurableObject<Env> {
 
   // Apps from Opal's own catalog: plan/58-connections.md. A sign-in is opened only to call the app.
 
-  catalog(query: string): CatalogEntry[] { return this.#connections.catalog(query); }
   connections(): ConnectionsState { return this.#connections.state(); }
   connectionAdd(input: ConnectionAdd, origin: string): Promise<ConnectionAdded | { error: string }> { return this.#connections.add(input, origin); }
   connectionKey(slug: string, fields: Record<string, string>): Promise<ConnectionsState | { error: string }> { return this.#connections.putKey(slug, fields); }

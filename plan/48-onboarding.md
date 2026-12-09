@@ -1,6 +1,6 @@
 # 48 Onboarding
 
-What this file decides: what the owner sees and does the first time Opal opens, before there is a room. Four steps over one scene that grows with them. Serves E2, E14, E15 and E16 in [00-brief.md](00-brief.md). Signing in to a model is owned by [28-cloud-sign-in.md](28-cloud-sign-in.md), the voices by [07-stage-voice-canvas.md](07-stage-voice-canvas.md) and [25-local-ears.md](25-local-ears.md), channels by [23-channels.md](23-channels.md), apps by [41-app-events.md](41-app-events.md), where they live with no cloud by [50-shared-reach.md](50-shared-reach.md).
+What this file decides: what the owner sees and does the first time Opal opens, before there is a room. Four steps over one scene that grows with them. Serves E2, E14, E15 and E16 in [00-brief.md](00-brief.md). Signing in to a model is owned by [28-cloud-sign-in.md](28-cloud-sign-in.md), the voices by [07-stage-voice-canvas.md](07-stage-voice-canvas.md) and [25-local-ears.md](25-local-ears.md), channels by [23-channels.md](23-channels.md), apps by [58-connections.md](58-connections.md), where they live with no cloud by [50-shared-reach.md](50-shared-reach.md).
 
 ## When it shows
 
@@ -16,7 +16,7 @@ In this order, the owner's (2026-12-05). Each is a list of at most four bullets:
 |---|---|---|---|---|
 | 1 | Model | The agent is installed. Sign in. Opal answers. On API: OpenAI key. Anthropic key. Opal answers. | The bundled program is found; the program's own word on who is signed in, or each maker taking its key; one short question answered by it | No |
 | 2 | Voice | On this Mac: allow the microphone, install the voice models, say hello, Opal says hello back. GPT-Live: paste the OpenAI key, allow the microphone, say hello. | The browser's permission; the models loaded; words heard (on this Mac) or a voice loud enough for long enough (GPT-Live); OpenAI taking the key | Yes |
-| 3 | Connections | Give helpers cloud computers, on your own Cloudflare. Pair a chat app. Connect your apps. Add a card to pay with. | The worker answering; a channel paired; an app signed in to; a card in the wallet | Yes |
+| 3 | Connections | Give helpers cloud computers, on your own Cloudflare. Pair a chat app. Connect your apps. Add a card to pay with. | The worker answering; a channel paired; an app or a site connected; a card in the wallet | Yes |
 | 4 | Your name | One field, Settings' Look under it (colour, mode, type, density, times, degrees), and Begin. | Not empty | No |
 
 - **Next** is lit only when every bullet of the step is done. Before that the button says Skip on steps 2 and 3, and is off on step 1.
@@ -61,7 +61,8 @@ Two cards, the same way.
 ### Connections
 
 - The cloud is the person's own Cloudflare, for their helpers' cloud computers, and it is a choice: Everyone and publishing need none ([34-publishing.md](34-publishing.md)). Chat apps and apps need none either: they are on the shared worker ([50-shared-reach.md](50-shared-reach.md)). It still comes first, because a chat app paired before it has to be paired again after. Set up runs the same setup as Settings ([09-cloud-halves.md](09-cloud-halves.md)).
-- Pair a chat app, Connect your apps and Add a card open the rows from Settings in a pop-up, unchanged. The card's opens straight on its form when there is no card, and shuts when the card is added or Cancel is pressed. Chat apps and apps open with no cloud, and their forms say "Kept on Opal's shared cloud". The card needs one: without it the card has no button and nothing opens, and where the button would be it says what to do first, "Cloud computers first", in the first bullet's own words (the owner, 2026-12-06). A pop-up is never shown for something that cannot be set up yet.
+- Pair a chat app and Add a card open the rows from Settings in a pop-up, unchanged. Connect your apps opens the Apps page itself ([58-connections.md](58-connections.md)), over the whole view, with no way back to Settings: its cross and Escape return to the step. The card's opens straight on its form when there is no card, and shuts when the card is added or Cancel is pressed. Chat apps and apps open with no cloud, and say "Kept on Opal's shared cloud". With no cloud of one's own the Apps page offers Opal's catalog and Composio, not website logins.
+- Apps is done when any app or site is connected, by any of the three ways in 58: a catalog app, a Composio app signed in to (its key alone is not enough), or a website login (`anyConnected` in `views/useApps.ts`). The card needs one: without it the card has no button and nothing opens, and where the button would be it says what to do first, "Cloud computers first", in the first bullet's own words (the owner, 2026-12-06). A pop-up is never shown for something that cannot be set up yet.
 - Every bullet here has a line under it saying why it is worth having, since none is needed (the owner, 2026-12-06): the cloud, "They work while your Mac sleeps, and what they do there is yours."; a chat app, "Talk to Opal from your phone."; apps, "Opal reads them and acts there."; the card, "Helpers ask you before every payment." The line goes when the bullet is done, and gives way to a note on how it stands.
 - The card's bullet also carries the wallet's rule on which card, in a warm colour ([44-wallet.md](44-wallet.md)). The form says it again, above the card number.
 

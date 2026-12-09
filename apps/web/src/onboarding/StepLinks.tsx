@@ -2,17 +2,19 @@
 // for helpers' cloud computers, comes first: a chat app paired before it has to be paired again after. Chat apps
 // and apps need none, like Everyone and publishing: they are on the shared worker (plan/50-shared-reach.md). The
 // card does. Each line says why it is worth having; the card's also says which card. A line's button opens the row
-// from Settings in a pop-up. The workspace is made here, unasked, because connections belong to one. All of it can
+// from Settings in a pop-up; apps open the Apps page itself (plan/58-connections.md). The workspace is made here, unasked, because connections belong to one. All of it can
 // be skipped. When one of them becomes connected here, Opal acts it out in the scene, once, with the owner there to see.
 import type { Act } from "@egg/shell/genesis";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { get, post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toast } from "../state.ts";
 import { connect } from "../sync.ts";
-import { Apps } from "../views/Apps.tsx";
+import { AppsPage } from "../views/AppsPage.tsx";
 import { Channels } from "../views/Channels.tsx";
 import { Wallet } from "../views/Wallet.tsx";
+import { anyConnected } from "../views/useApps.ts";
 import { CARD_RULE } from "../views/WalletForm.tsx";
 import { Bullet } from "./Bullet.tsx";
 import type { GlyphName } from "./glyphs.ts";
@@ -33,7 +35,7 @@ export const SHOWS = { cloud: "clock", chat: "chat", apps: "apps", card: "buy" }
 const ALL = ["cloud", "chat", "apps", "card"] as const;
 
 type What = "chat" | "apps" | "card";
-const TITLES: Record<What, string> = { chat: "Chat app", apps: "Apps", card: "Card" };
+const TITLES: Record<Exclude<What, "apps">, string> = { chat: "Chat app", card: "Card" };
 type Linked = Record<What, boolean>;
 /** What the card says while there is no cloud to hold it. */
 export const FIRST = "Cloud computers first";
@@ -64,7 +66,7 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
     if (!home) return;
     const look = () => void Promise.all([
       get<{ channels: { paired: boolean }[] }>("/api/channels").then((r) => r.channels.some((c) => c.paired), () => false),
-      get<{ sources: { connected: boolean }[] }>("/api/sources").then((r) => r.sources.some((s) => s.connected), () => false),
+      anyConnected(),
       cloud ? get<{ cards?: unknown[] }>("/api/wallet").then((r) => !!r.cards?.length, () => false) : false,
     ]).then(([chat, apps, card]) => { setLinked({ chat, apps, card }); setLooked(true); });
     look();
@@ -112,9 +114,11 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
         <Bullet {...row("apps")} />
         <Bullet {...row("card")} />
       </ul>
-      {open && (cloud || open !== "card") && (
+      {/* The Apps page is full screen of its own: beside the setup sheet, as the pop-up is, since the sheet is moved and blurred. */}
+      {open === "apps" && createPortal(<AppsPage onClose={shut} />, document.querySelector(".onb") ?? document.body)}
+      {open && open !== "apps" && (cloud || open !== "card") && (
         <Popup title={TITLES[open]} onClose={shut}>
-          {open === "chat" ? <Channels /> : open === "apps" ? <Apps /> : <Wallet adding={!linked.card} onDone={shut} />}
+          {open === "chat" ? <Channels /> : <Wallet adding={!linked.card} onDone={shut} />}
         </Popup>
       )}
     </>

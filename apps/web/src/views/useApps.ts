@@ -81,11 +81,23 @@ export function useApps() {
   return {
     status, logins, items, keyed, source, busy, waiting: !!waiting,
     cloud: !!status?.cloud,
-    /** Opal's own catalog can be used: the owner's own cloud. */
-    own: !!own?.cloud,
-    /** Composio is offered: true with its key in, false when it can be added, null when not offered. */
-    composio: status?.own || keyed ? keyed : null,
+    /** The owner's own cloud: websites signed in to need it. The catalog and Composio work on any cloud (plan/50-shared-reach.md). */
+    own: !!status?.own,
+    /** Composio: true with its key in, false when it can be added (on any cloud, the shared one too: plan/50-shared-reach.md), null with none. */
+    composio: status?.cloud ? keyed : null,
     signIn, connect, connectAddress, connectComposio, putKey, removeComposio, remove, cancelSite, saveSite,
   };
 }
 export type Apps = ReturnType<typeof useApps>;
+
+/** Whether any app or site is connected, by any way: setup's Connections step ticks its bullet on it (plan/48-onboarding.md). */
+export async function anyConnected(): Promise<boolean> {
+  const [own, sites, status] = await Promise.all([
+    get<Connections>("/api/connections").then((r) => r.connections.length > 0, () => false),
+    get<LoginsView>("/api/logins").then((r) => (r.logins?.length ?? 0) > 0, () => false),
+    get<Status>("/api/sources").catch(() => null),
+  ]);
+  if (own || sites) return true;
+  if (!status?.sources.find((s) => s.source === SOURCE)?.connected) return false;
+  return get<{ apps: SourceApp[] }>(`/api/sources/${SOURCE}/signed-in`).then((r) => r.apps.length > 0, () => false);
+}

@@ -6,7 +6,7 @@ What this file decides: how a copy of Opal with no Cloudflare of its own still h
 
 The shared features below require a network configured through `networkUrl` or `EGG_NETWORK_URL` ([34-publishing.md](34-publishing.md), E8).
 
-The owner, 2026-12-06: chat apps and apps work on the shared worker by default. The card, saved logins and helpers' cloud computers stay on the person's own Cloudflare.
+The owner, 2026-12-06: chat apps and apps work on the shared worker by default. The card, saved logins and helpers' cloud computers stay on the person's own Cloudflare. The owner, 2026-12-09: apps means Opal's own catalog too ([58-connections.md](58-connections.md)), not only Composio.
 
 | | No cloud of one's own | A cloud of one's own |
 |---|---|---|
@@ -15,15 +15,15 @@ The owner, 2026-12-06: chat apps and apps work on the shared worker by default. 
 
 ## A copy on the shared worker
 
-- **Its key.** The Mac makes it, `egc_` and 64 hex characters, the first time something is kept. It is the bearer of every call. The worker keeps no list of keys.
+- **Its key.** The Mac makes it, `egc_` and 64 hex characters, the first time it needs one. It is the bearer of every call. The worker keeps no list of keys.
 - **Its id.** The first 16 bytes, in hex, of the SHA-256 of `egg-copy-v1:` and the key. The worker works it out from the bearer, so it looks nothing up.
 - **Its hub.** A `Hub` object of its own, named `c:<id>`. The owner's is `egg`. No copy can reach another's chat apps, apps or messages: the name comes from the key and nothing else.
-- **Its addresses.** A platform calls `/c/<id>/channel/<channel>` and `/c/<id>/source/<source>`. The Mac calls the plain paths with its key.
+- **Its addresses.** A platform calls `/c/<id>/channel/<channel>` and `/c/<id>/source/<source>`. A catalog app's sign-in comes back to `/c/<id>/connect/back`, and its client document is `/c/<id>/connect/client.json`, so each copy is an app of its own to the app's sign-in server. The Mac calls the plain paths with its key.
 - **Any deployment takes copy keys**, a person's own worker too. It costs nothing unused.
 
 ### What its key opens
 
-Channels (connect, pair, remove, the main channel, asks and answers), people and messages between owners, sources (the key, apps, sign-ins, actions), the nudge socket, and leaving. The list is `ROUTES` in `apps/cloud/src/copy.ts`.
+Channels (connect, pair, remove, the main channel, asks and answers), people and messages between owners, sources (the key, apps, sign-ins, actions), Opal's catalog (looking, connecting, keys, removing), the nudge socket, and leaving. The list is `ROUTES` in `apps/cloud/src/copy.ts`.
 
 ### What it never opens
 
@@ -37,14 +37,14 @@ Channels (connect, pair, remove, the main channel, asks and answers), people and
 `Reach` (`apps/daemon/src/cloud/reach.ts`) is the one place that says where chat apps and apps live.
 
 - A cloud of one's own, when there is one. Else the shared worker, when the copy is on one. Else nowhere, and the rows say "Set up the cloud first".
-- **Nothing is asked of the shared worker until something is kept there.** Before that the Mac answers reads itself: every channel as it starts, no source, no people. A copy that never connects anything makes no key, no hub and no call.
-- The first thing kept (a chat app's key, the source's key) makes the copy's key and marks the copy begun. Then the nudge socket opens to the shared worker.
+- **Nothing is asked of the shared worker until something is kept there.** Before that the Mac answers reads itself: every channel as it starts, no source, no people, no catalog app. A copy that never connects anything makes no hub and no call. The one read before is looking in Opal's catalog, which the worker answers without a hub.
+- The first thing kept (a chat app's key, the source's key, a catalog app) marks the copy begun. Then the nudge socket opens to the shared worker.
 - Helpers' tools follow: messages to other owners and reading apps work once begun; calls and cloud apps still need a cloud of one's own.
 
 ## Moving to a cloud of one's own
 
 - Chat apps and apps live on the new worker from then on. The Mac tells the shared worker to leave: each chat app and app is told to stop calling, then the hub's store is wiped. The copy's key is dropped when that has worked, and tried again at the next start when it has not.
-- Nothing is carried over. A chat app paired on the shared worker is paired again, and the source's key typed again. This is why setup puts the cloud first ([48-onboarding.md](48-onboarding.md)).
+- Nothing is carried over. A chat app paired on the shared worker is paired again, the source's key typed again, and each catalog app signed in to again. This is why setup puts the cloud first ([48-onboarding.md](48-onboarding.md)).
 
 ## In the product
 
@@ -65,7 +65,7 @@ One line, where a key is about to be typed with no cloud of one's own: "Kept on 
 | `apps/cloud/src/hub.ts` | `leave`, and knowing it is a copy's |
 | `apps/daemon/src/cloud/reach.ts` | `Reach` |
 | `apps/daemon/src/cloud/` `phone`, `sources`, `people`, `chat-asks` | Ask through `Reach` |
-| `apps/web/src/views/Channels.tsx`, `Apps.tsx` | The one line |
+| `apps/web/src/views/Channels.tsx`, `AppsPage.tsx` | The one line |
 
 ## Proven, and not
 

@@ -63,6 +63,12 @@ export function ranOf(result: Json): SourceRan {
   return { ok: result.isError !== true, data: cut };
 }
 
+/** The catalog's listings matching the words, by name. Needs no hub: a copy that only looks makes none. */
+export function catalogOf(listings: Listing[], query: string): CatalogEntry[] {
+  const q = query.trim().toLowerCase();
+  return listings.filter((l) => !q || l.name.toLowerCase().includes(q) || l.slug.includes(q)).map(entryOf).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export class Connections {
   readonly #d: ConnectionsDeps;
   readonly #mcp: McpClient;
@@ -73,10 +79,7 @@ export class Connections {
     migrateConnections(deps.sql);
   }
 
-  catalog(query: string): CatalogEntry[] {
-    const q = query.trim().toLowerCase();
-    return this.#d.catalog.filter((l) => !q || l.name.toLowerCase().includes(q) || l.slug.includes(q)).map(entryOf).sort((a, b) => a.name.localeCompare(b.name));
-  }
+  catalog(query: string): CatalogEntry[] { return catalogOf(this.#d.catalog, query); }
 
   list(): ConnectionShown[] { return this.#rows().map(shown); }
   state(): ConnectionsState { return { connections: this.list() }; }

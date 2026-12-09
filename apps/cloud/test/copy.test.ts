@@ -1,7 +1,8 @@
 // A copy with no cloud of its own on the shared worker: plan/50-shared-reach.md.
 import { describe, expect, it } from "vitest";
 import { CHANNEL_TAKE_MS, COPY_ID, copyId, type Nudge } from "@egg/schema";
-import { copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB } from "../src/copy.ts";
+import { connectOpen } from "../src/connections/router.ts";
+import { copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB, type Place } from "../src/copy.ts";
 import { Phone } from "../src/channels/phone.ts";
 import { telegram } from "../src/channels/telegram.ts";
 import { matchRoute } from "../src/routes.ts";
@@ -42,7 +43,8 @@ describe("a copy's key and address", () => {
 describe("what a copy may ask", () => {
   it("opens chat apps and apps, and nothing of a cloud of one's own", () => {
     for (const [method, path] of [["GET", "/channels"], ["PUT", "/channels/telegram"], ["POST", "/channels/telegram/pair"], ["POST", "/channels/telegram/say"], ["GET", "/nudge"],
-      ["GET", "/people"], ["GET", "/sources"], ["PUT", "/sources/composio"], ["POST", "/actions/GMAIL_SEND"], ["POST", "/channel/telegram"], ["POST", "/source/composio"], ["DELETE", "/copy"]] as const) {
+      ["GET", "/people"], ["GET", "/sources"], ["PUT", "/sources/composio"], ["POST", "/actions/GMAIL_SEND"], ["POST", "/channel/telegram"], ["POST", "/source/composio"], ["DELETE", "/copy"],
+      ["GET", "/catalog"], ["GET", "/connections"], ["POST", "/connections"], ["PUT", "/connections/notion"], ["DELETE", "/connections/notion"], ["GET", "/connect/back"], ["GET", "/connect/client.json"]] as const) {
       expect(copyMay(route(method, path)), path).toBe(true);
     }
     for (const [method, path] of [["GET", "/h/h_first/state"], ["POST", "/h/h_first/run"], ["POST", "/hook/h_first/w_1/abc"], ["GET", "/vault"], ["PUT", "/keys"], ["GET", "/wallet"], ["POST", "/wallet"],
@@ -65,6 +67,14 @@ describe("what a copy may ask", () => {
     expect(copyAsked(route("GET", "/channels"), null, null)).toEqual({ copy: null });
     expect(copyAsked(route("GET", "/wallet"), null, null)).toEqual({ copy: null });
     expect(copyAsked(route("GET", "/channels"), null, await copyId(KEY))).toEqual({ refuse: 404 });
+  });
+
+  it("gives a copy its own sign-in return for apps from Opal's catalog", async () => {
+    const id = await copyId(KEY);
+    const origin = `https://egg.example.workers.dev/c/${id}`;
+    const there = { hub: null, origin, copy: id } as unknown as Place;
+    const doc = await (await connectOpen(route("GET", "/connect/client.json"), new URL(`${origin}/connect/client.json`), there))!.json();
+    expect(doc).toMatchObject({ client_id: `${origin}/connect/client.json`, redirect_uris: [`${origin}/connect/back`] });
   });
 
   it("names a copy's apps account after its own address", async () => {

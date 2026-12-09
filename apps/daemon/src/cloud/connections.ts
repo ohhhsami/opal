@@ -1,21 +1,23 @@
-// Settings, Apps: apps from Opal's own catalog (plan/58-connections.md). The owner's own cloud keeps each sign-in;
-// this side only passes what the owner typed up once, and gets back the apps and how each was connected.
+// Settings, Apps: apps from Opal's own catalog (plan/58-connections.md). The worker keeps each sign-in: the owner's
+// own, else the shared one (reach.ts, plan/50-shared-reach.md). This side only passes what the owner typed up once,
+// and gets back the apps and how each was connected.
 import type { CatalogEntry, ConnectionAdded, ConnectionsState } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 import { said } from "./wallet.ts";
 
-/** `cloud`: the owner's own cloud is set up. Connections live only there. */
+/** `cloud`: there is a worker to keep them, the owner's own or the shared one. */
 export type ConnectionsView = ConnectionsState & { cloud: boolean };
 
 export function connectionRoutes(r: Router, services: () => Services): void {
-  const cloud = () => services().cloud;
+  const reach = () => services().reach;
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-    if (!cloud().connected) throw new HttpError(409, "Set up the cloud first");
-    return cloud().call<T>(method, path, body).catch((e: Error) => { throw new HttpError(409, said(e)); });
+    if (!reach().connected) throw new HttpError(409, "Set up the cloud first");
+    return reach().call<T>(method, path, body).catch((e: Error) => { throw new HttpError(409, said(e)); });
   };
+  // Nothing kept on the shared worker yet: there is nothing to list, and it is not asked.
   const view = async (): Promise<ConnectionsView> =>
-    cloud().connected ? { cloud: true, ...(await call<ConnectionsState>("GET", "/connections")) } : { cloud: false, connections: [] };
+    !reach().connected ? { cloud: false, connections: [] } : !reach().begun ? { cloud: true, connections: [] } : { cloud: true, ...(await call<ConnectionsState>("GET", "/connections")) };
   const slug = (s: string | undefined): string => {
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(s ?? "")) throw new HttpError(404, "No such app");
     return s!;

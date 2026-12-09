@@ -1,8 +1,11 @@
 // Chat apps and apps with no cloud of one's own (plan/50-shared-reach.md): they go to the shared worker, behind a
 // key this copy made, and nothing is asked of it before something is kept there. The worker is a stand-in.
+import { Readable } from "node:stream";
 import { copyId, COPY_KEY } from "@egg/schema";
 import { describe, expect, it } from "vitest";
+import { connectionRoutes } from "../src/cloud/connections.ts";
 import type { Keys } from "../src/config.ts";
+import { Router } from "../src/http/router.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
@@ -17,11 +20,20 @@ async function world(keys: Keys) {
     const path = new URL(url).pathname;
     calls.push({ method: init.method ?? "GET", url, bearer: String((init.headers as Record<string, string>)?.authorization ?? "").replace("Bearer ", ""), body: init.body ? JSON.parse(String(init.body)) : null });
     const body = path === "/channels" ? { channels: [{ channel: "telegram", bot: "@opal_bot", paired: false, code: "1234", codeExpiresAt: null, link: null }, { channel: "email", bot: null, paired: false, code: null, codeExpiresAt: null, link: null }], main: null }
+      : path === "/connections" ? { connections: [] } : path === "/catalog" ? { apps: [] }
       : path === "/people" ? { owner: "", contacts: [], waiting: [], recent: [], sentToday: 0 } : path === "/sources" ? { sources: [{ source: "composio", connected: true, shown: "ak_…", deliveries: 0, triggers: [] }] } : { ok: true, receipts: [] };
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   }) as unknown as typeof fetch;
   const s = new Services(egg, { driver: new FakeDriver([{ say: "ok" }]), settings: base, keys, fetcher });
   return { s, calls };
+}
+
+async function ask(r: Router, method: string, url: string, body?: unknown) {
+  const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), { url, method, headers: {} });
+  let status = 0, text = "";
+  const res = { writableEnded: false, headersSent: false, setHeader() { return this; }, writeHead(code: number) { status = code; this.headersSent = true; return this; }, end(t: string) { text = t; this.writableEnded = true; } };
+  await r.handle(req as never, res as never);
+  return { status, json: JSON.parse(text || "{}") };
 }
 
 describe("with no cloud of one's own", () => {
@@ -61,6 +73,21 @@ describe("with no cloud of one's own", () => {
     expect((await s.sources.connect("composio", { key: "ak_test" })).sources[0]).toMatchObject({ connected: true });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`PUT ${SHARED}/sources/composio`, `GET ${SHARED}/sources`]);
     expect(calls[0]!.bearer).toBe(s.keys.copyKey);
+  });
+
+  it("connects apps from Opal's catalog there too, and lists none before something is kept", async () => {
+    const { s, calls } = await world({ networkUrl: SHARED });
+    const r = new Router();
+    connectionRoutes(r, () => s);
+    expect((await ask(r, "GET", "/api/connections")).json).toEqual({ cloud: true, connections: [] });
+    expect(calls).toEqual([]);
+    expect((await ask(r, "GET", "/api/connections/catalog?q=lin")).status).toBe(200);
+    expect(s.reach.begun).toBe(false);
+    await ask(r, "POST", "/api/connections", { slug: "linear" });
+    expect(s.reach.begun).toBe(true);
+    await ask(r, "GET", "/api/connections");
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`GET ${SHARED}/catalog?q=lin`, `POST ${SHARED}/connections`, `GET ${SHARED}/connections`]);
+    expect(calls.every((c) => c.bearer === s.keys.copyKey)).toBe(true);
   });
 
   it("has nowhere when there is no shared worker either", async () => {
