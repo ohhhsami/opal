@@ -14,7 +14,7 @@ export type LinkKind = "screen" | "opal";
 export type LinkState = { kind: LinkKind; name: string; until: string };
 
 /** Never passed through a link or a phone, either way: keys, the wallet, saved logins, setup, the owner's terminals, and adding phones. */
-export const LINK_CLOSED = /^\/api\/(wallet|logins|keys|settings|setup|onboarding|account|cloud\/setup|cloud\/[\w-]+\/shell|terminal|chatgpt|claude|phones)(\/|$)/;
+export const LINK_CLOSED = /^\/api\/(wallet|logins|keys|settings|heartbeat\/apps|personal\/priorities|setup|onboarding|account|cloud\/setup|cloud\/[\w-]+\/shell|terminal|chatgpt|claude|phones)(\/|$)/;
 /** The one socket a link carries: a helper's screen. */
 export const LINK_SOCKET = /^\/api\/cloud\/[\w-]+\/screen\/?$/;
 

@@ -16,8 +16,6 @@ const APPS = /^\/api\/apps\/run$/;
 const MAX_ANSWER = 24_000;
 const MAX_CODE = 1_500;
 
-const pathOf = (p: string) => p.split("?")[0]!;
-
 /** The routes whose address or code holds the word, each with its code; all of them, one line each, without one. */
 export function lookUp(word: string | undefined): string {
   const routes = ownApi()?.router.list() ?? [];
@@ -47,13 +45,15 @@ export function appTool(s: Services, run: RunContext): EggTool {
       const method = String(a.method ?? "GET");
       const path = String(a.path ?? "");
       if (!path.startsWith("/api/")) return "Give a path that starts with /api/. look lists them.";
-      if (NOT_FOR_TOOLS.some((p) => p.test(pathOf(path)))) return "That route is not for a tool call.";
-      const proposal = /^\/api\/proposals\/([^/]+)\/?$/.exec(pathOf(path));
+      const routePath = new URL(api.base + path).pathname;
+      if (NOT_FOR_TOOLS.some((p) => p.test(routePath))) return "That route is not for a tool call.";
+      if (method !== "GET" && /^\/api\/heartbeat\/apps\/?$/.test(routePath)) return "The owner chooses background app reads in Settings.";
+      const proposal = /^\/api\/proposals\/([^/]+)\/?$/.exec(routePath);
       if (method !== "GET" && proposal && ["rail-view", "world-post"].includes(s.proposals.get(proposal[1]!)?.kind ?? "")) return "The owner decides this approval card.";
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
-      if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(pathOf(path)))) return "You hand data work to a helper: delegate it.";
-      if (s.settings.delegateOnly && APPS.test(pathOf(path))) return "For a Gmail or Google Calendar lookup, use read_app directly. For a change or another app, delegate it.";
+      if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(routePath))) return "You hand data work to a helper: delegate it.";
+      if (s.settings.delegateOnly && APPS.test(routePath)) return "For a Gmail or Google Calendar lookup, use read_app directly. For a change or another app, delegate it.";
       let res: Response;
       try {
         res = await fetch(api.base + path, {

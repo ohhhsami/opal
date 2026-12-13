@@ -54,6 +54,11 @@ describe("what gets a toast that stays", () => {
     expect(keys({ ...s, nav: { ...away, chat: true, stage: "open" } })).toEqual(["nd_1"]);
     expect(waitingFor(s, Date.now(), true).map((w) => w.key)).toEqual(["pr_1", "card_1", "nd_1", "nd_2"]);
   });
+  it("shows a source-backed nudge only for a supported provider destination", () => {
+    const source = (id: string): Suggestion => ({ id, at: "", kind: "do", title: "Review requested", detail: "Spring", label: "Open GitHub", hatchlings: ["h_first"], opens: { kind: "app", id } });
+    const url = "https://github.com/sample/spring/pull/4";
+    expect(keys({ nav: away, proposals: [], cards: [], dismissed: [], nudges: [source(url), source("https://example.org")] })).toEqual([url]);
+  });
   it("is all collected by the bell, put away or seen elsewhere or not", () => {
     const s = { proposals: [proposal("pr_1"), proposal("pr_2", "declined")], cards: [choice, note], dismissed: ["pr_1", "card_1"], nav: { ...away, chat: true, stage: "open" as const } };
     expect(waitingFor(s)).toEqual([]);

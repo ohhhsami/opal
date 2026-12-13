@@ -16,8 +16,14 @@ Since 2026-12-09 Composio is one of three ways in ([58-connections.md](58-connec
 
 ## Settings, Apps
 
-- With the key added, the row lists the apps signed in to, by name, and Add. Add is a search over every app Composio signs the owner in to with its own registration, with events or without. Each shows Connect, or Connected.
+- The Apps page lists the owner’s connections. Its search covers Opal’s catalog and, once the Composio key is added, apps Composio can sign the owner into, with events or without. See [58-connections.md](58-connections.md).
 - The editor's list ("An app" in a routine) still shows only apps that have events.
+
+## Setup during a conversation
+
+When a connection would help answer the current request, Opal can check its setup and offer the missing steps in the conversation. The guide opens the relevant Settings control. The owner enters credentials and finishes sign-in there (E2, E9, E16). A working connection is ready to use. If Opal cannot verify a connection, it reports that the check was unavailable.
+
+For periodic checks, the guide also accounts for the Heartbeat switch and the selected app's background permission. The [Heartbeat guide](heartbeat-guide.md) walks through both.
 
 ## In the machine
 

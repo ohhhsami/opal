@@ -21,7 +21,7 @@ export function chatTranscript(bubbles: Bubble[], speaker: string): Bubble[] {
   for (const bubble of bubbles) {
     if (bubble.personalView && !bubble.personalOriginal && bubble.text.endsWith("?")) continue;
     const lines = bubble.voiceTurn ? heard.get(bubble.voiceTurn) : undefined;
-    if (bubble.who === "hatchling" && lines?.has(words(bubble.text)) && !bubble.personalView && !bubble.attachments?.length && !bubble.mark) continue;
+    if (bubble.who === "hatchling" && lines?.has(words(bubble.text)) && !bubble.personalView && !bubble.setupGuide && !bubble.attachments?.length && !bubble.mark) continue;
     transcript.push(bubble);
     if (bubble.who !== "user" || (!bubble.receipt && !bubble.spokenReply)) continue;
     const shown = new Set<string>();

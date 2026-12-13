@@ -37,6 +37,7 @@ import { appsTool } from "../cloud/sources.ts";
 import { cardsProblem } from "../cloud/wallet.ts";
 import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
+import { setupOffers } from "./setup-offer.ts";
 import { readAppTool } from "./read-app.ts";
 import { appTool } from "./app-tool.ts";
 import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
@@ -66,8 +67,11 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
 
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
+  const ownerChat = run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds;
+  const setup = ownerChat && !run.part ? setupOffers(s, run) : null;
   const tools: EggTool[] = [
     results.reader, decisionTool(s, run.id),
+    ...(setup ? [setup.tool] : []),
     ...personalTools(s, run).map(tool => results.page(tool)),
     {
       name: "catalogue", readOnly: true, label: () => "choosing blocks",
@@ -415,7 +419,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.reach.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.
-    ...(s.reach.begun && h.kind === "first" && run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds ? [results.page(readAppTool(s.sources))] : []),
+    ...(h.kind === "first" && ownerChat && (s.reach.begun || setup) ? [results.page(readAppTool(s.sources, setup?.app))] : []),
     appTool(s, run),
     // Past what a brief lists with jobs, the others are found by job (plan/06-hatchlings-and-bus.md).
     ...(others.length > INLINE_ROSTER ? [helpersTool(() => egg.definition, h, nameOf)] : []),

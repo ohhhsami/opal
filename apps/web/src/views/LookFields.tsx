@@ -14,7 +14,7 @@ export function Seg<T extends string>({ options, value, onPick, busy }: { option
   return <span className="seg" role="group">{options.map((o) => <button type="button" key={o.id} aria-pressed={o.id === value} aria-busy={busy && o.id === value ? true : undefined} disabled={busy} onClick={() => onPick(o.id)}>{o.icon && <Icon name={o.icon} size={15} filled={o.id === value} />}{o.label}</button>)}</span>;
 }
 
-export const Field = ({ label, children }: { label: string; children: ReactNode }) => <div className="field"><span className="field-name">{label}</span>{children}</div>;
+export const Field = ({ id, label, children }: { id?: string; label: string; children: ReactNode }) => <div id={id} className="field"><span className="field-name">{label}</span>{children}</div>;
 
 /** Colour, mode, type, density, time and degrees. `waiting` says which theme choice is still being saved. */
 export function Look({ looks, onTheme, busy = false, waiting = () => false }: { looks: Looks; onTheme: (patch: Partial<Looks>) => void; busy?: boolean; waiting?: (k: keyof Looks) => boolean }) {

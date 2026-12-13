@@ -35,7 +35,7 @@ export type SourceTrigger = { hatchling: string; trigger: string; app: string; s
 /** One source as Settings shows it. `deliveries` is this month's. `triggers` is every trigger kept there, on or not. */
 export type SourceState = { source: SourceName; connected: boolean; shown: string | null; deliveries: number; triggers: SourceTrigger[] };
 
-export type SourceApp = { app: string; name: string; logo: string | null };
+export type SourceApp = { app: string; name: string; logo: string | null; stamp?: string };
 /** One setting of an event, as a field. A "choice" has `options`. `value` is what it holds when left alone. */
 export type SourceField = { key: string; label: string; type: "text" | "number" | "toggle" | "choice"; options?: string[]; required: boolean; value?: string | number | boolean };
 export type SourceEvent = { event: string; name: string; fields: SourceField[] };

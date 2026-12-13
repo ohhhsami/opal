@@ -331,7 +331,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       {nav.overlay === "hands" && <Hands />}
       {nav.overlay === "usage" && <Usage />}
       {nav.overlay === "board" && <Board />}
-      {nav.overlay === "apps" && <AppsPage />}
+      {nav.overlay === "apps" && <AppsPage searchFor={nav.setupTarget?.kind === "app" ? nav.setupTarget.name : undefined} />}
       {chats && <Chats />}
       {nav.overlay === "file" && nav.subject && <FileSheet key={nav.subject} id={nav.subject} />}
       {/* A hatchling's growth is a tab of its own window, never a place apart. */}

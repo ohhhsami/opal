@@ -40,6 +40,7 @@ import { teachRoutes } from "../hatchlings/teach.ts";
 import { charterRoutes } from "../hatchlings/charter-routes.ts";
 import { memoryRoutes } from "../memory/routes.ts";
 import { phoneRoutes } from "../cloud/phone.ts";
+import { heartbeatAppRoutes } from "../hatchlings/heartbeat-apps.ts";
 import { sourceRoutes } from "../cloud/sources.ts";
 import { walletRoutes } from "../cloud/wallet.ts";
 import { loginRoutes } from "../cloud/logins.ts";
@@ -314,6 +315,7 @@ export function routes(r: Router, app: App): void {
   memoryRoutes(r, s);
   phoneRoutes(r, s);
   sourceRoutes(r, s);
+  heartbeatAppRoutes(r, s);
   walletRoutes(r, s);
   loginRoutes(r, s);
   connectionRoutes(r, s);

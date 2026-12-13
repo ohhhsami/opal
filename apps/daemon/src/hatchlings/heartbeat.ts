@@ -9,6 +9,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { allRecords } from "../data/records.ts";
 import type { Services } from "../services.ts";
+import { profilePriorities } from "../personal/profile.ts";
+import { HeartbeatApps } from "./heartbeat-apps.ts";
 import { greetingNotes } from "./greeting.ts";
 import { type NudgeDraft, standingFailures } from "./nudges.ts";
 import { small } from "../runs/small.ts";
@@ -99,7 +101,8 @@ const norm = (q: string) => q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").tri
 export class Heartbeat {
   private s: Services;
   private busy = false;
-  constructor(services: Services) { this.s = services; }
+  readonly apps: HeartbeatApps;
+  constructor(services: Services) { this.s = services; this.apps = new HeartbeatApps(services); }
 
   private get db() { return this.s.egg.db; }
 
@@ -146,7 +149,7 @@ export class Heartbeat {
       const paths = g.paths.filter((p) => p.status === "suggested").map((p) => p.title);
       return `- ${g.subject} ${name}: ${STAGE_NAMES[g.stage]}${g.missing.length ? `. Missing: ${g.missing.slice(0, 2).map((m) => m.what).join("; ")}` : ""}${paths.length ? `. Could grow: ${paths.slice(0, 2).join("; ")}` : ""}`;
     });
-    const raised = nudges.recent(now).map((x) => `- ${x.title} (${x.status === "open" ? "still open" : x.status})`);
+    const raised = nudges.recent(now).filter(x => !x.appUrl).map((x) => `- ${x.title} (${x.status === "open" ? "still open" : x.status})`);
     return [
       ...greetingNotes(d, records, now, null, null).filter((l) => !l.startsWith("Their name")),
       `Helpers:\n${hatchlings.join("\n")}`,
@@ -166,14 +169,19 @@ export class Heartbeat {
 
   /** One beat. Returns the nudges it raised: none, most of the time. */
   async beat(now = new Date()): Promise<NudgeDraft[]> {
-    if (this.busy) return [];
+    if (this.s.settings.heartbeat === false || this.busy) return [];
     this.busy = true;
     try {
       this.db.setMeta(LAST, String(now.getTime()));
+      const priorities = profilePriorities(this.db, now);
+      const appDrafts = (await this.apps.check(now, priorities).catch(() => [])).slice(0, 1);
+      const appRaised = this.s.nudges.raise(appDrafts, now);
+      const fromApps = appDrafts.slice(0, appRaised.length);
       const notes = this.notes(now);
+      if (priorities.length) notes.push("Owner priorities, for ranking existing facts only: " + JSON.stringify(priorities));
       // The clock line changes every minute; the rest is what a beat depends on. Unchanged, there is no look.
       const key = createHash("sha256").update(notes.slice(1).join("\n")).digest("hex").slice(0, 16);
-      if (this.db.meta(KEY) === key) return [];
+      if (this.db.meta(KEY) === key || this.s.nudges.list(now).length >= MAX_NUDGES) return fromApps;
       this.db.setMeta(KEY, key);
       const recent = this.s.nudges.recent(now);
       const seen = new Set(recent.map((x) => norm(x.title)));
@@ -182,7 +190,7 @@ export class Heartbeat {
         // Failures already raised are not raised again under other words.
         .filter((n) => !seen.has(norm(n.title)) && !(n.runs?.length && n.runs.every((r) => raisedRuns.has(r))));
       const raised = this.s.nudges.raise(found, now);
-      return found.filter((f) => raised.some((r) => r.title === f.title));
+      return [...fromApps, ...found.filter((f) => raised.some((r) => r.title === f.title))];
     } finally { this.busy = false; }
   }
 

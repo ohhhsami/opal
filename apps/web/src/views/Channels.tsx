@@ -33,9 +33,9 @@ const slackApp = (hook: string): string => `https://api.slack.com/apps?new_app=1
   settings: { event_subscriptions: { request_url: hook, bot_events: ["message.im"] }, interactivity: { is_enabled: true, request_url: hook }, socket_mode_enabled: false, token_rotation_enabled: false, org_deploy_enabled: false },
 }))}`;
 
-export function Channels() {
+export function Channels({ requested }: { requested?: ChannelName }) {
   const [phone, setPhone] = useState<Phone | null>(null);
-  const [picked, setPicked] = useState<ChannelName | null>(null);
+  const [picked, setPicked] = useState<ChannelName | null>(requested ?? null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const load = () => void get<Phone>("/api/channels").then(setPhone).catch(() => undefined);
@@ -81,7 +81,7 @@ export function Channels() {
   const filled = !!info && info.fields.every((f) => (fields[f.key] ?? "").trim());
 
   return (
-    <Link icon="message-circle" label="Chat" state={state} ok={paired.length ? true : null}>
+    <Link id="setup-channel" icon="message-circle" label="Chat" state={state} ok={paired.length ? true : null}>
       {phone?.cloud && (
         <div className="link-pick" data-wrap>
           <span className="link-chips">{visibleChannels.map((name) => <button type="button" key={name} className="chip" data-on={of(name)?.paired || undefined} aria-pressed={picked === name} onClick={() => pick(name)}>{CHANNEL_INFO[name].name}</button>)}</span>

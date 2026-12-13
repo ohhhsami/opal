@@ -35,7 +35,7 @@ export function AccountRow() {
   useEffect(() => { void refresh(); }, []);
   const account = shelf?.account;
   return (
-    <div className="link">
+    <div id="setup-account" className="link">
       <div className="link-row">
         <span className="link-icon"><Icon name="user" size={18} /></span>
         <span className="link-what"><span className="link-name">Account</span><span className="link-state" data-state={account ? "ok" : undefined}>{account ? account.name : shelf && !shelf.network ? "Needs the cloud" : "Signed out"}</span></span>

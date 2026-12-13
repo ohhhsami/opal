@@ -34,7 +34,17 @@ export function connectionRoutes(r: Router, services: () => Services): void {
   r.put("/api/connections/:slug", async (c) => {
     const { fields } = await c.body<{ fields?: unknown }>();
     const trimmed = Object.fromEntries(Object.entries(fields && typeof fields === "object" ? fields : {}).map(([k, v]) => [k, String(v ?? "").trim()]));
-    return { cloud: true, ...(await call<ConnectionsState>("PUT", `/connections/${slug(c.params.slug)}`, { fields: trimmed })) };
+    const app = slug(c.params.slug);
+    const s = services();
+    const result = await call<ConnectionsState>("PUT", `/connections/${app}`, { fields: trimmed });
+    s.heartbeat.apps.clear("catalog", app);
+    return { cloud: true, ...result };
   });
-  r.delete("/api/connections/:slug", async (c) => ({ cloud: true, ...(await call<ConnectionsState>("DELETE", `/connections/${slug(c.params.slug)}`)) }));
+  r.delete("/api/connections/:slug", async (c) => {
+    const app = slug(c.params.slug);
+    const s = services();
+    const result = await call<ConnectionsState>("DELETE", `/connections/${app}`);
+    s.heartbeat.apps.clear("catalog", app);
+    return { cloud: true, ...result };
+  });
 }

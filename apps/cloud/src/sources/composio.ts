@@ -94,7 +94,17 @@ export function composio(fetcher: typeof fetch = fetch): Source {
     return id;
   };
 
+  const accounts = async (creds: SourceCreds, user: string) => {
+    const found = items(await api(creds.key, "GET", `/connected_accounts${q({ user_ids: user, statuses: "ACTIVE", limit: 100 })}`));
+    return found.flatMap(row => {
+      const app = asText(asRecord(row.toolkit)?.slug)?.toLowerCase();
+      const id = asText(row.id);
+      return row.status === "ACTIVE" && row.is_disabled !== true && app && id ? [{ app, id }] : [];
+    });
+  };
+
   return {
+    accounts,
     async connect(fields, hook) {
       const key = fields.key!;
       const wanted = { webhook_url: hook, enabled_events: [EVENT], version: "V3" };
@@ -133,9 +143,7 @@ export function composio(fetcher: typeof fetch = fetch): Source {
       return asText(mine?.id);
     },
     async signedIn(creds, user) {
-      const found = items(await api(creds.key, "GET", `/connected_accounts${q({ user_ids: user, statuses: "ACTIVE", limit: 100 })}`));
-      const slugs = found.filter((a) => a.status === "ACTIVE" && a.is_disabled !== true).flatMap((a) => asText(asRecord(a.toolkit)?.slug)?.toLowerCase() ?? []);
-      return [...new Set(slugs)].sort();
+      return [...new Set((await accounts(creds, user)).map(a => a.app))].sort();
     },
     async actions(creds, app, query) {
       const found = items(await api(creds.key, "GET", `/tools${q({ toolkit_slug: app.toLowerCase(), ...(query ? { query } : {}), include_deprecated: false, limit: 12 })}`));

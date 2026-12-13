@@ -59,7 +59,7 @@ export async function sourceAsked(route: Match, request: Request, url: URL, env:
       case "sourceApps":
         return json({ apps: await hub.sourceApps(source, url.searchParams.get("q") ?? "", url.searchParams.get("all") === "1") });
       case "sourceSignedIn":
-        return json({ apps: await hub.appsSignedIn(source) });
+        return json({ apps: await hub.appsSignedIn(source, url.searchParams.get("heartbeat") === "1") });
       case "sourceApp":
         return json(await hub.sourceApp(source, app));
       case "sourceLink":
@@ -82,9 +82,10 @@ async function actions(route: Match, request: Request, url: URL, hub: DurableObj
     }
     const action = await hub.appAction(route.params.action ?? "");
     if (!action) return fail(404, "No such action");
-    const body = (await readJson(request, 256 * 1024)) as { args?: unknown } | null;
+    const body = (await readJson(request, 256 * 1024)) as { args?: unknown; readApp?: unknown; stamp?: unknown } | null;
+    if (body?.readApp !== undefined && typeof body.readApp !== "string") return fail(400, "Name the app to read");
     const args = body?.args && typeof body.args === "object" && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
-    return json(await hub.appRun(action, args));
+    return json(await hub.appRun(action, args, "composio", body?.readApp, typeof body?.stamp === "string" ? body.stamp : undefined));
   } catch (cause) {
     return fail(400, errorText(cause));
   }

@@ -42,11 +42,13 @@ export class Sources {
   /** Hands what the owner typed to the worker, which checks it with the source and keeps it. This Mac keeps nothing. */
   async connect(source: SourceName, fields: Record<string, string>): Promise<SourcesStatus> {
     await this.call("PUT", this.at(source), { fields });
+    this.s.heartbeat.apps.clear("composio");
     return this.status();
   }
 
   async remove(source: SourceName): Promise<SourcesStatus> {
     await this.call("DELETE", this.at(source));
+    this.s.heartbeat.apps.clear("composio");
     return this.status();
   }
 
@@ -56,8 +58,8 @@ export class Sources {
   }
 
   /** The apps the owner signed in to, which cloud hatchlings may act in. */
-  async signedIn(source: SourceName): Promise<SourceApp[]> {
-    return (await this.call<{ apps?: SourceApp[] }>("GET", this.at(source, "/signed-in"))).apps ?? [];
+  async signedIn(source: SourceName, heartbeat = false): Promise<SourceApp[]> {
+    return (await this.call<{ apps?: SourceApp[] }>("GET", this.at(source, heartbeat ? "/signed-in?heartbeat=1" : "/signed-in"))).apps ?? [];
   }
 
   app(source: SourceName, app: string): Promise<SourceAppDetail> {
@@ -75,8 +77,8 @@ export class Sources {
   }
 
   /** Does one as the owner's account. Whether Opal may is decided before this: its app tool. */
-  run(action: string, args: Record<string, unknown>): Promise<SourceRan> {
-    return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args });
+  run(action: string, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
+    return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args, ...(readApp ? { readApp, stamp } : {}) });
   }
 
   /** Where each of a hatchling's app triggers stands at its source, by trigger id. Empty when the cloud cannot say. */

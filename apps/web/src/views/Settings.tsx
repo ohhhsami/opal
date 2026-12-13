@@ -1,6 +1,7 @@
 // Settings: how the egg looks, and what it is connected to. A theme only remaps tokens. The user can recolour
 // and retype the whole egg; hatchlings cannot.
 import { WorldModelRow } from "./WorldModelRow.tsx";
+import { OwnerPriorities } from "./OwnerPriorities.tsx";
 import { DecisionForm } from "./DecisionApi.tsx";
 import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
@@ -13,6 +14,7 @@ import { isClaudeToken, tokenIn } from "../claude-token.ts";
 import { voiceChanged } from "../stage/voice.ts";
 import { go, setState, toast, useStore } from "../state.ts";
 import { Apps } from "./Apps.tsx";
+import { HeartbeatApps } from "./HeartbeatApps.tsx";
 import { Wallet } from "./Wallet.tsx";
 import { Memory } from "./Memory.tsx";
 import { Channels } from "./Channels.tsx";
@@ -31,9 +33,9 @@ export const modelName = (id: string) => { const m = /^claude-([a-z]+)-(\d+)-(\d
 const until = (iso: string) => { const d = new Date(iso); const today = d.toDateString() === new Date().toDateString(); return d.toLocaleString(undefined, today ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }); };
 
 /** Something Egg is connected to. Its form opens in place, and only when you ask for it. */
-export function Link({ icon, label, state, ok, action, onAction, busy, children }: { icon: string; label: string; state: string; ok: boolean | null; action?: string; onAction?: () => void; busy?: boolean; children?: ReactNode }) {
+export function Link({ id, icon, label, state, ok, action, onAction, busy, children }: { id?: string; icon: string; label: string; state: string; ok: boolean | null; action?: string; onAction?: () => void; busy?: boolean; children?: ReactNode }) {
   return (
-    <div className="link">
+    <div id={id} className="link">
       <div className="link-row">
         <span className="link-icon"><Icon name={icon} size={18} /></span>
         <span className="link-what"><span className="link-name">{label}</span><span className="link-state" data-state={ok === null ? undefined : ok ? "ok" : "bad"}>{state}</span></span>
@@ -92,7 +94,13 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const rt = useEgg();
   const egg = rt.definition.egg;
   const hands = useStore((s) => s.hands);
-  const [page, setPage] = useState<Page>(lastPage);
+  const target = useStore(s => s.nav.setupTarget);
+  const toPage = target?.kind === "heartbeat" || target?.kind === "polish" || target?.kind === "computer" ? "helpers" : "general";
+  const [page, setPage] = useState<Page>(target ? toPage : lastPage);
+  useEffect(() => { if (target) setPage(toPage); }, [target, toPage]);
+  useEffect(() => {
+    if (target && page === toPage) document.getElementById(`setup-${target.kind}`)?.scrollIntoView({ block: "nearest" });
+  }, [target, toPage, page]);
   const turn = (p: Page) => { lastPage = p; setPage(p); };
   const [open, setOpen] = useState<null | "openai" | "anthropic" | "decision">(null);
   const [key, setKey] = useState("");
@@ -166,6 +174,10 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const sections: Record<Page, ReactNode> = {
     general: <>
       <section className="group">
+        <h3 className="group-name">Personalization</h3>
+        <OwnerPriorities />
+      </section>
+      <section className="group">
         <h3 className="group-name">Voice</h3>
         <Field label="Voice"><Seg options={[{ id: "live", label: "GPT-Live", icon: "cloud" }, { id: "local", label: "This Mac", icon: "monitor" }] as const} value={shown("ears", status.ears ?? "live")} busy={holding("ears")} onPick={hears} /></Field>
         {status.ears === "local" && <Field label="Speaks"><Seg options={[{ id: "on", label: "Aloud" }, { id: "off", label: "Text" }] as const} value={shown("speaks", status.speaks ? "on" : "off")} busy={holding("speaks")} onPick={(v) => talks(v === "on")} /></Field>}
@@ -173,7 +185,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
       <section className="group">
         <h3 className="group-name">Connections</h3>
         <AccountRow />
-        <Link icon="cloud" label="Cloud"
+        <Link id="setup-cloud" icon="cloud" label="Cloud"
           state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Configured" : "Not set up"}
           ok={setup.status === "failed" ? false : cloud ? true : null}
           action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? "Set up" : status.cloudUpdate ? "Update" : undefined} busy={holding("cloud")} onAction={connect}>
@@ -185,7 +197,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
             </div>
           )}
         </Link>
-        <Channels />
+        <Channels key={target?.kind === "channel" ? target.name : ""} requested={target?.kind === "channel" ? target.name : undefined} />
         <People />
         <Apps />
         <Wallet />
@@ -196,8 +208,9 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
       <section className="group">
         <h3 className="group-name">Work</h3>
         <Field label="Budget"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Each helper's" }] as const} value={shown("budget", status.budget ? "on" : "off")} busy={holding("budget")} onPick={(v) => hold("budget", v, () => send({ settings: { budget: v === "on" } }))} /></Field>
-        <Field label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={shown("heartbeat", status.heartbeat === false ? "off" : "on")} busy={holding("heartbeat")} onPick={(v) => hold("heartbeat", v, () => send({ settings: { heartbeat: v === "on" } }))} /></Field>
-        <Field label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={shown("polish", status.polish === false ? "off" : "on")} busy={holding("polish")} onPick={(v) => hold("polish", v, () => send({ settings: { polish: v === "on" } }))} /></Field>
+        <Field id="setup-heartbeat" label="Heartbeat"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "15 min" }] as const} value={shown("heartbeat", status.heartbeat === false ? "off" : "on")} busy={holding("heartbeat")} onPick={(v) => hold("heartbeat", v, () => send({ settings: { heartbeat: v === "on" } }))} /></Field>
+        <HeartbeatApps />
+        <Field id="setup-polish" label="Polish"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "6 h" }] as const} value={shown("polish", status.polish === false ? "off" : "on")} busy={holding("polish")} onPick={(v) => hold("polish", v, () => send({ settings: { polish: v === "on" } }))} /></Field>
         <ComputerRow status={status} onStatus={onStatus} value={shown("computer", status.computer?.on ? "on" : "off") as "on" | "off"} busy={holding("computer")} onPick={(v) => hold("computer", v, () => send({ settings: { computer: v === "on" } }))} />
       </section>
       <section className="group">

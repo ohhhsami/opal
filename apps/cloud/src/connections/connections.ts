@@ -1,6 +1,7 @@
 // Apps connected from Opal's own catalog, for the Hub (plan/58-connections.md). Each sign-in is sealed under its own
 // seal name; only the worker opens it, to call the app's MCP server. What a run may do is decided by its own object.
 import { addressListing, CONNECTION_ACTION, CONNECTIONS_MAX, entryOf, type CatalogEntry, type ConnectionAdd, type ConnectionAdded, type ConnectionHow, type ConnectionShown, type ConnectionsState, type Listing, type SourceAction, type SourceApp, type SourceRan } from "@egg/schema";
+import { compactHeartbeatRead } from "@egg/schema";
 import { argsOf } from "../sources/composio.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
@@ -54,11 +55,15 @@ export function toolAction(slug: string, appName: string, t: Json): SourceAction
 }
 
 /** What a tool gave back, as text. Structured content when there is no text. */
-export function ranOf(result: Json): SourceRan {
+export function ranOf(result: Json, heartbeatAction?: string): SourceRan {
   if (result.resultType === "input_required") return { ok: false, data: "The app asked for more input, which Opal does not give" };
   const content = Array.isArray(result.content) ? result.content : [];
   const texts = content.map((c) => asRecord(c)).filter((c) => c?.type === "text" && typeof c.text === "string").map((c) => c!.text as string);
   const data = texts.length ? texts.join("\n") : JSON.stringify(result.structuredContent ?? content);
+  if (heartbeatAction && result.isError !== true) {
+    try { return { ok: true, data: compactHeartbeatRead(heartbeatAction, data) }; }
+    catch { return { ok: false, data: "This app returned unreadable items" }; }
+  }
   const cut = data.length > RAN_MAX ? `${data.slice(0, RAN_MAX)}\n[cut at ${RAN_MAX} characters]` : data;
   return { ok: result.isError !== true, data: cut };
 }
@@ -170,13 +175,17 @@ export class Connections {
     return (await this.#list(m[1]!)).find((a) => a.action === id) ?? null;
   }
 
-  async run(action: SourceAction, args: Record<string, unknown>): Promise<SourceRan> {
+  async run(action: SourceAction, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
     const m = CONNECTION_ACTION.exec(action.action);
     const row = m ? this.#row(m[1]!) : null;
     if (!m || !row) return { ok: false, data: `${action.appName} is not connected. The owner connects it in Settings, Apps.` };
+    if (readApp && (readApp !== row.slug || row.state !== "on" || row.at !== stamp || !action.reads)) {
+      return { ok: false, data: "The app connection has changed" };
+    }
     const reply = await this.#call(row, "tools/call", { name: m[2]!, arguments: args });
     if (!reply.ok) return { ok: false, data: "unauthorized" in reply ? again(row.name) : reply.error };
-    return ranOf(reply.result);
+    const heartbeatAction = readApp === m[1] && ["github.list_notifications", "linear.list_issues"].includes(action.action) ? action.action : undefined;
+    return ranOf(reply.result, heartbeatAction);
   }
 
   async #list(slug: string): Promise<SourceAction[]> {

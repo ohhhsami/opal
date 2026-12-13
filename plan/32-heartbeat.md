@@ -11,17 +11,27 @@ What this file is: the glance over the whole workspace every 15 minutes, and the
 - What it reads, all from the workspace with no tokens spent: records dated near now, records overdue and not done (14 days back), what waits for a yes or no, open offers, cloud approvals, runs that failed today and still stand (one is left out once a later run of the same assistant worked: the limit lifted, the sign-in came back), problems in the definition, empty collections, the growth review, pages never opened, and what it raised in the last day.
 - Most beats find nothing. Then nothing shows.
 
+## Connected apps and priorities
+
+The owner chooses which signed-in apps Heartbeat can read in **Settings → Helpers → Work → Heartbeat apps**. Each workspace keeps its own selection. Each permission belongs to that connection and account. Removing it clears its open nudges. A background check can surface a Gmail message, a Google Calendar event, a GitHub notification or an assigned Linear issue. It uses a fixed read operation and a limited set of recent or upcoming items (E7, E9).
+
+Each supported reader checks up to eight items. The daemon ranks their metadata using signs of urgency and the workspace’s priorities. Provider text stays out of the heartbeat model prompt. Priority labels help the reader rank workspace facts and help Opal choose among relevant setup offers. At most one app nudge takes a place on each beat. The same source link is skipped for a day. An app nudge opens its source from the toast or bell. Its button gives the owner the next step directly (E1, E16).
+
+**Settings → General → Priorities** holds up to eight priorities. Owner-entered topics come first. With learning on, work topics mentioned in requests on two or more different days can fill the remaining places. Evidence comes from the latest 80 eligible owner messages within 30 days. The owner can see the day count, correct a topic or remove it. Switching learning off leaves their own priorities in place. Switching it back on starts a fresh evidence window.
+
+For the steps and an example, see the [Heartbeat guide](heartbeat-guide.md). The catalog readers use [GitHub notifications](https://github.com/github/github-mcp-server/blob/main/pkg/github/notifications.go) and [Linear’s MCP server](https://linear.app/docs/mcp).
+
 ## When there is no beat
 
 - In the first 15 minutes after the daemon starts.
-- When the notes are the same as at the last beat: the look costs nothing.
+- When the workspace notes are unchanged, Opal skips the model turn. Selected apps are still checked for fresh items.
 - While the owner is talking: for 3 minutes after their last words.
 - While 3 nudges are open.
 - When the owner turned it off: Settings, Helpers, Work, Heartbeat (Off or 15 min). On by default.
 
 ## Nudges
 
-A nudge is one thing worth the owner's attention. A beat raises at most 3.
+A nudge is one thing worth the owner's attention. A beat raises at most 3. App nudges use the source item’s own detail and a fixed button that opens its validated provider link. The workspace reader uses these rules for its nudges.
 
 | Part | Rule |
 |---|---|

@@ -126,7 +126,7 @@ export class Stage {
 
   liveSource: (id: string) => ChatSource | undefined = () => undefined;
 
-  bubble(who: Bubble["who"], text: string, given: { requestedReply?: boolean; personalOriginal?: Bubble["personalOriginal"]; personalView?: Bubble["personalView"]; receipt?: Bubble["receipt"]; source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
+  bubble(who: Bubble["who"], text: string, given: { setupGuide?: Bubble["setupGuide"]; requestedReply?: boolean; personalOriginal?: Bubble["personalOriginal"]; personalView?: Bubble["personalView"]; receipt?: Bubble["receipt"]; source?: ChatSource; thread?: string; voiceTurn?: string; hatchling?: string; talk?: string; run?: string; topic?: string; here?: boolean; mark?: Bubble["mark"]; attachments?: BubbleAttachment[]; channel?: Bubble["channel"] } = {}): Bubble {
     // `here`: a helper's words about work handed to it stay in the owner's conversation.
     const { here, thread, ...extra } = given;
     const again = (!extra.source || extra.source === "chat") && who === "user" && !extra.mark && !extra.attachments?.length && !extra.channel ? this.echo(text, extra.talk ?? thread, extra.voiceTurn) : undefined;

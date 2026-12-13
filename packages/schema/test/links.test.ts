@@ -6,7 +6,7 @@ describe("what a private link carries", () => {
     for (const path of ["/", "/?waiting=pr_1", "/assets/index.js", "/api/state", "/api/cloud/h_a/screen", "/api/walletish"]) expect(linkCarries(path), path).toBe(true);
   });
   it("never carries keys, the wallet, logins, setup or a terminal, however the path is spelled", () => {
-    for (const path of ["/api/wallet", "/api/wallet/cards?x=1", "/api/logins", "/api/keys/anthropic", "/api/settings", "/api/setup", "/api/onboarding", "/api/account", "/api/cloud/setup", "/api/cloud/h_a/shell", "/api/terminal", "/api/chatgpt", "/api/claude",
+    for (const path of ["/api/wallet", "/api/wallet/cards?x=1", "/api/logins", "/api/keys/anthropic", "/api/settings", "/api/heartbeat/apps", "/api/personal/priorities", "/api/setup", "/api/onboarding", "/api/account", "/api/cloud/setup", "/api/cloud/h_a/shell", "/api/terminal", "/api/chatgpt", "/api/claude",
       "//api/wallet", "/api//wallet", "/x/../api/wallet", "/api/%77allet", "/API/Wallet", "/api/./keys", "\\api\\wallet", "/api\\wallet", "api/wallet", "http://evil.example/", "//evil.example/", ""]) expect(linkCarries(path), path).toBe(false);
   });
   it("joins one socket only: a helper's screen", () => {

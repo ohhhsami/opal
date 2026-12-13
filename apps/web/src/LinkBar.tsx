@@ -4,7 +4,7 @@ import type { LinkState } from "@egg/schema";
 import { useEffect, useState } from "react";
 import "./link-bar.css";
 
-const THROUGH = typeof location !== "undefined" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+export const throughPrivateLink = typeof location !== "undefined" && !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 /** The link's own page says it has ended. */
 const leave = () => location.replace("/l/");
 
@@ -13,7 +13,7 @@ export function LinkBar() {
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!THROUGH) return;
+    if (!throughPrivateLink) return;
     let over = false;
     const ask = () => fetch("/l/state", { cache: "no-store" }).then(async (res) => {
       if (over) return;
@@ -26,7 +26,7 @@ export function LinkBar() {
     return () => { over = true; clearInterval(asking); clearInterval(ticking); };
   }, []);
   useEffect(() => { if (until !== null && until <= now) leave(); }, [until, now]);
-  if (!THROUGH || until === null) return null;
+  if (!throughPrivateLink || until === null) return null;
   const seconds = Math.max(0, Math.ceil((until - now) / 1000));
   const done = () => {
     setBusy(true);

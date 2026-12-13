@@ -125,7 +125,9 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         {replyBox}
         <div className="waiting-actions">
           <button type="button" className="egg-button" {...k.button("later")} onClick={() => take(false)}>Not now</button>
-          <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => (mine ? look() : take(true))}>{mine ? w.nudge.label : byWho(nameOf(rt.definition, w.nudge.hatchlings[0] ?? "h_first"), w.nudge.label)}</button>
+          {w.nudge.opens?.kind === "app"
+            ? <a className="egg-button" data-tone="accent" href={w.nudge.opens.id} target="_blank" rel="noopener noreferrer" onClick={() => take(true)}>{w.nudge.label}</a>
+            : <button type="button" className="egg-button" data-tone="accent" {...k.button("take")} onClick={() => (mine ? look() : take(true))}>{mine ? w.nudge.label : byWho(nameOf(rt.definition, w.nudge.hatchlings[0] ?? "h_first"), w.nudge.label)}</button>}
         </div>
       </> : <>
         <div className="egg-proposal-main"><span className="waiting-question">{w.card.content.question}</span></div>

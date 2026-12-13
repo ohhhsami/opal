@@ -17,7 +17,7 @@ export function ComputerRow({ status, onStatus, busy, value, onPick }: { status:
   const allowed = c?.allowed;
   const all = !!allowed?.accessibility && !!allowed?.screen;
   return <>
-    <Field label="Computer"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Opal uses apps" }] as const} value={value} busy={busy} onPick={onPick} /></Field>
+    <Field id="setup-computer" label="Computer"><Seg options={[{ id: "off", label: "Off" }, { id: "on", label: "Opal uses apps" }] as const} value={value} busy={busy} onPick={onPick} /></Field>
     {c?.on && <Field label="Allowed">
       {!c.version ? <span className="egg-ink-2">{c.failed ? "Could not fetch" : "Fetching"}</span>
         // Only Opal.app that started this daemon says what macOS allows, and can ask. Elsewhere macOS asks on first use.

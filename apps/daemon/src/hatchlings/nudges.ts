@@ -1,7 +1,7 @@
 // Nudges: what the heartbeat raised (plan/32-heartbeat.md). Each waits among the toasts that stay until the owner
 // takes it, says not now, or a day passes. Taking one starts its task with the first hatchling it names, here or on its own computer.
 // One about runs that failed goes by itself once a later run of the same hatchling has worked: the cause has passed.
-import { MAX_NUDGES, type NudgeTarget, type Suggestion as Nudge, shortId } from "@egg/schema";
+import { heartbeatAppUrl, MAX_NUDGES, type NudgeTarget, type Suggestion as Nudge, shortId } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 /** An untouched nudge goes after this long: the next beats look again with fresh eyes. */
@@ -44,7 +44,7 @@ export class Nudges {
   list(now = new Date()): Nudge[] {
     const cut = new Date(now.getTime() - NUDGE_LIFE_MS).toISOString();
     let gone = this.db.run("UPDATE nudges SET status = 'stale' WHERE status = 'open' AND at < ?", cut).changes;
-    for (const n of this.rows("open")) if (n.opens && n.opens.kind !== "page" && !this.target(n.opens.id)) gone += this.db.run("UPDATE nudges SET status = 'settled' WHERE id = ? AND status = 'open'", n.id).changes;
+    for (const n of this.rows("open")) if (n.opens && n.opens.kind !== "page" && n.opens.kind !== "app" && !this.target(n.opens.id)) gone += this.db.run("UPDATE nudges SET status = 'settled' WHERE id = ? AND status = 'open'", n.id).changes;
     if (gone) queueMicrotask(() => this.changed());
     return this.rows("open").filter((n) => n.at >= cut).map(({ task: _t, runs: _r, status: _s, ...n }) => n);
   }
@@ -60,15 +60,22 @@ export class Nudges {
   }
 
   /** What was raised in the last day, whatever became of it: the heartbeat never raises it again. */
-  recent(now = new Date()): { title: string; status: string; runs: string[] }[] {
+  recent(now = new Date()): { title: string; status: string; runs: string[]; appUrl?: string }[] {
     const cut = new Date(now.getTime() - NUDGE_LIFE_MS).toISOString();
     return this.db.all<Row>("SELECT id, at, status, json FROM nudges WHERE at >= ? ORDER BY at", cut).map((r) => {
       const n = JSON.parse(r.json) as Stored;
-      return { title: n.title, status: r.status, runs: n.runs ?? [] };
+      return { title: n.title, status: r.status, runs: n.runs ?? [], ...(n.opens?.kind === "app" ? { appUrl: n.opens.id } : {}) };
     });
   }
 
   private changed(): void { this.s.egg.stream.emit({ type: "nudges", nudges: this.list() }); }
+
+  /** A removed app or a replaced account no longer supplies a card the owner can open. */
+  withdrawApp(origin: string): void {
+    const removed = this.db.run(`UPDATE nudges SET status = 'withdrawn' WHERE status = 'open'
+      AND json_extract(json, '$.opens.kind') = 'app' AND json_extract(json, '$.opens.id') LIKE ?`, origin + "/%").changes;
+    if (removed) this.changed();
+  }
 
   /** Takes back the open nudges about failed runs that no longer stand. Returns how many went. */
   settle(): number {
@@ -90,7 +97,7 @@ export class Nudges {
       if (out.length >= room) break;
       // The owner's own step comes up in the nudge. One naming nothing that waits any more is not raised: its button would do nothing.
       const opens = aim ? this.target(aim) : d.opens ?? null;
-      if (aim && !opens) continue;
+      if (aim && !opens || opens?.kind === "app" && !heartbeatAppUrl(opens.id)) continue;
       const named = [...new Set(d.hatchlings.filter((h) => known[h]))];
       const hatchlings = named.length ? named : known.h_first ? ["h_first"] : [];
       if (!hatchlings.length) continue;

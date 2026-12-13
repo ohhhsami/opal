@@ -1,4 +1,4 @@
-import type { ItemRef, PersonalPlace } from "@egg/schema";
+import type { ItemRef, PersonalPlace, SetupTarget } from "@egg/schema";
 // App state that is not records: the definition, the stage, proposals, growth, activity and where the user is.
 import { type Approval, type ChannelCall, type OutMessage, type Bubble, type Card, type BoardItem, type Definition, type InkStroke, emptyDefinition, type Focus, type GrowthRecord, type Pin, type Proposal, type Suggestion, type Run, type TalkInfo, type DailyHandoff, type ThreadInfo, type CloudAgent, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { useSyncExternalStore } from "react";
@@ -16,7 +16,7 @@ export type Overlay = null | "palette" | "timeline" | "settings" | "growth" | "h
 /** A card that is still being written: its tool call's id, who is writing it, and what is known of it so far. */
 export type PendingCard = { id: string; hatchling: string; kind?: string; title?: string; topic?: string; at: number };
 /** `to` is the hatchling the line talks to, when it is not the first one. */
-export type Nav = { personal?:PersonalPlace; personalSource?:ItemRef; fromScreen?: string; room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
+export type Nav = { setupTarget?: SetupTarget; personal?:PersonalPlace; personalSource?:ItemRef; fromScreen?: string; room: boolean; page: string | null; record: string | null; stage: "closed" | "open"; canvasTarget?: string; chat: boolean; overlay: Overlay; subject: string | null; to: string | null; talk: string | null };
 
 export type State = {
   ready: boolean;
@@ -178,6 +178,6 @@ export function go(patch: Partial<Nav>): void {
   setState((s) => {
     const nav = patch.stage === "open" ? openCanvas(s.nav, patch.canvasTarget) : s.nav;
     const movingPage = patch.page !== undefined && patch.page !== nav.page;
-    return { nav: { ...nav, ...((patch.room || movingPage) && !patch.personal ? {personal:undefined,personalSource:undefined} : {}), fromScreen: undefined, ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
+    return { nav: { ...nav, ...((patch.room || movingPage) && !patch.personal ? {personal:undefined,personalSource:undefined} : {}), fromScreen: undefined, ...(patch.overlay !== undefined ? { setupTarget: undefined } : {}), ...(movingPage ? { record: null } : {}), ...patch, ...(patch.stage === "closed" ? { canvasTarget: undefined } : {}), ...(patch.chat === false ? { talk: null } : {}) } };
   });
 }

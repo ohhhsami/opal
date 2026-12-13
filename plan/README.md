@@ -49,6 +49,7 @@ Do not read every file for every task.
 | [31-pictures.md](31-pictures.md) | When a picture says what icons and words cannot (logos, identities, stories, real things), finding one in open libraries or on a page, making one that keeps characters the same, frames on a card | E11, E14, E16 |
 | [33-files.md](33-files.md) | Files in any common format: how an assistant makes them (its tools, the libraries Opal brings, HTML rendered to PDF, pictures and video), and how Opal previews each inside a page or on the canvas | E1, E11, E16, E18 |
 | [32-heartbeat.md](32-heartbeat.md) | Every 15 minutes a cheap glance over the whole workspace, and the nudges it leaves among what waits for the owner, across assistants | E7, E9, E16 |
+| [Heartbeat guide](heartbeat-guide.md) | How to connect an app, choose background checks and set personal priorities | E2, E7, E9, E16 |
 | [34-publishing.md](34-publishing.md) | Putting a website or a document online: accounts by passkey, public and private, the public list and its search, being in a thing together, sign-in for visitors, Published and Everyone at home | E1, E3, E8, E11, E16 |
 | [35-world.md](35-world.md) | Everyone as a place: one shared 3D world in a window where published things stand with their pictures, people fly between them, talk by distance, share and play | E1, E11, E14, E16 |
 | [36-own-worlds.md](36-own-worlds.md) | A world a person builds: the scene document, building, stepping into a body, what everyone agrees on, and an assistant building it with the `world` tool | E1, E7, E9, E14, E16 |

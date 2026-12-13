@@ -115,3 +115,7 @@
 .bubble-chip svg { flex: none; color: var(--egg-accent); }
 .bubble-chip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .bubble-image { cursor: zoom-in; }
+
+.setup-guide { display: grid; justify-items: start; gap: 6px; white-space: normal; }
+.setup-guide summary { cursor: pointer; font-size: 13px; color: var(--egg-ink-2); }
+.setup-guide ol { padding-inline-start: 20px; margin: 6px 0; }

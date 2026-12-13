@@ -75,6 +75,17 @@ describe("Composio's actions", () => {
     expect(w.ran[0]).toEqual({ action: "GMAIL_FETCH_EMAILS", body: { user_id: USER, connected_account_id: "ca_gmail", arguments: { query: "is:unread" } } });
   });
 
+  it("checks the exact background account and read hint and returns compact metadata before the result cap", async () => {
+    const w = standIn({ result: { messages: [{ subject: "Important", threadId: "abc123", messageText: "x".repeat(RAN_MAX * 2) }] } });
+    const [account] = await w.actions.signedIn("composio", true);
+    const fetch = actionOf(FETCH)!;
+    await expect(w.actions.run("composio", fetch, {}, "gmail", "old")).rejects.toThrow("account changed");
+    await expect(w.actions.run("composio", actionOf(SEND)!, {}, "gmail", account!.stamp)).rejects.toThrow("not a read");
+    expect(w.ran).toHaveLength(0);
+    const result = await w.actions.run("composio", fetch, {}, "gmail", account!.stamp);
+    expect(JSON.parse(result.data)).toEqual({ messages: [{ subject: "Important", threadId: "abc123" }] });
+  });
+
   it("says an app is not signed in to, passes on a refusal in the app's words, and cuts a long answer", async () => {
     const fetch = actionOf(FETCH)!;
     expect(await standIn({ signedIn: [] }).actions.run("composio", fetch, {})).toEqual({ ok: false, data: "Gmail is not signed in to. The owner connects it in Settings, Apps." });

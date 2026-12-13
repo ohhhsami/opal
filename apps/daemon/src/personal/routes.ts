@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { places } from "@egg/schema";
+import { places, PriorityEdit } from "@egg/schema";
 import type { Services } from "../services.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import { desktopEdit, editDesktop, point, readDesktop } from "./desktop.ts";
 import { range } from "./time.ts";
+import { editPriorities, ownerProfile } from "./profile.ts";
 
 const folderEdit = z.object({
   op: z.enum(["create", "rename", "remove", "reparent", "add", "move", "unlink"]),
@@ -17,6 +18,17 @@ const folderEdit = z.object({
 });
 export function personalRoutes(r: Router, services: () => Services) {
   const p = () => services().personal;
+  r.get("/api/personal/priorities", () => ({ workspace: p().workspaceId, ...ownerProfile(services().egg.db) }));
+  r.post("/api/personal/priorities", async c => {
+    const result = z.object({ workspace: z.string(), revision: z.number().int().nonnegative(), edit: PriorityEdit }).safeParse(await c.body());
+    if (!result.success) throw new HttpError(400, "Invalid priority change");
+    const { workspace, revision, edit } = result.data;
+    const s = services();
+    if (workspace !== s.personal.workspaceId) throw new HttpError(409, "Workspace changed");
+    const profile = editPriorities(s.egg.db, revision, edit);
+    s.personal.tell();
+    return { workspace, ...profile };
+  });
   const window = (q: URLSearchParams) => {
     try {
       return range(q.get("zone") ?? Intl.DateTimeFormat().resolvedOptions().timeZone, q.get("start"), q.get("end"));

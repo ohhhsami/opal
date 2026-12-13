@@ -122,6 +122,11 @@ describe("the catalog", () => {
 });
 
 describe("an MCP server's tools as actions", () => {
+  it("projects native heartbeat metadata before a long provider description can truncate the result", () => {
+    const issues = [{ identifier: "ENG-12", title: "Ship Spring", description: "x".repeat(30000), priority: { value: 1 } }];
+    const reply = ranOf({ content: [{ type: "text", text: JSON.stringify({ issues }) }] }, "linear.list_issues");
+    expect(JSON.parse(reply.data)).toEqual({ issues: [{ identifier: "ENG-12", title: "Ship Spring", priority: 1 }] });
+  });
   it("reads only when marked read-only and not destructive", () => {
     const [list, create, del] = TOOLS.map((t) => toolAction("tracker", "Tracker", t));
     expect(list).toMatchObject({ action: "tracker.list_issues", name: "List issues", does: "Lists issues.", reads: true, args: [{ key: "team", required: true }] });

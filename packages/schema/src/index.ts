@@ -42,6 +42,7 @@ export * from "./spend.ts";
 export * from "./model-tiers.ts";
 export * from "./pins.ts";
 export * from "./suggestions.ts";
+export * from "./heartbeat-apps.ts";
 export * from "./embed-bridge.ts";
 export * from "./search.ts";
 export * from "./files.ts";
@@ -56,3 +57,4 @@ export * from "./work.ts";
 
 export * from "./personal.ts";
 export * from "./curios.ts";
+export * from "./owner-profile.ts";

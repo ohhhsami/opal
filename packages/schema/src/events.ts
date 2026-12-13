@@ -247,8 +247,11 @@ export type RunDetails = {
 /** `mark` is a place in the thread rather than something said: where the earlier part was summarised. */
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
+/** The Settings control an owner can open from an optional setup guide. */
+export type SetupTarget = { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
+export type SetupGuide = { target: SetupTarget; steps: string[] };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
-export type Bubble = { requestedReply?: boolean; personalOriginal?: import("./personal.ts").ItemRef; personalView?: import("./personal.ts").PersonalPlace; receipt?: import("./voice-cues.ts").SavedVoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").PlayedVoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
+export type Bubble = { setupGuide?: SetupGuide; requestedReply?: boolean; personalOriginal?: import("./personal.ts").ItemRef; personalView?: import("./personal.ts").PersonalPlace; receipt?: import("./voice-cues.ts").SavedVoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").PlayedVoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
   /** Came in, or went out, through this chat channel. */
   channel?: ChannelName };
 

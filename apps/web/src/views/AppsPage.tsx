@@ -16,9 +16,9 @@ const keyOf = (p: Picked | null) =>
   !p ? "" : p.kind === "item" ? p.item.key : p.kind === "entry" ? `catalog:${p.entry.slug}` : p.kind === "composio-app" ? `composio:${p.app.app}` : "composio";
 
 /** `onClose`: shown by setup, which it returns to. Without it the page belongs to Settings. `start`: open on that app. */
-export function AppsPage({ onClose, start }: { onClose?: () => void; start?: CatalogEntry } = {}) {
+export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; start?: CatalogEntry; searchFor?: string } = {}) {
   const apps = useApps();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchFor ?? "");
   const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
   const [found, setFound] = useState<SourceApp[]>([]);
   const [picked, setPicked] = useState<Picked | null>(start ? { kind: "entry", entry: start } : null);
@@ -40,7 +40,9 @@ export function AppsPage({ onClose, start }: { onClose?: () => void; start?: Cat
   // Something new came in: start again from the whole catalog.
   const have = new Set(apps.items.map((i) => i.id));
   const count = useRef(have.size);
-  useEffect(() => { if (have.size > count.current) setSearch(""); count.current = have.size; }, [have.size]);
+  // Initial account lists arrive separately. Keep the requested search until the owner acts here.
+  const acted = useRef(!searchFor);
+  useEffect(() => { if (acted.current && have.size > count.current) setSearch(""); count.current = have.size; }, [have.size]);
 
   // What is up close follows what it became: connected, changed, or gone.
   const now = apps.items.find((i) => i.key === keyOf(picked) || (picked?.kind === "entry" && i.id === picked.entry.slug) || (picked?.kind === "composio-app" && i.id === picked.app.app));
@@ -87,7 +89,7 @@ export function AppsPage({ onClose, start }: { onClose?: () => void; start?: Cat
   const empty = !typed.length && !mine.length && !kinds.some(Boolean) && !composio.length;
 
   return (
-    <div className="apps" role="dialog" aria-label="Apps" data-egg-panel>
+    <div className="apps" onClickCapture={() => { acted.current = true; }} role="dialog" aria-label="Apps" data-egg-panel>
       <header className="apps-head">
         {!onClose && <button type="button" className="egg-icon-button" aria-label="Settings" onClick={close}><Icon name="chevron-left" size={16} /></button>}
         <h2 className="apps-title">Apps</h2>

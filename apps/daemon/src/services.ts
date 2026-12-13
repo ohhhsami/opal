@@ -229,8 +229,10 @@ export class Services {
 
   reconfigure(): void {
     const previous=this.keys;
+    const previousReach = this.reach.mark;
     this.settings = loadSettings();
     this.refreshDecisionApi();
+    if (previousReach !== this.reach.mark) this.heartbeat.apps.clear();
     if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) {
       // Chat apps and apps live somewhere else now (cloud/reach.ts). What the shared worker kept for this copy goes.
       this.phone.people.reset();

@@ -20,6 +20,8 @@ For all three:
 - **One yes per conversation.** A yes to `Use <App>` or `Sign in to <site>` covers the conversation it was given in for 2 hours, as a login's always did (`yesInScope`, `YES_COVERS_MS`). Work with no conversation asks once per run. Each change asks every time, unless the owner said Always to that action or the charter row is Do. `Sign in to <site>` never takes Always: in the browser a helper can do anything on the site.
 - **One place.** The Apps page, from Settings, lists everything connected with how, and Remove. Its one search finds an app in the catalog, in Composio when its key is in, a site to sign in to, or an MCP address.
 
+When a connection would help with the current request, a guide in the conversation opens the matching Apps or Settings control. The catalog, signed-in apps and connection state determine the available steps (E2, E9, E16). Supported connections can also be enabled for [Heartbeat checks](32-heartbeat.md).
+
 ## The relay
 
 Every run of a helper's computer has one MCP server named `apps`, at `http://egg.internal/h/<id>/mcp`. Claude Code and Codex see an ordinary MCP server (Streamable HTTP) beside `browser` and `computer`, in every internet scope: it reaches only the worker.

@@ -35,8 +35,10 @@ export async function connectionsAsked(route: Match, request: Request, url: URL,
     switch (route.name) {
       case "catalog":
         return json({ apps: catalogOf(CATALOG, url.searchParams.get("q") ?? "") });
-      case "connections":
-        return json(await hub.connections());
+      case "connections": {
+        const state = await hub.connections();
+        return json(url.searchParams.get("heartbeat") === "1" ? { ...state, heartbeat: true } : state);
+      }
       case "connectionDelete":
         return json(await hub.connectionRemove(slug));
       case "connectionAdd": {

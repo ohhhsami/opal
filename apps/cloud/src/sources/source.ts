@@ -36,6 +36,8 @@ export interface Source {
   create(creds: SourceCreds, user: string, account: string, ask: SourceAsk): Promise<string>;
   /** Stops watching. An instance already gone is not an error. */
   drop(creds: SourceCreds, instance: string): Promise<void>;
+  /** Active accounts, in the same first-account order as account(). Used to bind background read permissions. */
+  accounts(creds: SourceCreds, user: string): Promise<{ app: string; id: string }[]>;
   /** The apps the owner has signed in to, by slug. Names are the source's own slugs: `app` names them. */
   signedIn(creds: SourceCreds, user: string): Promise<string[]>;
   /** What can be done in an app: plan/43-app-actions.md. `query` narrows it, best matches first. */

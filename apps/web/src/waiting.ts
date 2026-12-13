@@ -1,5 +1,5 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
-import type { Approval, Card, OutMessage, Proposal, Suggestion } from "@egg/schema";
+import { heartbeatAppUrl, type Approval, type Card, type OutMessage, type Proposal, type Suggestion } from "@egg/schema";
 import { ApiError, post } from "./api.ts";
 import { getState, type Nav, setState, toast } from "./state.ts";
 
@@ -39,7 +39,10 @@ export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?
   const covered = new Set<string>();
   for (const n of s.nudges ?? []) {
     const o = n.opens;
-    if (!o || o.kind === "page") { out.push({ key: n.id, kind: "nudge", nudge: n }); continue; }
+    if (!o || o.kind === "page" || o.kind === "app") {
+      if (o?.kind !== "app" || heartbeatAppUrl(o.id)) out.push({ key: n.id, kind: "nudge", nudge: n });
+      continue;
+    }
     const p = o.kind === "proposal" ? proposals.find((x) => x.id === o.id) : undefined;
     const c = o.kind === "choice" ? s.cards.find((x) => x.kind === "choice" && x.content.askId === o.id && !answered.has(x.id)) : undefined;
     const a = o.kind === "approval" ? Object.entries(s.approvals ?? {}).flatMap(([h, list]) => list.filter((x) => x.id === o.id && !answered.has(x.id) && x.status === "waiting" && Date.parse(x.expiresAt) > now).map((x) => [h, x] as const))[0] : undefined;

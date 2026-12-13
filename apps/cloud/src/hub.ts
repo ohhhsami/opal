@@ -324,10 +324,10 @@ export class Hub extends DurableObject<Env> {
   // Acting in those apps: plan/43-app-actions.md. Whether a run may is its own object's to decide.
 
   /** With a source, that source's apps only (Settings); without, every app connected by any way. */
-  appsSignedIn(source?: SourceName): Promise<SourceApp[]> { return source ? this.#actions.signedIn(source) : this.#actions.all(); }
+  appsSignedIn(source?: SourceName, heartbeat = false): Promise<SourceApp[]> { return source ? this.#actions.signedIn(source, heartbeat) : this.#actions.all(); }
   appActions(app: string, query: string, source: SourceName = "composio"): Promise<SourceAction[]> { return this.#actions.actions(source, app, query); }
   appAction(action: string, source: SourceName = "composio"): Promise<SourceAction | null> { return this.#actions.action(source, action); }
-  appRun(action: SourceAction, args: Record<string, unknown>, source: SourceName = "composio"): Promise<SourceRan> { return this.#actions.run(source, action, args); }
+  appRun(action: SourceAction, args: Record<string, unknown>, source: SourceName = "composio", readApp?: string, stamp?: string): Promise<SourceRan> { return this.#actions.run(source, action, args, readApp, stamp); }
 
   // Apps from Opal's own catalog: plan/58-connections.md. A sign-in is opened only to call the app.
 
