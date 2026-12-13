@@ -1,6 +1,7 @@
 // One published thing: its settings, and the room where people are in it together. Sockets hibernate, so an
 // idle room costs nothing. The object relays and keeps Yjs updates as they come; it never holds the document.
 import { DurableObject } from "cloudflare:workers";
+import { publicRoom, ROOM_DIRECTORY, roomNumber } from "../world/admission.ts";
 import { ROOM_AWARENESS, ROOM_UPDATE, roleOf, roomKeyOf, Site as SiteSchema, type Account, type RoomText, type Site as SiteT, type SitePatch, type SiteRole, type VisitorCheck } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { shardName, shardOf } from "./directory.ts";
@@ -52,8 +53,14 @@ export class Site extends DurableObject<Env> {
   #seated(site: string, room: string, but?: WebSocket): void {
     if (!sharedTable(room)) return;
     const own = /^sh_w_([a-z2-7]{16})_[a-z2-7]{10}$/.exec(room);
-    const host = own ? this.env.OWN.getByName(own[1]!) : this.env.WORLD.getByName("public");
-    this.ctx.waitUntil(host.table(site, room, this.roomCount(room, but)).catch(() => undefined));
+    const copy = roomNumber(/^sh_p_(\d+)_[a-z2-7]{10}$/.exec(room)?.[1]);
+    const count = this.roomCount(room, but);
+    const tellHost = async () => {
+      if (copy && !await this.env.WORLD.getByName(ROOM_DIRECTORY).roomOccupied(copy)) return;
+      const host = own ? this.env.OWN.getByName(own[1]!) : this.env.WORLD.getByName(publicRoom(copy ?? 1));
+      await host.table(site, room, count);
+    };
+    this.ctx.waitUntil(tellHost().catch(() => undefined));
   }
 
   hold(until: string): void {

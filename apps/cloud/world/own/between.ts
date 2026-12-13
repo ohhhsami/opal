@@ -40,7 +40,8 @@ export function placeAsked(search: string): Place | null {
 export function arriveBeside(me: { pos: THREE.Vector3; yaw: number; pitch: number; radius: number; limits: { minY: number; maxY: number } }): boolean {
   const place = own ? null : placeAsked(location.search);
   if (!place) return false;
-  me.pos.set(place.x, Math.min(me.limits.maxY, Math.max(me.limits.minY, place.y + ABOVE)), place.z + BESIDE);
+  const invite = /^[1-9]\d{0,8}$/.test(new URLSearchParams(location.search).get("room") ?? "");
+  me.pos.set(place.x, Math.min(me.limits.maxY, Math.max(me.limits.minY, place.y + (invite ? 4 : ABOVE))), place.z + (invite ? 12 : BESIDE));
   // Looking along -z, at the dome, and a little to one side of it so it is in view beside the person.
   me.yaw = ASIDE;
   me.pitch = DOWN;

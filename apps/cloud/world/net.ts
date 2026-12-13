@@ -1,4 +1,4 @@
-// The line to the world: one socket, kept up, that says where the person is and hears of everyone else.
+// The line to the world: one socket, kept up, that says where the person is and hears of people near them.
 // Every message goes on to the other parts as a `tell`; the line coming up or going down as a `net`.
 import type * as THREE from "three";
 import { WORLD_TALK, type Person, type WorldSend, type WorldTell } from "@egg/schema/world";
@@ -15,6 +15,11 @@ const PING_MS = 30_000;
 /** The same person came in through another window: the world closes this one with this code. */
 const SUPERSEDED = 1012;
 const round = (v: number): number => Math.round(v * 1e4) / 1e4;
+const LAST_ROOM = "egg-world-room";
+const roomOf = (value: string | null): number | undefined => value && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined;
+function lastRoom(): number | undefined {
+  try { return roomOf(sessionStorage.getItem(LAST_ROOM)); } catch { return undefined; }
+}
 
 export function init(ctx: Ctx): void {
   const people = new Map<string, Person>();
@@ -28,6 +33,9 @@ export function init(ctx: Ctx): void {
   let account: { id: string; name: string } | null = null;
   let name = "";
   let guest = false;
+  let invited = ctx.own ? undefined : roomOf(new URLSearchParams(location.search).get("room"));
+  let room = ctx.own ? undefined : invited ?? lastRoom();
+  const focus: { chat?: string; follow?: string } = {};
 
   const send = (message: WorldSend): boolean => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
@@ -38,7 +46,7 @@ export function init(ctx: Ctx): void {
     sentAt = performance.now();
     const { pos, yaw, moving } = ctx.me;
     // The creature the person chose goes with where they are, so everyone draws them as it.
-    send({ type: "here", x: round(pos.x), y: round(pos.y), z: round(pos.z), heading: round(yaw), moving, ...(ctx.me.look ? { look: ctx.me.look } : {}) });
+    send({ type: "here", x: round(pos.x), y: round(pos.y), z: round(pos.z), heading: round(yaw), moving, ...(ctx.me.look ? { look: ctx.me.look } : {}), ...focus });
   };
 
   const hear = (data: unknown): void => {
@@ -46,7 +54,15 @@ export function init(ctx: Ctx): void {
     let told: WorldTell;
     try { told = JSON.parse(data) as WorldTell; } catch { return; }
     if (!told || typeof told.type !== "string") return;
-    if (told.type === "ready") { id = told.id; account = told.me; name = told.name; guest = told.guest; }
+    if (told.type === "ready") {
+      id = told.id; account = told.me; name = told.name; guest = told.guest;
+      if (told.room) {
+        room = told.room;
+        if (invited && invited !== room) ctx.toast("Joined another room");
+        invited = undefined;
+        try { sessionStorage.setItem(LAST_ROOM, String(room)); } catch { /* storage can be blocked in a frame */ }
+      }
+    }
     else if (told.type === "people") { people.clear(); for (const person of told.people) people.set(person.id, person); }
     else if (told.type === "person") people.set(told.person.id, told.person);
     else if (told.type === "gone") people.delete(told.id);
@@ -69,7 +85,7 @@ export function init(ctx: Ctx): void {
     timer = 0;
     replaced = false;
     let ws: WebSocket;
-    try { ws = new WebSocket(socketUrl()); } catch { retry(); return; }
+    try { ws = new WebSocket(socketUrl(room)); } catch { retry(); return; }
     socket = ws;
     ws.addEventListener("open", () => {
       if (socket !== ws) return;
@@ -111,6 +127,8 @@ export function init(ctx: Ctx): void {
   ctx.use.net = {
     send,
     connected: () => up,
+    room: () => room,
+    focus: (kind, who) => { if (!ctx.own) focus[kind] = who; },
     id: () => id,
     account: () => account,
     name: () => name,

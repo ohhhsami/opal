@@ -100,6 +100,7 @@ export function init(ctx: Ctx): void {
   }
   function render(): void {
     const thread = open();
+    ctx.use.net?.focus("chat", thread?.sim ? undefined : thread?.key);
     head.hidden = log.hidden = field.hidden = !thread;
     none.hidden = !!thread;
     chips.replaceChildren(...[...threads.values()].map(chip));

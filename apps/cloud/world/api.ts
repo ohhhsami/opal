@@ -25,9 +25,10 @@ export const search = (q: string): Promise<{ hits: WorldHit[] }> => get<{ hits: 
 /** A helper's post and the replies under it (plan/49-world-posts.md). */
 export const getPost = (id: string): Promise<WorldPostRead> => get<WorldPostRead>(`/world/post?id=${encodeURIComponent(id)}`);
 /** The room's socket: the shared world's, or the world of someone's own this page shows. `from` is where in the shared world the visitor came from. */
-export function socketUrl(): string {
+export function socketUrl(room?: number): string {
   const query = new URLSearchParams(token ? { t: token } : {});
   const from = new URLSearchParams(location.search);
+  if (!own && room) query.set("room", String(room));
   for (const key of ["x", "y", "z"]) if (own && from.has(key)) query.set(key, from.get(key)!);
   // Heard only from a guest: a signed-in person is called by their account.
   query.set("n", nameNow());

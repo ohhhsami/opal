@@ -9,6 +9,7 @@ import { shardName } from "../network/directory.ts";
 import { randomId } from "../network/token.ts";
 import { bandOf, findLives, livesIn, nearest, placed, seenLive, staleLives, tidyMini, type At, type Lived } from "../own/lives.ts";
 import type { Sql } from "../store/sql.ts";
+import { ADMISSION_HEADER, Admissions, publicRoom, ROOM_DIRECTORY, ROOM_LIMIT, roomNumber, type SeatRequest } from "./admission.ts";
 import { pillarsOf, topicsAndEdges } from "./graph.ts";
 import { layWorld, type Listed } from "./layout.ts";
 import { dropPost, findPosts, listedPosts, listPosts, migratePosts, minePosts, putPost, readPost, type Refused } from "./posts.ts";
@@ -17,8 +18,7 @@ import { fromOf, Gates, guestMayEnter, nameTaken, WORLD_RATES } from "./guard.ts
 import { builtOf, cellsOf, dropLive, keepLive, keepMini, keepOpens, livesOf, migrateWorld, miniKeyOf, miniOfLive, openOnce, opensOf, placesOf, putLayout, streamOf, type Built } from "./store.ts";
 
 /** `from`: a short hash of where they connect from (guard.ts). */
-type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean; from?: string };
-const MAX_PEOPLE = 400;
+type Kept = { id: string; name: string; guest: boolean; x: number; y: number; z: number; heading: number; here: boolean; look?: string; from?: string; ticket?: string };
 const MAX_FRAME = 96 * 1024;
 const SAVE_MS = 3000;
 const REBUILD_SOON_MS = 3000;
@@ -35,6 +35,10 @@ export const topicsFor = (card: Pick<SiteCard, "topics" | "kind" | "together">):
 
 export class World extends DurableObject<Env> {
   #sql: Sql;
+  #number: number;
+  #admissions?: Admissions;
+  #checking = false;
+  #checkedAt = 0;
   #room: Room;
   #sockets = new Map<string, WebSocket>();
   #saved = new Map<string, number>();
@@ -47,22 +51,49 @@ export class World extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.#number = roomNumber(ctx.id.name?.split("/")[1]) ?? 1;
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
-    migrateWorld(this.#sql);
-    migratePosts(this.#sql);
-    this.#lives = livesOf(this.#sql);
+    if (!ctx.id.name || ctx.id.name === "public") {
+      migrateWorld(this.#sql);
+      migratePosts(this.#sql);
+      this.#lives = livesOf(this.#sql);
+    } else this.#lives = new Map();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-    this.#room = new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), id: () => randomId(10), thing: (id) => this.#thing(id) });
+    this.#room = new Room({ tell: (to, message) => this.#tell(to, message), now: () => Date.now(), nearby: true,
+      id: (kind) => this.#number > 1 && kind === "game" ? `p_${this.#number}_${randomId(10)}` : randomId(10),
+      thing: (id) => this.#number === 1 ? this.thing(id) : this.env.WORLD.getByName("public").thing(id) });
     // Woken with people still connected: they are put back where they were. What they were sharing is gone, and they are told.
     for (const socket of ctx.getWebSockets()) {
       const kept = socket.deserializeAttachment() as Kept | null;
       if (!kept) continue;
       this.#sockets.set(kept.id, socket);
-      this.#room.enter(kept.id, kept.name, kept.guest);
-      if (kept.here) this.#room.receive(kept.id, { type: "here", x: kept.x, y: kept.y, z: kept.z, heading: kept.heading, moving: false });
+      this.#room.restore(kept);
     }
+    this.#room.resync();
     for (const id of this.#sockets.keys()) this.#tell(id, { type: "shares", shares: [] });
   }
+
+  reserveSeat(request: SeatRequest): number | null {
+    const seats = this.#admissions ??= new Admissions(this.#sql);
+    const now = Date.now();
+    if (!this.#checking && now - this.#checkedAt >= 15_000) {
+      this.#checkedAt = now;
+      const due = seats.due(now);
+      if (due.length) {
+        this.#checking = true;
+        this.ctx.waitUntil(Promise.allSettled(due.map(async (room) => {
+          const live = await this.env.WORLD.getByName(publicRoom(room)).liveSeats();
+          seats.reconcile(room, live, now);
+        })).finally(() => { this.#checking = false; }));
+      }
+    }
+    return seats.reserve(request, now);
+  }
+
+  confirmSeat(ticket: string): boolean { return (this.#admissions ??= new Admissions(this.#sql)).confirm(ticket, Date.now()); }
+  releaseSeat(ticket: string): void { (this.#admissions ??= new Admissions(this.#sql)).release(ticket); }
+  roomOccupied(room: number): boolean { return (this.#admissions ??= new Admissions(this.#sql)).occupied(room); }
+  liveSeats(): string[] { return [...this.#sockets.values()].flatMap(socket => (socket.deserializeAttachment() as Kept | null)?.ticket ?? []); }
 
   async meta(): Promise<Built & { people: number }> {
     const built = builtOf(this.#sql);
@@ -195,7 +226,7 @@ export class World extends DurableObject<Env> {
     return built;
   }
 
-  #thing(id: string): { id: string; title: string; thumb: string } | null {
+  thing(id: string): { id: string; title: string; thumb: string } | null {
     const place = placesOf(this.#sql, [id]).get(id);
     return place ? { id, title: place.title, thumb: place.thumb } : null;
   }
@@ -203,26 +234,27 @@ export class World extends DurableObject<Env> {
   /** The room's socket. The worker has already read who is asking and says so in a header. Nobody: a guest. */
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("websocket only", { status: 426 });
-    if (this.#sockets.size >= MAX_PEOPLE) return new Response("full", { status: 503 });
     const header = request.headers.get("x-egg-account");
     const account = header ? (JSON.parse(decodeURIComponent(header)) as Account) : null;
     const from = fromOf(request);
-    // One address brings a few guests, and guests leave room for people who signed in.
-    if (!account && !guestMayEnter([...this.#sockets.values()].map((s) => s.deserializeAttachment() as Kept), from, MAX_PEOPLE)) return new Response("full", { status: 503 });
+    const ticket = request.headers.get(ADMISSION_HEADER) ?? undefined;
     const id = account ? account.id : `g_${randomId(10)}`;
     // A guest names themself in the address, or is named by chance. Not with an account's name.
     let asked = account ? "" : tidy(new URL(request.url).searchParams.get("n"), WORLD_TALK.nameMax);
     if (asked && (await nameTaken(this.env, asked))) asked = "";
+    if (ticket && !await this.env.WORLD.getByName(ROOM_DIRECTORY).confirmSeat(ticket)) return new Response("expired", { status: 409 });
     // The same person in a second window: the first is let go, and only then is the new one put in its place.
     const old = this.#sockets.get(id);
+    if (!old && this.#sockets.size >= ROOM_LIMIT) return new Response("full", { status: 409 });
+    if (!account && !guestMayEnter([...this.#sockets.values()].map((s) => s.deserializeAttachment() as Kept), from, ROOM_LIMIT)) return new Response("full", { status: 409 });
     if (old) { this.#gone(id, old); try { old.close(1012, "superseded"); } catch { /* already closed */ } }
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
     this.#room.enter(id, account ? account.name : asked, !account);
     const name = this.#room.people.get(id)!.name;
-    server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false, from } satisfies Kept);
+    server.serializeAttachment({ id, name, guest: !account, x: 0, y: 0, z: 0, heading: 0, here: false, from, ticket } satisfies Kept);
     this.#sockets.set(id, server);
-    this.#tell(id, { type: "ready", me: account, id, guest: !account, name });
+    this.#tell(id, { type: "ready", me: account, id, guest: !account, name, room: this.#number });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -235,7 +267,7 @@ export class World extends DurableObject<Env> {
     if (!m || typeof m !== "object" || typeof m.type !== "string") return;
     // Every kind of message has a pace. Far past it, the socket is closed.
     if (!this.#gate(kept, socket, m.type)) return;
-    if (m.type === "opened") return void this.#openedBy(kept, tidy(m.thing, 40));
+    if (m.type === "opened") { this.#openedBy(kept, tidy(m.thing, 40)); return; }
     if (m.type === "name" && kept.guest) {
       const name = tidy(m.name, WORLD_TALK.nameMax);
       if (name && (await nameTaken(this.env, name))) return this.#tell(kept.id, { type: "refused", what: "name", message: "Taken", name: this.#room.people.get(kept.id)?.name ?? kept.name });
@@ -250,16 +282,21 @@ export class World extends DurableObject<Env> {
     if (now - (this.#saved.get(kept.id) ?? 0) < SAVE_MS) return;
     this.#saved.set(kept.id, now);
     const me = this.#room.people.get(kept.id);
-    if (me) socket.serializeAttachment({ ...kept, name: me.name, x: me.x, y: me.y, z: me.z, heading: me.heading, here: true } satisfies Kept);
+    if (me) socket.serializeAttachment({ ...kept, name: me.name, x: me.x, y: me.y, z: me.z, heading: me.heading, look: me.look, here: true } satisfies Kept);
   }
 
   /** A thing is counted once a day for each address that opens it. It moves the thing up the next time the world is laid out. */
   #openedBy(kept: Kept, thing: string): void {
     const seen = this.#opened.get(kept.id) ?? new Set<string>();
-    if (seen.has(thing) || seen.size >= 40 || !this.#thing(thing)) return;
+    if (!thing || seen.has(thing) || seen.size >= 40) return;
     seen.add(thing);
     this.#opened.set(kept.id, seen);
-    if (openOnce(this.#sql, thing, kept.from ?? kept.id, Math.floor(Date.now() / DAY_MS))) void this.#wake(REBUILD_LATER_MS);
+    const actor = kept.from ?? kept.id;
+    this.ctx.waitUntil(this.#number === 1 ? this.recordOpen(thing, actor) : this.env.WORLD.getByName("public").recordOpen(thing, actor));
+  }
+
+  async recordOpen(thing: string, actor: string): Promise<void> {
+    if (this.thing(thing) && openOnce(this.#sql, thing, actor, Math.floor(Date.now() / DAY_MS))) await this.#wake(REBUILD_LATER_MS);
   }
 
   /** Whether this message is passed on. One that kept sending far too fast is let go. */
@@ -284,6 +321,8 @@ export class World extends DurableObject<Env> {
     this.#opened.delete(id);
     this.#gates.forget(id);
     this.#room.leave(id);
+    const ticket = (socket.deserializeAttachment() as Kept | null)?.ticket;
+    if (ticket) this.ctx.waitUntil(this.env.WORLD.getByName(ROOM_DIRECTORY).releaseSeat(ticket));
   }
 
   #tell(to: string, message: WorldTell): void {

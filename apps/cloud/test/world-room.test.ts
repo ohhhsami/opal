@@ -9,11 +9,11 @@ import { addOpen, cellsOf, keepOpens, migrateWorld, opensOf, placesOf, putLayout
 import { nearest, newPace, tooFast } from "../src/world/talk.ts";
 import type { Sql } from "../src/store/sql.ts";
 
-function room() {
+function room(nearby = false) {
   const told: { to: string; m: WorldTell }[] = [];
   let now = 1_000_000;
   let n = 0;
-  const r = new Room({ tell: (to, m) => told.push({ to, m }), now: () => now, id: () => `x${(n += 1)}`, thing: (id) => (id === "game1" ? { id, title: "Chess", thumb: "t1" } : null) });
+  const r = new Room({ tell: (to, m) => told.push({ to, m }), now: () => now, id: () => `x${(n += 1)}`, thing: (id) => (id === "game1" ? { id, title: "Chess", thumb: "t1" } : null), nearby });
   const at = (id: string, x: number, z = 0) => r.receive(id, { type: "here", x, y: 20, z, heading: 0, moving: true });
   const come = (id: string, x: number, guest = false) => { r.enter(id, id, guest); at(id, x); };
   const got = (to: string, type: WorldTell["type"]) => told.filter((t) => t.to === to && t.m.type === type).map((t) => t.m);
@@ -62,6 +62,49 @@ describe("who is in the world", () => {
     expect(w.got("far", "person")).toHaveLength(0);
     w.tick(2000); w.at("ada", 3);
     expect(w.got("far", "person")).toHaveLength(1);
+  });
+});
+
+describe("public room presence", () => {
+  it("bounds the first roster and subsequent updates, and replaces people as the viewer moves", () => {
+    const w = room(true);
+    for (let n = 1; n <= 30; n += 1) w.come(`p${n}`, n * 10);
+    w.come("far", 5000);
+    w.clear();
+    w.come("viewer", 0);
+    const seen = new Set<string>();
+    const apply = () => {
+      for (const { to, m } of w.told) {
+        if (to !== "viewer") continue;
+        if (m.type === "people") { seen.clear(); for (const p of m.people) seen.add(p.id); }
+        if (m.type === "gone") seen.delete(m.id);
+        if (m.type === "person") seen.add(m.person.id);
+        expect(seen.size).toBeLessThanOrEqual(20);
+      }
+      w.clear();
+    };
+    apply();
+    expect([...seen]).toEqual(Array.from({ length: 20 }, (_, n) => `p${n + 1}`));
+    w.at("far", 5001);
+    expect(w.got("viewer", "person")).toHaveLength(0);
+    w.tick(1000); w.at("viewer", 5000); apply();
+    expect([...seen]).toEqual(["far"]);
+    w.r.leave("far"); apply();
+    expect(seen.size).toBe(0);
+  });
+
+  it("holds the person being followed and includes the sender of a private line before delivering it", () => {
+    const w = room(true);
+    w.come("viewer", 0); w.come("follow", 30); w.come("sender", 90);
+    w.r.receive("viewer", { type: "here", x: 0, y: 20, z: 0, heading: 0, moving: true, follow: "follow" });
+    for (let n = 1; n <= 22; n += 1) w.come(`p${n}`, n);
+    expect(w.got("viewer", "gone")).not.toContainEqual({ type: "gone", id: "follow" });
+    expect(w.got("viewer", "gone")).toContainEqual({ type: "gone", id: "sender" });
+    w.clear();
+    w.r.receive("sender", { type: "say", text: "hello", to: "viewer" });
+    expect(w.told.filter(({ to }) => to === "viewer").map(({ m }) => m)).toMatchObject([
+      { type: "gone" }, { type: "person", person: { id: "sender" } }, { type: "said", who: "sender", to: "viewer" },
+    ]);
   });
 });
 

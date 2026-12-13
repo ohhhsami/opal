@@ -52,11 +52,16 @@ export function init(ctx: Ctx): void {
   count.hidden = true;
 
   ctx.on("meta", (meta) => {
-    count.textContent = `${meta.people} here`;
-    count.hidden = !(meta.people > 0);
     head.account(meta.me);
   });
-  ctx.on("tell", (told) => { if (told.type === "ready") head.account(told.guest ? null : told.me); });
+  ctx.on("net", ({ connected }) => { if (!connected) count.hidden = true; });
+  ctx.on("tell", (told) => {
+    if (told.type === "ready") head.account(told.guest ? null : told.me);
+    if (told.type === "room:count") {
+      count.textContent = `${told.people} here`;
+      count.hidden = told.people === 0;
+    }
+  });
 
   box.append(head.root, tabs.bar, ...tabs.views);
   ctx.ui.append(box);
