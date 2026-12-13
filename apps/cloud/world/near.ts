@@ -68,6 +68,7 @@ export function init(ctx: Ctx): void {
   function stop(): void {
     if (me.driver === drive) me.driver = null;
     following = null;
+    ctx.use.net.focus("follow");
     since = EVERY;
   }
   function follow(one: Near): void {
@@ -76,6 +77,7 @@ export function init(ctx: Ctx): void {
     if (me.driver && me.driver !== drive) { ctx.toast("Step out first"); return; }
     ctx.use.fly.letGo();
     following = one;
+    ctx.use.net.focus("follow", one.sim ? undefined : one.key);
     me.driver = drive;
     since = EVERY;
   }
@@ -101,7 +103,7 @@ export function init(ctx: Ctx): void {
 
   ctx.frame((dt) => {
     // Something else took over moving the person: a body stepped into.
-    if (following && me.driver !== drive) following = null;
+    if (following && me.driver !== drive) stop();
     since += dt;
     if (since < EVERY) return;
     since = 0;

@@ -42,6 +42,9 @@ export const WORLD_TALK = {
   simIdleSeconds: 45, simRadius: 120,
 } as const;
 
+/** What a visitor sees of the live room in Everyone. */
+export const WORLD_PRESENCE = { avatars: 20, radius: 640, refreshMs: 500 } as const;
+
 /** The twelve reactions. Sent as `:name:` through the same message as words; drawn as one large icon. */
 export const REACTIONS = ["heart", "like", "laugh", "wow", "sad", "angry", "fire", "party", "clap", "love", "eyes", "cheer"] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -140,13 +143,15 @@ export type Share = {
   thing: { id: string; title: string; thumb: string } | null;
   /** A game: how many are at its table now. Each share of a game is a table of its own: the thing's room named by the share's id. */
   seated?: number;
+  /** Arrival point for a rooted share, independent of its host's avatar. */
+  position?: { x: number; y: number; z: number };
   at: number;
 };
 export type ShareBrief = Pick<Share, "id" | "host" | "hostName" | "kind" | "title" | "viewers" | "max">;
 
 /** What the page sends. */
 export type WorldSend =
-  | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean; look?: string }
+  | { type: "here"; x: number; y: number; z: number; heading: number; moving: boolean; look?: string; chat?: string; follow?: string }
   /** `to`: one person near, and only they read it (a chat). Left out: everyone near. */
   | { type: "say"; text: string; to?: string }
   /** A guest names themself. Ignored from anyone signed in: their name is their account's. */
@@ -167,7 +172,8 @@ export type WorldSend =
 /** What the world sends. */
 export type WorldTell =
   /** `name`: what the world calls this person, a guest's own name included. */
-  | { type: "ready"; me: { id: string; name: string } | null; id: string; guest: boolean; name: string }
+  | { type: "ready"; me: { id: string; name: string } | null; id: string; guest: boolean; name: string; room?: number }
+  | { type: "room:count"; people: number }
   | { type: "people"; people: Person[] }
   | { type: "person"; person: Person }
   | { type: "gone"; id: string }
@@ -181,6 +187,7 @@ export type WorldTell =
   | { type: "share:end"; id: string; host: string }
   /** You are in, or out of, a share's audience. */
   | { type: "watch"; id: string; on: boolean }
+  | { type: "share:position"; id: string; position: NonNullable<Share["position"]> }
   /** To a share's host: who joined and left its audience. Media goes to them. */
   | { type: "audience"; id: string; add: string[]; remove: string[] }
   | { type: "join:needed"; anchor: ShareBrief; kind: ShareKind; message: string }

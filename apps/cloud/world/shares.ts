@@ -53,6 +53,14 @@ export function hostAt(ctx: Ctx, host: string, out: THREE.Vector3): boolean {
 /** Where a share is heard and counted from: its host, or for a share inside a circle the circle's middle. */
 export const centreOf = (share: Share): string => (share.role === "member" && share.anchorHost ? share.anchorHost : share.host);
 
+/** A share still has a place when its host is outside this visitor's avatar budget. */
+export function shareAt(ctx: Ctx, share: Share, out: THREE.Vector3): boolean {
+  if (hostAt(ctx, centreOf(share), out)) return true;
+  const position = share.role === "member" ? get(share.anchor ?? "")?.position : share.position;
+  if (position) out.set(position.x, position.y, position.z);
+  return !!position;
+}
+
 const quiet = (stream: MediaStream | null): void => { for (const track of stream?.getTracks() ?? []) track.stop(); };
 
 function changed(): void {
@@ -159,6 +167,11 @@ export function init(ctx: Ctx): void {
         return changed();
       }
       case "share:end": ended(m.id); return changed();
+      case "share:position": {
+        const share = get(m.id);
+        if (share) share.position = m.position;
+        return;
+      }
       case "watch": if (m.on) watched.add(m.id); else watched.delete(m.id); return changed();
       case "refused":
         if (m.what !== "share" && m.what !== "voice") return;

@@ -169,13 +169,15 @@ export type Services = {
   net: {
     send(message: WorldSend): boolean;
     connected(): boolean;
+    room(): number | undefined;
+    focus(kind: "chat" | "follow", id?: string): void;
     /** Who this page is to the world. Empty until it is ready. */
     id(): string;
     account(): { id: string; name: string } | null;
     /** What the world calls this person: the account's name, or a guest's own. Empty until it is ready. */
     name(): string;
     guest(): boolean;
-    /** The people in the world, as last told, and where each figure is drawn now. */
+    /** The people sent to this visitor and where each figure is drawn now. */
     people(): Map<string, Person>;
     drawnAt(id: string): THREE.Vector3 | null;
   };

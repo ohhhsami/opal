@@ -7,7 +7,7 @@ What this file decides: the public area as a place. Everyone is one shared 3D wo
 - **The world is a page of the network** (`/world`), like the frame round a published thing ([34-publishing.md](34-publishing.md)). One page for a visitor on the web and for the owner inside Opal.
 - **In Opal it is a window.** Everyone is that page in one window. It opens on a sideways flick from an empty workspace and sits above the Published gallery ([34-publishing.md](34-publishing.md)). Opal hands it the owner's visiting session after the `#`. Opening a thing, signing in and asking an assistant for something go back to Opal by message.
 - **Drawn with the room's renderer** (three.js `WebGPURenderer`, held to its WebGL 2 backend: the owner asked for WebGL), with the room's own creatures, materials, shapes, motes and life, taken from `packages/shell` through one file (`world/egg.ts`) that brings no React. No model is loaded: the creatures are sculpted on the page, all ten before the loader lifts.
-- **One object keeps it** (`World`, named `public`): where everything stands, how often each thing was opened, and the room everyone is in.
+- **One object keeps the map** (`World`, named `public`): where everything stands and how often each thing was opened. Live rooms use that map and hold their own people, talk and shares.
 
 ## What stands in it
 
@@ -49,7 +49,7 @@ Everyone follows the home’s resolved light or dark appearance, including in Ti
 - Keys: W A S D or arrows, E up, Q down. 48 a second across, 34 up and down, nothing to bump into, 0 to 360 high. Holding Shift builds from one to five times the speed over ten seconds.
 - The keys are drawn at the bottom right, small and faint: W over A S D as keycaps, each lit while held. Only with a mouse and keyboard (owner, 2026-12-07) (E16). Arriving in Everyone inside Opal gives the world the keys, again once its page has loaded, so W moves without a click first.
 - The view follows from behind: drag to look round, wheel for distance (20 to 150). It circles a point over the person's head, so they sit low in the picture. Past a third of a radian of tilt, forward follows the view, so looking up and pressing W climbs.
-- Others are drawn the same way, with their name on a pill. They are sent five times a second while moving and once at rest, and eased to where they were last said to be.
+- Nearby people are drawn the same way, with their name on a pill. Their positions are sent five times a second while moving and once a second at rest, and figures ease to where they were last said to be.
 
 ## Getting about
 
@@ -79,7 +79,7 @@ All of it is by distance. Numbers are in `WORLD_TALK` in `packages/schema/src/wo
 - **Voice** is a microphone beside Talk's field that walks with you: on or off. Loudness is distance on the ground: full within 7.7, then falling steeply to nothing at 96.
 - **Share nearby**: your screen, your camera, your voice, or a game. It floats above your head, facing whoever looks. Everyone sees that it is there; the nearest 20 within 96 get the picture and sound. Sharing roots you to the spot and draws the circle on the ground. A screen or camera starts as a small live window above its host. Clicking that window opens the same feed in a nearly full-screen viewer. Close or Escape returns to the world (E11, E16).
 - **Inside someone's circle you ask to join.** They say yes, and yours becomes part of theirs: unlisted, heard from their spot, ended when you walk out or they stop. They can put you out.
-- **Live** lists every share that is rooted, whole world. Choosing one flies you to 18 from its host, facing it.
+- **Live** lists rooted shares in your room. Choosing one flies you to its host, even when the host is outside your nearby avatars. Copy room invite link shares your room and your place in it (E16).
 - **Those simulated can be spoken to and followed** ([51-personality.md](51-personality.md)). A click on one stops it and whoever it was with, and opens a chat thread with it in the dock; inside Opal it answers in words with its own personality and story, on the web with a face. **Nearby** lists whoever is within 36, people and simulated, each with Chat and Follow. Chat opens a thread with that one alone: with a person, signed in and within hearing, only the two read it and nothing is kept. Follow trails the one chosen until the person moves.
 - **A game is a published thing people are in together** ([34-publishing.md](34-publishing.md)): a site with `together` on. Sharing one puts its picture above your head with its title and how many are at its table. The host stays in the world until they click Open or the picture; whoever is near opens it and is in it with you. Live lists it with that count. Nothing here takes a model key: only words to someone simulated do, and only inside Opal.
 - **Each share is a table of its own.** The thing's room is opened under the share's id (`/s/<thing>#room=<share id>`, `?room=` on its socket): its own shared state, starting empty, and its own count of people. Two shares of one game are two games. At a table whoever is signed in plays, whatever the thing's own setting for who edits; a guest watches. A thing keeps at most 400 tables, and one nobody has opened for a day is cleared. The thing's own room, opened without a table, is untouched.
@@ -113,17 +113,20 @@ What stands over the world all the time moves off the screen when the pointer is
 
 ## Kept from crowding
 
-Numbers are in `GUARD`, `WORLD_RATES` and `ROOM_RATES` in `apps/cloud/src/world/guard.ts`, and the room size in `apps/cloud/src/world/world-object.ts` (`MAX_PEOPLE`). The same holds in a built world and in a published thing's room.
+Numbers are in `WORLD_PRESENCE` in the world contract, and `guard.ts` and `admission.ts` in `apps/cloud/src/world/`.
 
-- **Near you is bounded by distance, not by count.** However many gather in one place, a page is sent only the cells round the person (above), hears talk from the nearest 20 within 180, voice fading to nothing at 96, and a share from the nearest 20 within 96, straight between people (`WORLD_TALK`). A packed pillar thins to silhouettes and dots; it never grows what a page draws or receives.
-- **Room size**: a room holds at most 400 people. Everyone is one object (`public`), so the whole public world is one room of 400; a built world and a published thing's room are each their own. A socket asked for past the cap is refused with `503` "full". Guests fill at most four fifths of a room, so a signed-in person still gets in when guests have filled it.
-- **Guests**: at most 8 from one address, so a household or an office fits and a script does not. The address is kept only as a short salted hash.
+- **Scenery and presence load by position.** Scenery is streamed by cell. Each visitor in Everyone gets up to 20 avatars within 640 units, starting with the nearest. The server refreshes the set as people move, favours the current set at the edge of a crowd, and gives priority to the person being followed or chatted with (E14).
+- **Talk and shares have audience limits.** Up to 20 viewers of an avatar within 180 units of the speaker receive the words. Shares reach up to 20 viewers within 96 units, with voice fading to silence at that distance (`WORLD_TALK`).
+- **Room size.** Everyone places new arrivals in a room until it reaches 64. Returning visitors and people using a room invite can take spare seats up to 80, with at most 64 guests. A built world has its own room of up to 100, and a published thing has up to 200 connections.
+- **Guests.** Everyone admits up to 8 guests from one address across rooms. The address is kept as a short salted hash.
 - **Pace**: every message has one. Positions 12 a second, a share's title one a second, a guest's name one in two seconds, everything together 25 a second (60 in a published thing's room, where each keystroke is a message). Past it a message is dropped; 400 dropped in ten seconds and the socket is closed.
 - **Origin**: a live socket opened from another site's page is refused. A script with no page is let in, under the limits above.
 
 ## When Everyone fills
 
-Not built: the public world is the single object `public`, so once it holds 400 the 401st is turned away. For personal and early use this is the whole need. Should Everyone ever fill, the path is to instance it rather than raise one object's count (a Durable Object is one machine): keep `public` as the layout and directory of things — which is read-only to a visitor and the same for all — and put people into numbered rooms `public/2`, `public/3` that share that layout, a new room opened only when the ones before it are near full and closed when it empties. People who came together (a share, a follow, a built world's door) are placed in one room. This is an open decision ([13-open-decisions.md](13-open-decisions.md)); its default is to stay single until a real world nears 400.
+Everyone opens another live room when the current rooms reach their arrival target. Two rooms can have people at the same plaza, each seeing and talking within its own room. Existing visitors stay with their group, and empty rooms can be reused. Reconnects, return from a built world and room links prefer the same room when there is space (E14, E16).
+
+`public/rooms` reserves seats on connection. The first room keeps its existing `public` sockets, and overflow rooms (`public/2`, `public/3`, …) handle their own positions, talk, shares and game tables. All use `public` for the layout, search places and opens. The 64-seat arrival target is the starting configuration for staging and needs production load measurements.
 
 ## As built
 

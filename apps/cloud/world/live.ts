@@ -8,10 +8,10 @@ import { sharePosition } from "./screens.ts";
 import { openSharePicture } from "./share-viewer.ts";
 import { openTable } from "./game-table.ts";
 import { countOf } from "./games-data.ts";
-import { el, icon } from "./parts.ts";
+import { el, icon, iconButton } from "./parts.ts";
 import { kindIcon } from "./share-dom.ts";
 import { joinLink } from "./own/join-link.ts";
-import { get, hostAt, list, me, onChange, watching } from "./shares.ts";
+import { get, list, me, onChange, shareAt, watching } from "./shares.ts";
 
 /** How far from the host the person is put down, and the view's distance once there. */
 const STAND = Math.max(16, OVERHEAD.screen.width * 1.45);
@@ -20,7 +20,7 @@ const RADIUS = 22;
 /** Flies to the person's own side of a host, at the host's height, facing what floats above them. */
 function goTo(ctx: Ctx, share: Share): void {
   const host = new THREE.Vector3();
-  if (!hostAt(ctx, share.host, host)) return;
+  if (!shareAt(ctx, share, host)) return;
   if (ctx.me.rooted) return ctx.toast("Stop sharing to move");
   let ox = ctx.me.pos.x - host.x;
   let oz = ctx.me.pos.z - host.z;
@@ -67,9 +67,18 @@ export function init(ctx: Ctx): void {
     filter.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); filter.blur(); } });
     const finder = el("label", "search-field", {}, icon("search", 16), filter);
     const rows = el("div", "list panel-list");
-    ctx.use.panel.slot("live").append(el("div", "stack", {}, finder, rows), joinLink(ctx));
+    const copy = iconButton("copy", "Copy room invite link", { press: () => {
+      const room = ctx.use.net.room();
+      if (!ctx.use.net.connected() || !room) return;
+      const { x, y, z } = ctx.me.pos;
+      const url = new URL("/world", location.origin);
+      url.search = new URLSearchParams({ room: String(room), x: String(Math.round(x)), y: String(Math.round(y)), z: String(Math.round(z)) }).toString();
+      void navigator.clipboard.writeText(url.href).then(() => ctx.toast("Copied"), () => ctx.toast("Couldn’t copy the room link"));
+    } });
+    ctx.use.panel.slot("live").append(el("div", "stack", {}, finder, rows), joinLink(ctx, copy));
     let drawn: string | null = null;
     const redraw = (): void => {
+      copy.disabled = !ctx.use.net.connected() || !ctx.use.net.room();
       const shares = ordered(filter.value);
       // Counts change all the time: the rows are made again only when what they say has.
       const key = shares.map((s) => `${s.id}|${s.title}|${s.hostName}|${countOf(s)}|${watching(s.id)}`).join("\n");

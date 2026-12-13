@@ -5,8 +5,9 @@ import type { WorldPost } from "@egg/schema/world-posts";
 import { fail } from "../http.ts";
 import { mergePage, shardName } from "../network/directory.ts";
 import { isOurs } from "../network/router.ts";
-import { whoAsks } from "../network/token.ts";
-import { passOn } from "./guard.ts";
+import { randomId, whoAsks } from "../network/token.ts";
+import { ADMISSION_HEADER, publicRoom, ROOM_DIRECTORY, roomNumber } from "./admission.ts";
+import { fromOf, passOn } from "./guard.ts";
 import { worldPage } from "./page.ts";
 import { listedPost } from "./posts.ts";
 import { worldPosts } from "./posts-router.ts";
@@ -59,8 +60,30 @@ export async function world(request: Request, env: Env): Promise<Response | null
     }
     case "worldSocket": {
       if (!isOurs(request, url)) return fail(403, "Wrong origin");
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return fail(426, "WebSocket only");
       const who = await whoAsks(secret, request, new Date());
-      return stub.fetch(await passOn(request, who?.account ?? null, secret));
+      const forwarded = await passOn(request, who?.account ?? null, secret);
+      const directory = env.WORLD.getByName(ROOM_DIRECTORY);
+      const prefer = roomNumber(url.searchParams.get("room"));
+      const skip: number[] = [];
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const ticket = randomId(20);
+        const room = await directory.reserveSeat({ ticket, account: who?.account.id ?? null, from: fromOf(forwarded), prefer, skip });
+        if (room === null) return fail(429, "Too many guests from this address");
+        const headers = new Headers(forwarded.headers);
+        headers.set(ADMISSION_HEADER, ticket);
+        let accepted = false;
+        try {
+          const response = await env.WORLD.getByName(publicRoom(room)).fetch(new Request(forwarded, { headers }));
+          accepted = response.status === 101;
+          if (response.status !== 409) return response;
+          await response.body?.cancel();
+          skip.push(room);
+        } finally {
+          if (!accepted) await directory.releaseSeat(ticket).catch(() => undefined);
+        }
+      }
+      return fail(503, "Try again");
     }
   }
 }

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { loudness } from "@egg/schema/world";
 import type { Ctx } from "./ctx.ts";
-import { capture, centreOf, get, hostAt, me, mine, onChange, watching } from "./shares.ts";
+import { capture, get, me, mine, onChange, shareAt, watching } from "./shares.ts";
 
 const RTC: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
 const RETRY_MS = 1200;
@@ -190,7 +190,7 @@ export function init(ctx: Ctx): void {
   ctx.frame(() => {
     for (const [id, audio] of sounds) {
       const share = get(id);
-      const known = !!share && hostAt(ctx, centreOf(share), from);
+      const known = !!share && shareAt(ctx, share, from);
       const gain = known ? loudness(Math.hypot(ctx.me.pos.x - from.x, ctx.me.pos.z - from.z)) : 0;
       audio.volume = gain;
       audio.muted = gain <= 0.001;

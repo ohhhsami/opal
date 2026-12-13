@@ -160,8 +160,8 @@ check("the others are told of the newcomer", a.got("person").some((m) => m.perso
 check("a guest sees people and is seen, marked as a guest", [a.id(), b.id()].every((id) => g.got("people")[0]?.people.some((p) => p.id === id)) && a.seen.some((m) => m.type === "person" && m.person.id === g.id() && m.person.name === "Pip Walker" && m.person.guest === true));
 a.send({ type: "say", text: "hello there" }); await wait(300);
 check("words are read nearby, by a guest too", b.got("said")[0]?.text === "hello there" && b.got("said")[0]?.full === true && g.got("said")[0]?.full === true && a.got("said")[0]?.who === a.id());
-b.at(900); await wait(250); a.send({ type: "say", text: ":heart:" }); await wait(300);
-check("from far off only that someone spoke", b.got("said")[1]?.full === false && b.got("said")[1]?.text === "");
+b.at(400); await wait(250); a.send({ type: "say", text: ":heart:" }); await wait(300);
+check("outside reading range a visible avatar only shows that someone spoke", b.got("said")[1]?.full === false && b.got("said")[1]?.text === "");
 g.send({ type: "say", text: "hi" }); await wait(200);
 check("a guest may not talk", g.got("refused").length === 1 && a.got("said").length === 2);
 g.send({ type: "say", text: ":clap:" }); await wait(300);
