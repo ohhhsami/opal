@@ -232,7 +232,7 @@ function onEvent(ev: StreamEvent): void {
       }
       break;
     }
-    // The bus's visit plays only for one who is looking at home as it happens. Anywhere else it just is there.
+    // The first ride also follows the roster in useBus, so it can wait for Home. Later rides are live only.
     // Several in a row ride the one bus, while it has not pulled away.
     case "arrival": if (atHome()) setState((s) => ({ arrivals: [...s.arrivals.slice(-11), { kind: "arrival" as const, object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` }] })); break;
     case "open": go({ room: false, page: ev.target }); break;

@@ -87,7 +87,7 @@ export type Slot = "focus" | "left" | "right" | "far-left" | "far-right" | "peek
 
 export type TravelTarget = { level: Level; key: string };
 
-export type Moment = { kind: "arrival" | "growth" | "first-launch"; object: string; key: string };
+export type Moment = { firstBus?: boolean; kind: "arrival" | "growth" | "first-launch"; object: string; key: string };
 
 export const LEVELS: Level[] = ["room", "module", "page", "record"];
 

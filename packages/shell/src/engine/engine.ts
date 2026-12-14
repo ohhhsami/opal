@@ -8,6 +8,7 @@ import type { Table } from "../life/areas.ts";
 import { ARRIVAL_S } from "./arrival.ts";
 import type { RiderFrame } from "./arrival.ts";
 import { Arrivals } from "./arrivals.ts";
+import { frameFirstBus } from "./first-bus.ts";
 import { stopFor } from "./back-row.ts";
 import { placeFresh, takeOver } from "./fresh.ts";
 import type { Left } from "./fresh.ts";
@@ -26,7 +27,7 @@ import type { Station } from "./stations.ts";
  * `reach` is how far to either side the room's areas spread. `boards` are the lines dealt out to each board, and
  * `tip` the line pointed at, counted through all the boards in order, or -1. `tvs` are the TVs set out.
  */
-export type SceneSnapshot = Snapshot & { solarTint: number; panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
+export type SceneSnapshot = Snapshot & { firstBus?: boolean; solarTint: number; panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -226,6 +227,7 @@ export class Engine implements ShellCore {
     if (first || this.reduced) dur = 0;
     if (this.reduced && !first) this.roomEl?.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: DUR.fade, easing: "ease-out" });
     this.station = station;
+    if (level !== "room") this.arrivals.leaveShot();
     this.level = level;
     this.key = key;
     this.camT0 = now;
@@ -265,7 +267,7 @@ export class Engine implements ShellCore {
   startMoment(m: Moment, now = performance.now()): void {
     if (this.reduced) return;
     const dur = MOMENT_MS[m.kind];
-    if (m.kind === "arrival") return this.arrive(m.object, now, m.key);
+    if (m.kind === "arrival") return this.arrive(m.object, now, m.key, m.firstBus);
     this.moment = { ...m, t0: now, dur };
     if (m.kind === "first-launch" && this.level === "room") {
       this.camFrom.pos.copy(this.station.pos).add(new Vector3(0, 1.6, 7));
@@ -296,9 +298,12 @@ export class Engine implements ShellCore {
    * A newcomer comes by bus (engine/arrival.ts). Several at once ride the one bus and step off in turn; one asked
    * for while it stands there gets off it too. One already on its way is left to come.
    */
-  arrive(object: string, now = performance.now(), key = object): void {
+  arrive(object: string, now = performance.now(), key = object, firstBus = false): void {
     if (this.reduced) return;
-    this.arrivals.ask(object, key, now / 1000, () => stopFor(this.living.life.layout, this.stations.resolve("room", "", () => undefined, 0).pos, this.camera.aspect));
+    this.arrivals.ask(object, key, now / 1000, () => {
+      const home = this.stations.resolve("room", "", () => undefined, 0);
+      return { firstBus, ...stopFor(this.living.life.layout, home.pos, this.camera.aspect) };
+    });
     this.touch(ARRIVAL_S * 1000 + 300);
   }
 
@@ -429,15 +434,18 @@ export class Engine implements ShellCore {
     const e = easeOut(t);
     this.camera.position.lerpVectors(this.camFrom.pos, this.station.pos, e);
     this.camera.quaternion.slerpQuaternions(this.camFrom.quat, this.station.quat, e);
+    this.arrivals.step(now / 1000, this.living, this.reduced);
+    const shot = this.arrivals.firstBus();
+    if (!!shot !== !!this.snapshot.firstBus) this.emit({ firstBus: !!shot });
+    if (shot) frameFirstBus(this.camera, shot.visit, shot.seconds);
     this.camera.updateMatrixWorld();
-    this.camMoving = t < 1;
+    this.camMoving = t < 1 || !!shot;
     const dt = Math.max(1, now - this.lastNow) / 1000;
     this.camVel.copy(this.camera.position).sub(this.lastPos).divideScalar(dt);
     if (dt > 0.2) this.camVel.set(0, 0, 0);
     this.lastPos.copy(this.camera.position);
     this.lastNow = now;
     if (this.moment && now - this.moment.t0 >= this.moment.dur) this.moment = null;
-    this.arrivals.step(now / 1000, this.living);
     if (this.level === "room") {
       this.living.step(dt, this.reduced, this.objectAt);
       const f = this.filled();

@@ -20,7 +20,7 @@ export const BUS = {
 export const BEATS = { in: 2.2, door: 0.4, step: 0.7, gap: 0.8, hold: 0.25, shut: 0.4, out: 2 } as const;
 
 /** One visit: where the bus stops, how far off it starts and ends, and when each newcomer was asked for. */
-export type Visit = { key: string; stop: { x: number; z: number }; from: number; to: number; asks: number[] };
+export type Visit = { firstBus?: boolean; key: string; stop: { x: number; z: number }; from: number; to: number; asks: number[] };
 /** `spin` is how far its wheels have turned, `pitch` its nose dipping as it brakes, `kneel` its lean to the kerb, `door` 0 shut to 1 open. */
 export type BusFrame = { x: number; z: number; spin: number; pitch: number; kneel: number; door: number; shown: boolean };
 /**
