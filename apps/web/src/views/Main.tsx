@@ -29,6 +29,7 @@ import { ShareSheet } from "./published/Share.tsx";
 import { shareSource, SiteOrLive, useCanShare } from "./published/LiveSite.tsx";
 import { closeWeb, openWeb, share, usePublishing } from "./published/store.ts";
 import "./published/published.css";
+import { useBus } from "./first-bus.ts";
 import { HomeOverview, useBelowTheRoom } from "./HomeOverview.tsx";
 import { OpalBrand } from "./OpalBrand.tsx";
 import { Greeting } from "./Greeting.tsx";
@@ -94,7 +95,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const growth = useStore((s) => s.growth);
   const running = useStore((s) => s.running);
   const moment = useStore((s) => s.moment);
-  const arrivals = useStore((s) => s.arrivals);
+  const [firstBus, setFirstBus] = useState(false);
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
   const camera = useStore((s) => s.hands || ["starting", "on", "lost"].includes(s.handsLive.status));
@@ -263,6 +264,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const bellOpen = useStore(s => s.bell);
   // The chats page: the conversation as a page of its own, the line kept below it (Chats.tsx).
   const chats = nav.overlay === "chats" && nav.chat;
+  const bus = useBus(status.egg ?? definition.egg.name, objects, home && !homeScroll.below && !turned && !visiting && !screenOf && !bellOpen && !nav.overlay && !nav.personalSource);
   const swipable = !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
   const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
@@ -282,9 +284,9 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined} data-chats={chats || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-first-bus={firstBus || undefined} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined} data-chats={chats || undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room solarTint={solarTint} covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} objects={objects} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} arrivals={arrivals} moment={moment}>
+      <Room solarTint={solarTint} covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} {...bus} onFirstBus={setFirstBus} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
           return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
@@ -342,7 +344,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       <Mini dark={dark} small={site || visiting} />
       <CreatureDrafts accent={accent} />
       <Wisps accent={accent} dark={dark} />
-      {!chats && <Front accent={accent} dark={dark} />}
+      {!chats && <Front firstBus={firstBus} accent={accent} dark={dark} />}
       <Loading accent={accent} dark={dark} />
       <Rail home={home} below={homeScroll.below} navigateStop={navigateStop} showWeb={showWeb} />
       {home && <Greeting />}

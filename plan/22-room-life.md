@@ -5,7 +5,7 @@ What this file decides: what the room shows at home, now that the rail is the wa
 ## What is in the room
 
 - **Helpers only.** No module stands in the room: the rail on the left is the navigation ([03-pages-and-views.md](03-pages-and-views.md)). At first launch only Opal’s orb is in view.
-- **Bare until a helper comes.** Opal’s orb is there from setup. The furniture appears when the first helper joins (E2, E14).
+- **Bare until a helper comes.** Opal’s orb is there from setup. The first bus reveals the furniture as the camera pulls back. Whoever is talking stays by the line through that shot ([15-spatial-shell.md](15-spatial-shell.md), Moments, E2, E14).
 - **Opal is never on the floor.** Its work is not on the board and it has no TV. It is in the room only as a small orb of its colours: over its seat at a table while it talks with helpers, and in a phone booth while it answers the phone.
 - **Three areas**, spread to the width of the window, and a table when there is a talk. Plain studio things, not a nursery: square forms, one colour each, nothing with a rim or a fence:
 

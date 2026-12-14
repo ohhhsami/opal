@@ -96,7 +96,7 @@ export type State = {
   /** The work in flight is put away: its chips are hidden until its icon in the top bar is pressed again. Kept on this computer. */
   workHidden: boolean;
   moment: { kind: "arrival" | "growth" | "first-launch"; object: string; key: string } | null;
-  /** New hatchlings the bus brought while home was in view, the latest last. Each plays once. */
+  /** Live arrivals waiting for the shell to take their riders, oldest first. */
   arrivals: { kind: "arrival"; object: string; key: string }[];
   focus: Focus | null;
   nav: Nav;

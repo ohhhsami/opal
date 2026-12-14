@@ -20,6 +20,11 @@ export default function SpatialRoom({ path, covered, solarTint, drive, onFail, c
   useDrive(engine, drive);
   useLayoutEffect(() => engine.setSolarTint(solarTint), [engine, solarTint]);
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
+  useLayoutEffect(() => {
+    if (!snap.firstBus) return;
+    drive.onFirstBus?.(true);
+    return () => drive.onFirstBus?.(false);
+  }, [snap.firstBus, drive.onFirstBus]);
   const room = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const fail = useRef(onFail);

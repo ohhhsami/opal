@@ -11,6 +11,8 @@ export type DriveProps = {
   focusKey: string;
   moment: Moment | null | undefined;
   arrivals: Moment[];
+  onArrival?: ((arrival: Moment) => void) | undefined;
+  onFirstBus?: ((showing: boolean) => void) | undefined;
   reduced: boolean;
   onPick: ((objectId: string) => void) | undefined;
   onTravel: ((target: TravelTarget) => void) | undefined;
@@ -55,6 +57,7 @@ export function useDrive(core: ShellCore, p: DriveProps): void {
       if (!p.objects.some(o => o.id === a.object)) continue;
       played.current.add(a.key);
       core.startMoment({ ...a, kind: "arrival" });
+      p.onArrival?.(a);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [core, arrivalsKey, p.objects]);

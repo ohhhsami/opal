@@ -121,7 +121,7 @@ export function Demo() {
   /** `n` newcomers at once: they come on one bus. */
   const bus = (n: number) => {
     setBirds((b) => b + n);
-    setArrivals((a) => [...a, ...Array.from({ length: n }, (_, k): Moment => ({ kind: "arrival", object: `bird${birds + k}`, key: `a${Date.now()}:${k}` }))]);
+    setArrivals((a) => [...a, ...Array.from({ length: n }, (_, k): Moment => ({ kind: "arrival", firstBus: birds === 0, object: birds + k === 0 ? "egg" : `bird${birds + k}`, key: `a${Date.now()}:${k}` }))]);
   };
 
   const focusKey = level === "room" ? "" : level === "module" ? module : level === "page" ? PAGES[page]! : `r${record}`;

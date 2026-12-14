@@ -1,6 +1,8 @@
 /* The greeting above the room: the hatchling's one line, large in the display face, over a quiet line of time,
    date, weather and what waits, all in the same ink. */
-.greeting { position: fixed; z-index: 18; top: 70px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: min(820px, calc(100vw - 2 * var(--rail-space) - 48px)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; pointer-events: none; animation: greeting-in 900ms var(--egg-ease) both; }
+.greeting { position: fixed; z-index: 18; top: 70px; left: 0; right: 0; margin-inline: auto; width: max-content; max-width: min(820px, calc(100vw - 2 * var(--rail-space) - 48px)); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; pointer-events: none; animation: greeting-in 900ms var(--egg-ease) both; transition: opacity 280ms var(--egg-ease); }
+.app[data-first-bus] .greeting { opacity: 0; }
+.app[data-first-bus] .greeting-sky { pointer-events: none; }
 .greeting-hello { margin: 0; font-family: var(--egg-font-display); font-size: clamp(30px, 3.3vw, 44px); font-weight: 400; line-height: 1.08; letter-spacing: -0.015em; color: var(--egg-ink); text-wrap: balance; animation: greeting-line-in 700ms var(--egg-ease) both; }
 .greeting-hello em { font-style: normal; background: linear-gradient(100deg, var(--egg-accent), color-mix(in oklch, var(--egg-accent) 55%, var(--egg-tone-violet))); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.06em; }
 .greeting-line { display: flex; flex-wrap: nowrap; white-space: nowrap; justify-content: center; align-items: center; gap: 4px 12px; margin: 0; font-size: 13px; font-weight: 350; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; color: var(--egg-ink); opacity: 0.5; }

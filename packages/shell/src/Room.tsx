@@ -37,6 +37,10 @@ export type RoomProps = {
   moment?: Moment | null;
   /** New hatchlings brought by the bus, oldest first. Each new key plays once; several at once ride the one bus. */
   arrivals?: Moment[];
+  /** A rider has been taken off the waiting list, including when motion is off. */
+  onArrival?: (arrival: Moment) => void;
+  /** The first ride keeps the front of the room clear until the camera is back. */
+  onFirstBus?: (showing: boolean) => void;
   children: ReactNode;
 };
 
@@ -67,7 +71,7 @@ export function Room(props: RoomProps) {
   const meetingsKey = JSON.stringify(props.meetings ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const meetings = useMemo(() => props.meetings ?? [], [meetingsKey]);
-  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, arrivals: props.arrivals ?? [], reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick, onScreenPick: props.onScreenPick, screens: props.screens };
+  const drive: DriveProps = { objects: stableObjects, accent, offsetY, dark, level, focusKey, moment, arrivals: props.arrivals ?? [], onArrival: props.onArrival, onFirstBus: props.onFirstBus, reduced, onPick: props.onPick, onTravel: props.onTravel, board, meetings, onBoardPick: props.onBoardPick, onScreenPick: props.onScreenPick, screens: props.screens };
 
   return (
     <>

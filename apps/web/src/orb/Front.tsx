@@ -77,7 +77,7 @@ const forcedWatch = new Set<() => void>();
 };
 export const forcedLevel = (): number | undefined => forced?.level;
 
-export function Front({ accent, dark }: { accent: string; dark: boolean }) {
+export function Front({ accent, dark, firstBus }: { accent: string; dark: boolean; firstBus: boolean }) {
   const nav = useStore((s) => s.nav);
   const definition = useStore((s) => s.definition);
   const turned = usePublishing((s) => s.side || !!s.visit);
@@ -94,7 +94,7 @@ export function Front({ accent, dark }: { accent: string; dark: boolean }) {
   useEffect(() => { const on = () => again((n) => n + 1); forcedWatch.add(on); return () => { forcedWatch.delete(on); }; }, []);
 
   const page = !nav.room && nav.page && definition.pages[nav.page];
-  const atHome = !page && !nav.personal && nav.stage !== "open" && !nav.record && !nav.overlay && !turned;
+  const atHome = !firstBus && !page && !nav.personal && nav.stage !== "open" && !nav.record && !nav.overlay && !turned;
   // Whoever is shown stays until it has gone back down, and only then does the next come up.
   const [who, setWho] = useState<string | null>(floor);
   const [mode, setMode] = useState<Mode>("away");
