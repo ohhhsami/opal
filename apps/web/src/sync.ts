@@ -232,7 +232,7 @@ function onEvent(ev: StreamEvent): void {
       }
       break;
     }
-    // The first ride also follows the roster in useBus, so it can wait for Home. Later rides are live only.
+    // The first ride also follows the roster in useBus, so it can take the screen from any view. Later rides are live only.
     // Several in a row ride the one bus, while it has not pulled away.
     case "arrival": if (atHome()) setState((s) => ({ arrivals: [...s.arrivals.slice(-11), { kind: "arrival" as const, object: roomId(ev.hatchling), key: `${ev.hatchling}:${Date.now()}` }] })); break;
     case "open": go({ room: false, page: ev.target }); break;
@@ -252,8 +252,10 @@ function onEvent(ev: StreamEvent): void {
 
 /** The room is what is in view: no page, canvas, record or sheet over it, and the window showing. */
 function atHome(): boolean {
+  if (document.visibilityState !== "visible") return false;
+  if (document.querySelector(".app[data-first-arrival]")) return true;
   const n = getState().nav;
-  return (n.room || !n.page) && n.stage !== "open" && !n.record && !n.overlay && document.visibilityState === "visible";
+  return (n.room || !n.page) && n.stage !== "open" && !n.record && !n.overlay;
 }
 
 /** A placeholder appears the moment an agent begins to write a card, and fills in as its first facts arrive. */
