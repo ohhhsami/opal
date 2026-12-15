@@ -1,10 +1,10 @@
 # Opal
 
-Opal is a personal app that grows itself. The user talks to Opal, which coordinates helpers that build a real, data-backed app inside a white 3D studio. This repository holds Opal's code and its plan.
+Opal is a personal app that grows itself. The user talks to Opal, which coordinates helpers that build a real, data-backed app inside a white 3D studio.
 
-## Start here
+Start with [What Opal can do](apps/daemon/skills/skills/opal-capabilities/SKILL.md), the guide shared with Opal and its helpers. Check the relevant code and tests for details. Keep the guide current when capabilities change. Include only working features and their setup requirements.
 
-The plan is in [plan/](plan/README.md). Read `plan/README.md` first. It tells you which of the small plan files to read for the task in front of you. Do not skip it and do not read all of it.
+Older comments cite design notes archived in Git. For example, `git show 9154e1c:plan/00-brief.md` shows the original brief.
 
 ## Run it
 
@@ -28,20 +28,28 @@ pnpm app               # builds Opal.app (apps/desktop/out) on the folder in use
 
 Staging is a git repository and the folder in use is a clone of it. Commit work in progress on a branch if you like; a release commits whatever is uncommitted and tags it `release-<date>-<time>`.
 
-Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR`, `EGG_MODELS_DIR`, `EGG_CODEX_HOME` and `EGG_PORT` override where workspaces, keys, the voice models, Opal's own Codex sign-in and the port are. What is built and what is verified: the last section of `plan/12-build-phases.md`.
+Open it in Chrome 157 or later. `pnpm dev` runs the daemon and Vite together on port 5173. `pnpm test` runs the tests; the cloud worker's are in `apps/cloud` (`pnpm --filter @egg/cloud test`). A folder is the one in use when it holds the file `.egg-in-use`, which the release writes. `EGG_HOME`, `EGG_CONFIG_DIR`, `EGG_MODELS_DIR`, `EGG_CODEX_HOME` and `EGG_PORT` override where workspaces, keys, the voice models, Opal's own Codex sign-in and the port are.
 
 ## Hard rules
 
 1. **Stay inside this folder.** Never read from, copy from or modify anything outside it. Opal is a new application and shares no code with any other project on this machine. The one exception is `pnpm release`, which writes this folder's code to the folder in use. Never edit the folder in use by hand, and never point a test at `~/Eggs` or `~/.egg`.
-2. **The plan is the source of truth.** If code and plan disagree, stop and fix one of them on purpose. When a decision changes, update the plan file that owns it in the same change.
-3. **Use the newest good technology.** The choices are in `plan/16-technology-choices.md`. Before installing or building on one, check its current docs online: versions there were researched on 2026-11-24 and this area changes monthly. If the owner names a technology, that is the choice. Do not substitute an older equivalent.
-4. **Use the defaults.** Undecided things are listed in `plan/13-open-decisions.md` with defaults. Proceed on the default unless that row says to ask the owner first.
-5. **Keep files small.** One job per file. Split a source file before it passes about 500 lines, and a plan file before it passes about 200.
-6. **The owner's expectations are numbered** E1 to E18 in `plan/00-brief.md`. Cite the number when a choice serves or trades against one.
+2. **Keep changes consistent.** When behavior changes, update the affected tests and user guides in the same change.
+3. **Use the newest good technology (E15).** Before installing or building on a technology, check its current docs online. If the owner names a technology, use it.
+4. **Use the defaults** already established in the code and tests.
+5. **Keep files small.** One job per file. Split a source file before it passes about 500 lines.
+6. **Cite the expectation number** below when a choice serves or trades against one.
 7. **Little text, in the product and in what you write for the owner.** The owner has banned over-explaining in the interface (E16). Generated UI carries labels and data, not prose.
 8. **Ship a PNG with every built-in body.** After adding or changing a 3D creature, run `pnpm creature:thumbnails <creature-id>` and include the 128 × 128 PNG and updated thumbnail index in the same change. The helper and player pickers only load saved thumbnails (E14, E18).
 9. **Scratch goes in `.scratch/`, and you delete it.** New test homes, logs, scripts and extra checkouts go in `.scratch/<task>/`, not `.staging/` (which keeps staging's `eggs`, `config`, `models` and the test homes `.claude/launch.json` already names). For a second checkout use `git worktree add .scratch/<task>`, and run `pnpm install` there only if you must run it. Before you finish, delete your `.scratch/<task>/` (`git worktree remove --force` for a checkout) unless the owner asked to keep it. Each install is about 3 GB and the disk fills.
 
 ## Vocabulary
 
-Opal, helper, workspace, bus, module, stage, growth. They are defined in `plan/00-brief.md`. Use these words in code and interface.
+Use these words in code and interface. **Opal** coordinates **helpers**. The **bus** brings a helper into a **workspace**, which holds one app’s definition, data and helpers. A **module** groups collections, pages and views for one purpose. The **stage** holds speech bubbles and a canvas. **Growth** shows how a module or helper could improve.
+
+## Owner expectations
+
+- **E1–E3** Lead with real, data-backed UI (E1). Start with Opal alone (E2). Make pages, sheets and presentations easy to find (E3).
+- **E4–E6** Keep data structures flexible (E4), views interchangeable and editable (E5), and UI blocks visually quiet (E6).
+- **E7–E9** Bring helpers in by bus to maintain the app (E7). Cloud helpers propose changes that the local app applies (E8). Support mouse, keyboard and help on request (E9).
+- **E10–E13** Speak in short bubbles (E10), show work visually on the canvas (E11), support hand gestures (E12) and show growth (E13).
+- **E14–E18** Keep the white 3D studio (E14), technology current (E15), input and text minimal (E16), fields easy to fix (E17) and scrolling rare (E18).

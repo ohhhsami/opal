@@ -120,6 +120,7 @@ describe("offers", () => {
     const keeper = { ...first(egg), id: "h_k", kind: "keeper" as const, scope: { ...first(egg).scope, internet: false as const } };
     for (const h of [first(egg), keeper]) {
       const brief = buildBrief(h, egg.definition, "");
+      expect(brief).toContain("opal-capabilities");
       expect(brief).toContain("ask only what is personal");
       expect(brief).toContain("WebSearch");
     }

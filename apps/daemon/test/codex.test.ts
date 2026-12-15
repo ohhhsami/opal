@@ -43,6 +43,14 @@ describe("Codex", () => {
     finally { if (before === undefined) delete process.env.CODEX_CONFIG; else process.env.CODEX_CONFIG = before; }
   });
 
+  it("can find the Opal capability guide without loading it into every prompt", () => {
+    const skills = fileURLToPath(new URL("../skills", import.meta.url));
+    const notes = codexNotes({ tools: [], skills });
+    expect(notes).toContain("- opal-capabilities: Explain what Opal");
+    expect(notes).toContain(join(skills, "skills", "opal-capabilities", "SKILL.md"));
+    expect(notes).not.toContain("## Match the request to a feature");
+  });
+
   it("is told how the brief's names map to its tools, and where each skill is", () => {
     const skills = mkdtempSync(join(tmpdir(), "egg-skills-"));
     mkdirSync(join(skills, "skills", "tidy-data"), { recursive: true });

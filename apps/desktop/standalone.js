@@ -1,4 +1,4 @@
-// What `pnpm app --standalone` puts in the app (plan/53-mac-app.md): Opal's code as one archive, without the plan,
+// What `pnpm app --standalone` puts in the app: Opal's code as one archive, without the docs,
 // tests or dev scripts, and the manifest: which build it is and the Node and pnpm majors it needs. Node, pnpm and
 // git are not fixed here: the first run takes the newest of each (latest.js).
 import { execFileSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { majorsOf } from "./setup.js";
 
 /** Files the app leaves out: the owner reads these, Opal never does. */
 const DROP = [
-  /^plan\//, /^scripts\//, /^\.claude\//, /(^|\/)test\//, /\.test\.tsx?$/, /^(AGENTS|CLAUDE|README)\.md$/, /^Opal\.command$/,
+  /^docs\//, /^scripts\//, /^\.claude\//, /(^|\/)test\//, /\.test\.tsx?$/, /^(AGENTS|CLAUDE|README)\.md$/, /^Opal\.command$/,
   /^tsconfig\.tsbuildinfo$/, /(^|\/)\.env(\.|$)/, /(^|\/)\.dev\.vars/, /^apps\/web\/(?!package\.json$)/, /^apps\/desktop\/(?!package\.json$)/,
 ];
 

@@ -102,11 +102,12 @@ describe("progress and packing", () => {
     expect(Object.values(WEIGHTS).reduce((a: number, b) => a + (b as number), 0)).toBe(100);
   });
 
-  it("packs Opal's code without the plan, the tests or the dev scripts", () => {
+  it("packs Opal's code without the docs, the tests or the dev scripts", () => {
     const list: string[] = files(ROOT);
     expect(list).toContain("apps/daemon/src/main.ts");
+    expect(list).toContain("apps/daemon/skills/skills/opal-capabilities/SKILL.md");
     expect(list).toContain("pnpm-lock.yaml");
     expect(list).toContain("apps/web/package.json");
-    expect(list.filter((f) => /^plan\/|^scripts\/|^\.claude\/|\/test\/|\.test\.ts$|^AGENTS\.md$|^apps\/web\/src\/|^apps\/desktop\/(?!package\.json)/.test(f))).toEqual([]);
+    expect(list.filter((f) => /^docs\/|^scripts\/|^\.claude\/|\/test\/|\.test\.ts$|^AGENTS\.md$|^apps\/web\/src\/|^apps\/desktop\/(?!package\.json)/.test(f))).toEqual([]);
   });
 });

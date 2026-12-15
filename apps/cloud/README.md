@@ -1,6 +1,6 @@
 # Opal cloud
 
-An Opal account unlocks cloud features on the shared service. Self-hosting is optional. See [Shared reach](../../plan/50-shared-reach.md).
+An Opal account unlocks cloud features on the shared service. Self-hosting is optional.
 
 ## Shared service
 

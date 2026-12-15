@@ -1,4 +1,4 @@
-![Ten helpers fan out from Opal’s glowing orb, including a one-eyed hand, a pixel cactus and a scowling lightning bolt](plan/images/readme/opal.jpg)
+![Ten helpers fan out from Opal’s glowing orb, including a one-eyed hand, a pixel cactus and a scowling lightning bolt](docs/images/opal.jpg)
 
 **Opal is a personal app that grows with you.** Tell Opal what you want to keep track of. It brings in helpers to build pages you can use and edit, from a reading list to a dashboard for your day.
 
@@ -25,7 +25,7 @@ open "/Applications/Opal.app"
 ```
 
 <p align="center">
-  <img src="plan/images/readme/install.jpg" width="320" alt="Opal downloading the components it needs on first launch">
+  <img src="docs/images/install.jpg" width="320" alt="Opal downloading the components it needs on first launch">
 </p>
 
 ## First launch
@@ -39,8 +39,8 @@ Choose **ChatGPT** (including Free) or **Claude** (Pro or Max). Click **Sign in*
 Wait for a checkmark beside **Opal answers**. Click **Next**, review which model handles each job, then click **Next** again. You can keep the defaults.
 
 <p align="center">
-  <a href="plan/images/readme/model.jpg"><img width="49%" src="plan/images/readme/model.jpg" alt="Model options and the ChatGPT sign-in button"></a>
-  <a href="plan/images/readme/roles.jpg"><img width="49%" src="plan/images/readme/roles.jpg" alt="Model review showing thinking, limits, cloud, images and voice"></a>
+  <a href="docs/images/model.jpg"><img width="49%" src="docs/images/model.jpg" alt="Model options and the ChatGPT sign-in button"></a>
+  <a href="docs/images/roles.jpg"><img width="49%" src="docs/images/roles.jpg" alt="Model review showing thinking, limits, cloud, images and voice"></a>
 </p>
 
 ### 2. Voice
@@ -56,8 +56,8 @@ Sign in to **Opal** to use cloud helpers, websites or payments. This is separate
 Click **Skip** to leave the rest for later, or **Next** if you completed everything. To revisit these choices, click **More** (the arrow at the top right) and open **Settings**.
 
 <p align="center">
-  <a href="plan/images/readme/voice.jpg"><img width="49%" src="plan/images/readme/voice.jpg" alt="Voice setup with On this Mac selected and the Install button visible"></a>
-  <a href="plan/images/readme/connections.jpg"><img width="49%" src="plan/images/readme/connections.jpg" alt="Connections with Opal sign-in, chat, apps, card and Skip"></a>
+  <a href="docs/images/voice.jpg"><img width="49%" src="docs/images/voice.jpg" alt="Voice setup with On this Mac selected and the Install button visible"></a>
+  <a href="docs/images/connections.jpg"><img width="49%" src="docs/images/connections.jpg" alt="Connections with Opal sign-in, chat, apps, card and Skip"></a>
 </p>
 
 ### 4. Your name
@@ -65,8 +65,8 @@ Click **Skip** to leave the rest for later, or **Next** if you completed everyth
 Enter what Opal should call you. Pick a colour and appearance if you like, then click **Begin**. Opal opens your first workspace, **Home**.
 
 <p align="center">
-  <a href="plan/images/readme/name.jpg"><img width="49%" src="plan/images/readme/name.jpg" alt="Your name and appearance options with Begin enabled"></a>
-  <a href="plan/images/readme/home.jpg"><img width="49%" src="plan/images/readme/home.jpg" alt="Home with a first request typed below Opal’s orb"></a>
+  <a href="docs/images/name.jpg"><img width="49%" src="docs/images/name.jpg" alt="Your name and appearance options with Begin enabled"></a>
+  <a href="docs/images/home.jpg"><img width="49%" src="docs/images/home.jpg" alt="Home with a first request typed below Opal’s orb"></a>
 </p>
 
 ## Try your first request
@@ -77,7 +77,10 @@ Click the bar at the bottom, even if it says **Muted**. Type a request and press
 
 Once the list appears, add a book. Then ask Opal to show the books you haven’t finished yet.
 
-[Connect apps and set priorities with Heartbeat](plan/heartbeat-guide.md)
+## Guides
+
+- [Connect apps and set priorities with Heartbeat](docs/heartbeat-guide.md)
+- [Track spending and compare periods](docs/spending-charts.md)
 
 <details>
 <summary>Run from source on a Mac</summary>
