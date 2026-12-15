@@ -18,6 +18,7 @@ import { useShowing } from "../stage/showing.ts";
 import { listenForMicSpace } from "../stage/space-shortcut.ts";
 import { screenChanged, useVoiceSpeaking } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
+import { studioAccent } from "./studio-colours.ts";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
 import { Mini } from "../mini/Mini.tsx";
@@ -62,12 +63,7 @@ import { getSizes, setSizes, useSizes } from "../sizes.ts";
 function useAccent(key: string): string {
   const [accent, setAccent] = useState("#4466dd");
   useEffect(() => {
-    const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    if (!ctx) return;
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--egg-accent").trim() || "#4466dd";
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    setAccent(`#${[r, g, b].map((v) => v!.toString(16).padStart(2, "0")).join("")}`);
+    setAccent(studioAccent());
   }, [key]);
   return accent;
 }

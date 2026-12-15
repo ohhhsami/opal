@@ -18,7 +18,7 @@ What the assistant may do here alone, must ask about or may never do is its acce
 - **A visiting token** lasts 12 hours and only opens things. It is what a page inside Opal is given, and the only kind taken from an address.
 - **One address may try ten new accounts and thirty sign-ins in ten minutes.**
 - **Where the owner signs in**: the Account row in Settings, under Connected. The same button is in Published and in the share sheet. It opens the network's page in a new tab, in the click itself so the browser allows it. If the tab is refused, the button becomes a link to it.
-- **The browser account page** uses the studio's pearl, soft light and typography in the device's light or dark appearance (E14, E16). Sign in opens the passkey prompt. Create an account opens the name field and passkey setup. Linking shows the signed-in name beside one approval.
+- **The browser account page** draws the studio's idle glass orb with the same WebGL2 shader and colours in light and dark. The mark beside Opal's name shows the same frame. Reduced motion holds it still, and CSS supplies both sizes without WebGL (E14, E16). Sign in opens the passkey prompt. Create an account opens the name field and passkey setup. Linking shows the signed-in name beside one approval.
 - **Publishing needs an account.** Visiting does not.
 
 ## A published thing

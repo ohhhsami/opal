@@ -11,9 +11,9 @@ const shell = (title: string, head: string, body: string, sheet = "egg.css"): st
 export function accountPage(account: Account | null): string {
   return shell("Opal Account", '<meta name="color-scheme" content="light dark"><link rel="icon" href="/_egg/opal.svg" type="image/svg+xml">', `
     <main class="account-card" aria-labelledby="account-title">
-      <div class="account-studio" aria-hidden="true"><div class="account-orb"></div></div>
+      <div class="account-studio" aria-hidden="true"><div class="account-orb"><canvas></canvas></div></div>
       <div class="account-panel">
-        <div class="account-brand"><img src="/_egg/opal.svg" alt="" width="26" height="26">Opal</div>
+        <div class="account-brand"><span class="account-mark" aria-hidden="true"><canvas></canvas></span>Opal</div>
         <div id="account"></div>
       </div>
     </main>

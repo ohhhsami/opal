@@ -1,6 +1,6 @@
 // The sign-in page: a passkey, with a name the first time. With ?code= it links Opal on this computer.
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import "./appearance.ts";
+import { showAccountOrb } from "./account-orb.ts";
 
 type Account = { id: string; name: string };
 const root = document.getElementById("account")!;
@@ -117,3 +117,4 @@ function arrived(): void {
 }
 
 draw();
+showAccountOrb();
