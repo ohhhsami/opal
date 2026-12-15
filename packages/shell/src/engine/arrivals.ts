@@ -1,12 +1,13 @@
 // The bus's visits as the engine keeps them: who is on which, and where the bus and each newcomer are now. However
 // many newcomers are asked for together, they ride one bus and step off in turn; only once it is pulling away does
 // another mean another visit. The timeline itself is in arrival.ts.
-import { ARRIVAL_S, busAt, joins, riderAt, visitS } from "./arrival.ts";
+import { busAt, FIRST_BEATS, joins, riderAt, visitS } from "./arrival.ts";
 import type { BusFrame, RiderFrame, Visit } from "./arrival.ts";
+import { FIRST_BUS_GROUP, guestAt, type GuestFrame } from "./bus-guests.ts";
 import type { Living } from "./living.ts";
 
 /** A visit on the clock: when it starts (seconds), and who steps off, in order. `off` counts those already let go. */
-type Running = Visit & { t0: number; who: string[]; off: number };
+type Running = Visit & { t0: number; who: (string | null)[]; off: number; shot: boolean; guestsBoarded?: boolean };
 
 export class Arrivals {
   private visits: Running[] = [];
@@ -25,10 +26,14 @@ export class Arrivals {
     if (this.visits.some((v) => v.who.includes(object))) return;
     this.advance(now);
     const last = this.visits[this.visits.length - 1];
-    if (last && joins(last.asks, now - last.t0)) {
+    if (last && joins(last.asks, now - last.t0, last.firstBus)) {
       last.asks.push(Math.max(0, now - last.t0));
       last.who.push(object);
-    } else this.visits.push({ key, ...place(), asks: [0], t0: last ? Math.max(now, last.t0 + visitS(last.asks)) : now, who: [object], off: 0 });
+    } else {
+      const route = place();
+      const t0 = last ? Math.max(now, last.t0 + visitS(last.asks, last.firstBus)) : now;
+      this.visits.push({ key, ...route, asks: [0], t0, who: [object], off: 0, shot: !!route.firstBus });
+    }
   }
 
   /** Shader compilation on a bare room can take seconds. Keep the first ride on screen
@@ -36,7 +41,7 @@ export class Arrivals {
   private advance(now: number): void {
     const maxStep = 0.1;
     const first = this.visits[0];
-    if (first?.firstBus && now > this.now + maxStep) {
+    if (first?.shot && now > this.now + maxStep) {
       const lost = now - this.now - maxStep;
       for (const v of this.visits) v.t0 += lost;
     }
@@ -46,34 +51,42 @@ export class Arrivals {
   /** Moves to `now`: those aboard go where the bus has them, each is let go as it lands, and a visit that is over goes. */
   step(now: number, living: Living, reduced = false): void {
     if (reduced && this.busy) {
-      for (const v of this.visits) for (const id of v.who.slice(v.off)) living.letGo(id);
+      for (const v of this.visits) for (const id of v.who.slice(v.off)) if (id !== null) living.letGo(id);
       this.visits = [];
     }
     this.advance(now);
     for (const v of this.visits) {
+      const seconds = now - v.t0;
+      // After the initial group has boarded, fill the aisle before the first bus comes into view.
+      if (v.firstBus && !v.guestsBoarded && seconds >= FIRST_BEATS.lead) {
+        v.guestsBoarded = true;
+        while (v.who.length < FIRST_BUS_GROUP) {
+          v.who.push(null);
+          v.asks.push(0);
+        }
+      }
       v.who.forEach((object, k) => {
         if (k < v.off) return;
-        const f = riderAt(now - v.t0, v, k);
-        if (f.landed && k === v.off) {
-          v.off++;
-          living.held.set(object, f);
-          living.letGo(object);
-        } else living.held.set(object, f);
+        const f = riderAt(seconds, v, k);
+        if (f.landed && k === v.off) v.off++;
+        if (object === null) return;
+        living.held.set(object, f);
+        if (k < v.off) living.letGo(object);
       });
     }
-    this.visits = this.visits.filter((v) => now - v.t0 < visitS(v.asks));
+    this.visits = this.visits.filter((v) => now - v.t0 < visitS(v.asks, v.firstBus));
   }
 
   /** Only the first group gets a close-up. Travelling away gives the camera back for good. */
   firstBus() {
     const v = this.visits[0];
-    if (!v?.firstBus || this.now - v.t0 >= ARRIVAL_S) return null;
+    if (!v?.shot) return null;
     return { visit: v, seconds: this.now - v.t0 };
   }
 
   leaveShot(): void {
     const v = this.visits[0];
-    if (v) v.firstBus = false;
+    if (v) v.shot = false;
   }
 
   /** The bus that is here now, if one is. */
@@ -81,6 +94,16 @@ export class Arrivals {
     const v = this.visits[0];
     if (!v || this.now < v.t0) return null;
     return { key: v.key, frame: busAt(this.now - v.t0, v) };
+  }
+
+  guests(): { key: string; frames: GuestFrame[] } | null {
+    const v = this.visits[0];
+    if (!v?.guestsBoarded) return null;
+    const frames: GuestFrame[] = [];
+    for (const [slot, id] of v.who.entries()) {
+      if (id === null) frames.push(guestAt(this.now - v.t0, v, slot, frames.length));
+    }
+    return frames.length ? { key: v.key, frames } : null;
   }
 
   /** Where one newcomer is, while it is still the bus's. One waiting for the next bus is not there yet. */

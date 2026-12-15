@@ -16,7 +16,7 @@ import { CanvasButton } from "../stage/CanvasButton.tsx";
 import { ShowingCard } from "../stage/ShowingCard.tsx";
 import { useShowing } from "../stage/showing.ts";
 import { listenForMicSpace } from "../stage/space-shortcut.ts";
-import { screenChanged } from "../stage/voice.ts";
+import { screenChanged, useVoiceSpeaking } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { Growth } from "./Growth.tsx";
 import { Hatchling } from "./Hatchling.tsx";
@@ -264,7 +264,8 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const bellOpen = useStore(s => s.bell);
   // The chats page: the conversation as a page of its own, the line kept below it (Chats.tsx).
   const chats = nav.overlay === "chats" && nav.chat;
-  const bus = useBus(status.egg ?? definition.egg.name, objects, home && !homeScroll.below && !turned && !visiting && !screenOf && !bellOpen && !nav.overlay && !nav.personalSource);
+  const speaking = useVoiceSpeaking();
+  const bus = useBus(status.egg ?? definition.egg.name, objects, home && !homeScroll.below && !turned && !visiting && !screenOf && !bellOpen && !nav.overlay && !nav.personalSource && !speaking);
   const swipable = !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
   const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);

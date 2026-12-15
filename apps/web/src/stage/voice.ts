@@ -44,10 +44,11 @@ let stopFocus: (() => void) | null = null;
 let gen = 0;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<Voice>) => { voice = { ...voice, ...patch }; for (const l of listeners) l(); };
-export const useVoice = (): Voice => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => voice);
 /** The voice as it stands, and a call back on every change, for code outside the views. */
 export const voiceNow = (): Voice => voice;
 export const watchVoice = (l: () => void): (() => void) => { listeners.add(l); return () => listeners.delete(l); };
+export const useVoice = (): Voice => useSyncExternalStore(watchVoice, voiceNow);
+export const useVoiceSpeaking = (): boolean => useSyncExternalStore(watchVoice, () => voice.speaking);
 export const voiceLive = () => voice.status === "live" || voice.status === "standby";
 export const levels = () => ({ mic: session?.micLevel() ?? ears?.micLevel() ?? 0, out: session?.outLevel() ?? mouth?.level() ?? 0 });
 /** How loud the microphone or the voice is at each of BANDS pitches (@egg/voice bands.ts), into `into`. */

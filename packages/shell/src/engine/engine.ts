@@ -8,7 +8,7 @@ import type { Table } from "../life/areas.ts";
 import { ARRIVAL_S } from "./arrival.ts";
 import type { RiderFrame } from "./arrival.ts";
 import { Arrivals } from "./arrivals.ts";
-import { frameFirstBus } from "./first-bus.ts";
+import { firstBusApproach, frameFirstBus } from "./first-bus.ts";
 import { stopFor } from "./back-row.ts";
 import { placeFresh, takeOver } from "./fresh.ts";
 import type { Left } from "./fresh.ts";
@@ -302,7 +302,8 @@ export class Engine implements ShellCore {
     if (this.reduced) return;
     this.arrivals.ask(object, key, now / 1000, () => {
       const home = this.stations.resolve("room", "", () => undefined, 0);
-      return { firstBus, ...stopFor(this.living.life.layout, home.pos, this.camera.aspect) };
+      const route = stopFor(this.living.life.layout, home.pos, this.camera.aspect);
+      return { ...route, firstBus, from: firstBus ? firstBusApproach(this.camera.aspect) : route.from };
     });
     this.touch(ARRIVAL_S * 1000 + 300);
   }

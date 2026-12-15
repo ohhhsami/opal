@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import type { Group } from "three/webgpu";
 import { ridersFor } from "../../engine/arrival.ts";
 import type { Engine } from "../../engine/engine.ts";
+import { BusGuests } from "./BusGuests.tsx";
 import { makeBus } from "./bus.ts";
 import type { Bus } from "./bus.ts";
 import type { Materials } from "./materials.ts";
@@ -65,5 +66,5 @@ export function Arrival({ engine, mats }: { engine: Engine; mats: Materials }) {
     for (const pet of r.pets) pet.tick(clock.elapsedTime, { busy: false, hover: false, still: engine.reduced });
   });
 
-  return <group ref={holder} />;
+  return <><group ref={holder} /><BusGuests engine={engine} mats={mats} /></>;
 }

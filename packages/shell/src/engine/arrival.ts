@@ -18,6 +18,8 @@ export const BUS = {
 
 /** How long each part takes: driving in, the door opening, one stepping off, the wait before the next, the door held, shut, and driving off. */
 export const BEATS = { in: 2.2, door: 0.4, step: 0.7, gap: 0.8, hold: 0.25, shut: 0.4, out: 2 } as const;
+/** Give Opal time to lower before the close-up bus enters. */
+export const FIRST_BEATS = { ...BEATS, lead: 0.3, in: 1.05, gap: 0.65 } as const;
 
 /** One visit: where the bus stops, how far off it starts and ends, and when each newcomer was asked for. */
 export type Visit = { firstBus?: boolean; key: string; stop: { x: number; z: number }; from: number; to: number; asks: number[] };
@@ -37,25 +39,27 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
  * When each newcomer starts to step off: once the bus has stopped and its door is open, and a gap after the one
  * before. One asked for later never changes what has already happened.
  */
-export function offs(asks: readonly number[]): number[] {
+export function offs(asks: readonly number[], firstBus = false): number[] {
+  const stop = firstBus ? FIRST_BEATS.lead + FIRST_BEATS.in : BEATS.in;
+  const gap = firstBus ? FIRST_BEATS.gap : BEATS.gap;
   const out: number[] = [];
-  for (const a of asks) out.push(Math.max(Math.max(BEATS.in, a) + BEATS.door, (out[out.length - 1] ?? -Infinity) + BEATS.gap));
+  for (const a of asks) out.push(Math.max(Math.max(stop, a) + BEATS.door, (out[out.length - 1] ?? -Infinity) + gap));
   return out;
 }
 
 /** When the bus pulls away: the last is off, the door has been held a moment and shut. */
-export const leaves = (asks: readonly number[]): number => (offs(asks).at(-1) ?? BEATS.in) + BEATS.step + BEATS.hold + BEATS.shut;
+export const leaves = (asks: readonly number[], firstBus = false): number => (offs(asks, firstBus).at(-1) ?? BEATS.in) + BEATS.step + BEATS.hold + BEATS.shut;
 /** How long the whole visit is. */
-export const visitS = (asks: readonly number[]): number => leaves(asks) + BEATS.out;
+export const visitS = (asks: readonly number[], firstBus = false): number => leaves(asks, firstBus) + BEATS.out;
 /** One newcomer's visit, start to end. */
 export const ARRIVAL_S = visitS([0]);
 /** One asked for `s` seconds in gets off this bus, unless it has started to leave. */
-export const joins = (asks: readonly number[], s: number): boolean => s < leaves(asks);
+export const joins = (asks: readonly number[], s: number, firstBus = false): boolean => s < leaves(asks, firstBus);
 
 /** How far open the door is: open for each one stepping off, and shut after the last. */
-function door(s: number, asks: readonly number[]): number {
+function door(s: number, v: Visit): number {
   let open = 0;
-  for (const off of offs(asks)) {
+  for (const off of offs(v.asks, v.firstBus)) {
     const done = off + BEATS.step + BEATS.hold;
     open = Math.max(open, smooth(span(s, off - BEATS.door, off)) * (1 - smooth(span(s, done, done + BEATS.shut))));
   }
@@ -64,15 +68,17 @@ function door(s: number, asks: readonly number[]): number {
 
 /** Where the bus is `s` seconds into its visit. It brakes evenly to its stop and pulls away evenly. */
 export function busAt(s: number, v: Visit): BusFrame {
-  const go = leaves(v.asks);
-  const u = clamp(s / BEATS.in);
+  const go = leaves(v.asks, v.firstBus);
+  const lead = v.firstBus ? FIRST_BEATS.lead : 0;
+  const driveIn = v.firstBus ? FIRST_BEATS.in : BEATS.in;
+  const u = clamp((s - lead) / driveIn);
   const w = clamp((s - go) / BEATS.out);
   const along = s < go ? v.from * (1 - (1 - u) ** 2) : v.from + v.to * w * w;
   // Its nose dips while it brakes, and it settles back once when it has stopped; pulling away, it sits back a little.
-  const since = s - BEATS.in;
-  const dip = since < 0 ? smooth(span(s, 0, 0.4)) : Math.exp(-since * 5) * Math.cos(since * 9);
+  const since = s - lead - driveIn;
+  const dip = since < 0 ? smooth(span(s, lead, lead + 0.4)) : Math.exp(-since * 5) * Math.cos(since * 9);
   const squat = smooth(span(s, go, go + 0.3)) * (1 - smooth(span(s, go + 0.7, go + BEATS.out)));
-  const open = door(s, v.asks);
+  const open = door(s, v);
   return { x: v.stop.x - v.from + along, z: v.stop.z, spin: along / BUS.wheel, pitch: 0.016 * dip - 0.01 * squat, kneel: 0.022 * open, door: open, shown: s >= 0 && s < go + BEATS.out };
 }
 
@@ -84,10 +90,11 @@ export const doorSpot = (v: Visit): { x: number; z: number } => ({ x: v.stop.x +
  * up as each gets off; then it steps out of the door and down onto the floor.
  */
 export function riderAt(s: number, v: Visit, k: number): RiderFrame {
-  const all = offs(v.asks);
+  const all = offs(v.asks, v.firstBus);
+  const gap = v.firstBus ? FIRST_BEATS.gap : BEATS.gap;
   const off = all[k]!;
   let ahead = 0;
-  for (let i = 0; i < k; i++) ahead += 1 - smooth(span(s, all[i]!, all[i]! + BEATS.gap));
+  for (let i = 0; i < k; i++) ahead += 1 - smooth(span(s, all[i]!, all[i]! + gap));
   // Past the fifth place they stand closer: the bus is only so long.
   const back = Math.min(ahead, 5) * BUS.queue;
   const u = span(s, off, off + BEATS.step);

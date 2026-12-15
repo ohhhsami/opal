@@ -1,7 +1,8 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { ARRIVAL_S, BEATS, BUS } from "../src/engine/arrival.ts";
+import { BUS, FIRST_BEATS, offs, visitS } from "../src/engine/arrival.ts";
 import { Engine } from "../src/engine/engine.ts";
+import { FIRST_BUS_REVEAL } from "../src/engine/first-bus.ts";
 
 function room(aspect = 1.6, reduced = false) {
   const engine = new Engine("canvas", reduced);
@@ -17,7 +18,13 @@ describe("the first helper", () => {
   it.each([1.78, 1.25, 0.7])("frames the bus and the door at aspect %s and glides back to Home", aspect => {
     const e = room(aspect);
     e.startMoment(arrival, 0);
-    for (let t = 0; t <= BEATS.in * 1000; t += 20) e.update(t);
+    e.update(0);
+    const start = e.arrivals.bus()!.frame;
+    for (const y of [0, BUS.height]) for (const z of [-BUS.depth / 2, BUS.depth / 2]) {
+      expect(new Vector3(start.x + BUS.length / 2, y, start.z + z).project(e.camera).x).toBeLessThan(-1);
+    }
+    const close = e.camera.position.clone();
+    for (let t = 20; t < FIRST_BUS_REVEAL * 1000; t += 20) e.update(t);
     const { x, z } = e.arrivals.bus()!.frame;
     const project = (dx: number, y: number) => new Vector3(x + dx, y, z + BUS.depth / 2).project(e.camera);
     const left = project(-BUS.length / 2, 0);
@@ -28,17 +35,58 @@ describe("the first helper", () => {
     expect(project(BUS.door.x, 0).y).toBeGreaterThan(-0.85);
     expect(right.y).toBeLessThan(0.9);
     expect(e.snapshot.firstBus).toBe(true);
+    expect(e.camera.position.distanceTo(close)).toBeLessThan(1e-6);
+    expect(e.arrivalOf("pip")).not.toBeNull();
     let previous = e.camera.position.z;
-    for (let t = BEATS.in; t < ARRIVAL_S + 0.05; t += 1 / 60) {
+    for (let t = FIRST_BUS_REVEAL; t < visitS([0], true) + 0.05; t += 1 / 60) {
       e.update(t * 1000);
       expect(e.camera.position.z).toBeGreaterThanOrEqual(previous - 1e-6);
       expect(e.camera.position.z - previous).toBeLessThan(0.15);
       previous = e.camera.position.z;
     }
-    expect(e.snapshot.firstBus).toBe(false);
     expect(e.camera.position.distanceTo(e.station.pos)).toBeLessThan(1e-6);
     expect(e.camera.quaternion.angleTo(e.station.quat)).toBeLessThan(1e-6);
-    expect(e.arrivals.busy).toBe(false);
+    expect(e.snapshot.firstBus).toBe(true);
+  });
+
+  it("keeps the first shot through a full group while their exits stay staggered", () => {
+    const e = room();
+    const riders = ["pip", "robot", "cactus", "fox", "alien"];
+    e.setLook(riders.map(id => ({ id, kind: "hatchling", label: id })), "#4666dd", false);
+    for (const id of riders) e.startMoment({ ...arrival, object: id }, 0);
+    const exits = offs(riders.map(() => 0), true);
+    for (let t = 0; t <= exits.at(-1)! + FIRST_BEATS.step + 0.1; t += 0.01) {
+      e.update(t * 1000);
+      expect(e.snapshot.firstBus).toBe(true);
+      expect(e.arrivals.guests()).toBeNull();
+      for (const [k, id] of riders.entries()) {
+        const land = exits[k]! + FIRST_BEATS.step;
+        expect(e.arrivalOf(id) === null).toBe(t >= land);
+      }
+    }
+  });
+
+  it("fills the first bus with four guests that walk both ways and fade off the floor", () => {
+    const e = room();
+    e.startMoment(arrival, 0);
+    const asks = [0, 0, 0, 0, 0];
+    const exit = offs(asks, true);
+    const landed = exit.at(-1)! + FIRST_BEATS.step;
+    for (let t = 0; t < landed + 1; t += 0.01) e.update(t * 1000);
+    const guests = e.arrivals.guests()!.frames;
+    expect(guests).toHaveLength(4);
+    expect(guests.every(guest => guest.landed)).toBe(true);
+    expect(guests.map(guest => Math.sign(guest.heading))).toEqual([-1, 1, -1, 1]);
+    expect(guests[0]!.opacity).toBe(0);
+    expect(guests[3]!.opacity).toBe(1);
+    expect([...e.living.life.bodies.keys()]).toEqual(["pip"]);
+    for (let t = landed + 1; t <= visitS(asks, true) + 0.05; t += 0.01) e.update(t * 1000);
+    expect(e.arrivals.guests()).toBeNull();
+    expect(e.snapshot.firstBus).toBe(false);
+
+    e.startMoment({ ...arrival, key: "bus2", firstBus: false }, 9000);
+    e.update(9500);
+    expect(e.arrivals.guests()).toBeNull();
   });
 
   it("keeps the first rider aboard across a long render stall", () => {

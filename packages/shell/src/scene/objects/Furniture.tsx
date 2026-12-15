@@ -1,4 +1,5 @@
 import { useFrame } from "@react-three/fiber";
+import { FIRST_BUS_REVEAL } from "../../engine/first-bus.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { CylinderGeometry } from "three/webgpu";
 import type { Group, Mesh } from "three/webgpu";
@@ -77,7 +78,8 @@ export function Furniture({ engine, snap, mats }: { engine: Engine; snap: SceneS
   useFrame((_, delta) => {
     const g = root.current;
     if (!g) return;
-    const want = engine.level === "room" ? 1 : 0;
+    const shot = engine.arrivals.firstBus();
+    const want = engine.level === "room" && (!shot || shot.seconds >= FIRST_BUS_REVEAL) ? 1 : 0;
     // It pops up: a spring that goes a little past and settles. It folds away without the bounce.
     if (engine.reduced) { shown.current = want; rise.current = 0; }
     else if (want) { const dt = Math.min(delta, 0.05); rise.current += (121 * (1 - shown.current) - 12 * rise.current) * dt; shown.current += rise.current * dt; }
