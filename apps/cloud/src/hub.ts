@@ -350,7 +350,7 @@ export class Hub extends DurableObject<Env> {
   // Logins: plan/47-logins.md. A session is opened only by loginOpen, for a login the owner said Once to.
 
   logins(): LoginsState { return this.#logins.state(); }
-  login(site: string): LoginShown | null { return this.#logins.find(site); }
+  login(site: string) { return this.#logins.current(site); }
   loginPut(site: string, input: LoginPut): Promise<LoginsState | { error: string }> { return this.#logins.put(site, input); }
   loginRemove(site: string): Promise<LoginsState> {
     const mine = this.#copyId();

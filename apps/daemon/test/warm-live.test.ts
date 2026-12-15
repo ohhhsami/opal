@@ -15,6 +15,7 @@ const servers: Server[] = [];
 class Server {
   closed = false;
   calls: string[] = [];
+  prompt = "";
   notice = (_method: string, _params: unknown) => {};
   ends: (() => void)[] = [];
   onNotice(fn: typeof this.notice) { this.notice = fn; }
@@ -25,13 +26,15 @@ class Server {
     this.calls.push(method);
     if (method === "account/read") return { account: { type: "chatgpt", planType: "pro" } };
     if (method === "thread/start") return { thread: { id: "thread" } };
-    if (method === "thread/realtime/start" && params.transport.sdp === "from-browser") this.accept();
+    if (method === "thread/realtime/start" && params.transport.sdp === "from-browser") { this.prompt = params.prompt; this.accept(); }
     return {};
   }
   accept() { this.notice("thread/realtime/sdp", { threadId: "thread", sdp: "answer" }); }
 }
 
 const s = {
+  reach: { begun: false, setupMark: "test" },
+  logins: { view: async () => ({ logins: [{ site: "mail.google.com" }] }) },
   keys: {}, settings: { ears: "local", models: {} }, livePreparation: new LivePreparation(),
   egg: { dir: "/workspace", definition: { egg: { name: "Home" }, hatchlings: {}, collections: {}, pages: {} } },
 } as unknown as Services;
@@ -67,6 +70,7 @@ it("warms while This Mac is selected, shares an unfinished check, takes the read
   await vi.advanceTimersByTimeAsync(1500);
   const first = await start;
   expect(first.via).toBe("codex");
+  expect(servers[1].prompt).toContain("Gmail is connected through a saved website sign-in");
   expect(servers[1].calls).toEqual(["thread/start", "thread/realtime/start"]);
   expect(servers[2].calls).toEqual(["thread/start"]);
   stopCodexVoice(first.sessionId);

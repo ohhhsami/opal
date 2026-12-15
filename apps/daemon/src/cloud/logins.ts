@@ -1,5 +1,6 @@
 // Website logins in Settings, Apps (plan/47-logins.md). The Mac opens Opal's own Chrome for the owner to sign in, and passes the
 // session up once; what comes back is the sites and when each was saved, never a session.
+import { appsChanged } from "./app-access.ts";
 import { refreshSetups } from "../runs/setup-offer.ts";
 import type { LoginsView } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
@@ -29,5 +30,9 @@ export function loginRoutes(r: Router, services: () => Services): void {
     return result;
   });
   r.delete("/api/logins/browser", async () => { await logins().finish(false); return view(); });
-  r.delete("/api/logins/:site", (c) => act(() => services().cloud.call("DELETE", `/logins/${encodeURIComponent(c.params.site ?? "")}`)));
+  r.delete("/api/logins/:site", (c) => act(async () => {
+    const s = services();
+    try { await s.cloud.call("DELETE", `/logins/${encodeURIComponent(c.params.site ?? "")}`); }
+    finally { appsChanged(s); }
+  }));
 }

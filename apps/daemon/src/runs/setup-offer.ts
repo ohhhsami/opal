@@ -5,9 +5,10 @@ import { computer } from "../computer/here.ts";
 import { CUA_DRIVER } from "../programs/catalog.ts";
 import { profilePriorities } from "../personal/profile.ts";
 import { heartbeatAppNames, isHeartbeatApp } from "../hatchlings/heartbeat-apps.ts";
+import { appMark } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 import { pauseForSetup } from "./setup-work.ts";
-import { activeSetup, enqueueSetup, finishSetup, refreshPending, setupId, setupKinds, type SetupKind } from "./setup-queue.ts";
+import { joinSetup, activeSetup, enqueueSetup, finishSetup, refreshPending, setupId, setupKinds, type SetupKind } from "./setup-queue.ts";
 import type { EggTool } from "./driver.ts";
 import type { RunContext } from "./tools.ts";
 
@@ -96,9 +97,13 @@ export function setupOffers(s: Services, run: RunContext) {
   const show = (result: Guide, kind: SetupKind, name: string, resume: boolean) => {
     if (!shown) {
       shown = true;
-      if (activeSetup(s, kind, name)) return "This setup is already waiting in the bell. Do not ask again or try another route.";
+      const existing = activeSetup(s, kind, name);
       const work = resume && (kind === "app" || kind === "site") ? pauseForSetup(s, run) : undefined;
       if (work) run.pausedForSetup = true;
+      if (existing) {
+        if (work) joinSetup(s, existing.card.id, work);
+        return work ? "Paused for the existing setup in the bell. End this turn." : "This setup is already waiting in the bell. Do not ask again or try another route.";
+      }
       const title = work ? result.title.replace(/\?$/, "") + " to continue?" : result.title;
       const bubble = s.stage.bubble("hatchling", title, {
         setupGuide: { target: result.target, steps: result.steps }, hatchling: run.hatchling.id, run: run.id,
@@ -111,7 +116,7 @@ export function setupOffers(s: Services, run: RunContext) {
     return "A setup guide is already in this turn.";
   };
   const check = async (kind: SetupKind, name: string, resume: boolean) => {
-    const mark = s.reach.setupMark;
+    const mark = appMark(s);
     const previous = setupId(s, kind, name);
     const blocked = resume && (kind === "app" || kind === "site");
     let result: Resolution;
@@ -120,14 +125,15 @@ export function setupOffers(s: Services, run: RunContext) {
       if (!blocked) return "Could not verify setup status. Try again later.";
       result = guide("Retry the access check for " + name + "?", { kind: "retry-access" }, "Opal could not verify this connection.");
     }
-    if (mark !== s.reach.setupMark) return "The account changed. Check setup again.";
-    if (previous !== setupId(s, kind, name)) return "Setup changed during the check. Check again.";
+    if (mark !== appMark(s)) return "The account changed. Check setup again.";
+    if (previous !== setupId(s, kind, name) && !(blocked && !previous && activeSetup(s, kind, name))) return "Setup changed during the check. Check again.";
     if (typeof result === "string") {
       if (!blocked || !result.includes("is in progress")) return result;
       const site = personalWebsite(name)?.site ?? name;
       result = guide("Finish signing in to " + site + "?", { kind: "app", name: site }, "Finish signing in and select “Save my sign in” in Apps.");
     }
     if ("ready" in result) {
+      if (blocked) run.appTask = true;
       finishSetup(s, kind, name, result.ready);
       return result.ready;
     }

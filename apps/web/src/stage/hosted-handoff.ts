@@ -19,8 +19,8 @@ export function hostedHandoff(handoff: ReturnType<typeof voiceHandoff>, giveFloo
       if (answer) answered = true;
       if (answer?.to && answer.request) {
         giveFloor(answer.to);
-        await post("/api/thinker", { task: answer.request.text, refs: answer.request.refs, screen: answer.request.screen, goal: answer.request.goal, hatchling: answer.to });
-        return { name: nameOf(d, answer.to), instruction: "Say who is speaking. The original request has been passed along." };
+        const receipt = await post("/api/thinker", { task: answer.request.text, refs: answer.request.refs, screen: answer.request.screen, goal: answer.request.goal, hatchling: answer.to });
+        return { ...receipt, name: nameOf(d, answer.to) };
       }
       if (answer) return { stayed: true, name: nameOf(d, floor() ?? "h_first") };
       if (name === "answer_handoff") return { stayed: true, instruction: "Handle the new words normally with the current helper." };

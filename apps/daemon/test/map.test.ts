@@ -59,9 +59,9 @@ describe("the egg map", () => {
     const s = new Services(egg, { driver, settings, keys: {} });
     driver.script({ say: "Done." }, { say: "Done." }, { say: "Done." });
     await s.runs.start({ hatchling: "h_first", request: "hello", origin: "chat" });
-    expect(driver.prompts[0]).toMatch(/^## The map\n\n[\s\S]*c_orders "Orders" 0[\s\S]*hello$/);
+    expect(driver.prompts[0]).toMatch(/^## The map\n\n[\s\S]*c_orders "Orders" 0[\s\S]*hello\n\nOpal's Apps/);
     await s.runs.start({ hatchling: "h_first", request: "again", origin: "chat" });
-    expect(driver.prompts[1]).toBe("again");
+    expect(driver.prompts[1]).toBe("again\n\n" + driver.prompts[0]!.split("hello\n\n")[1]);
     applyOps(egg.data, { actor: "user", ops: [{ op: "record.create", collection: "c_orders", data: { f_name: "A" } }] });
     await s.runs.start({ hatchling: "h_first", request: "once more", origin: "chat" });
     expect(driver.prompts[2]).toContain('## The map, changed since your last turn\n\n- c_orders "Orders" 0');

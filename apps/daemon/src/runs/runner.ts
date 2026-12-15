@@ -4,12 +4,11 @@
 import { worldBrain } from "../world/local-model.ts";
 import { checkLikeness, type CheckCreature } from "../creatures/likeness.ts";
 import { handoffSummary } from "../memory/store.ts";
-import { expectedResult } from "@egg/schema";
 import { alreadyRequested, delegatedWords, consentNote } from "./request-consent.ts";
 import { failedLine } from "./failed.ts";
 import { heldLine } from "./limits.ts";
 import { formatErrors, tidyList } from "@egg/checker";
-import { type Hatchling, onThisMac, type Run, type RunStatus, type SpendKind } from "@egg/schema";
+import { expectedResult, type Hatchling, onThisMac, type Run, type RunStatus, type SpendKind } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,11 +21,12 @@ import { applyPendingMigrations } from "../definition/structure.ts";
 import { moduleSigs, modulesTouched } from "../spend/modules.ts";
 import { forgetSeen, turnUsage } from "../spend/session.ts";
 import { signal } from "../stage.ts";
-import { buildBrief, delegateReminder } from "./brief.ts";
+import { buildBrief, delegateReminder, besideNote, partNote, lostNote } from "./brief.ts";
 import { type Pick, pickModel, remember, standIn, summarise } from "./model-pick.ts";
 import { modelLabel, type Tier } from "./models.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { keepStopped, keptFor, keptNote, takeKept } from "./kept.ts";
+import { appContext } from "../cloud/app-access.ts";
 import { setupContext } from "./setup-offer.ts";
 import { directPersonalLookup } from "../personal/view-tools.ts";
 import { eggTools, type RunContext } from "./tools.ts";
@@ -61,30 +61,11 @@ export class Runs extends RunRegistry {
     return await this.waitForSlot(input.hatchling, waitMs) ? this.start(input) : null;
   }
 
-  /** How many folders beside the hatchling's own are free now. */
-  besideFree(hatchling: string): number {
-    return MAX_BESIDE - this.of(hatchling).filter(a => a.slot !== hatchling).length;
-  }
+  besideFree(hatchling: string): number { return MAX_BESIDE - this.of(hatchling).filter(a => a.slot !== hatchling).length; }
 
   private place(hatchling: string): string {
     const taken = new Set(this.of(hatchling).map(a => a.slot));
     for (let i = 1; ; i++) if (!taken.has(`${hatchling}.b${i}`)) return `${hatchling}.b${i}`;
-  }
-
-  /** What a run beside another is told: it has a clear head, so it is told of the other work. The thread gives it the conversation. */
-  private besideNote(front: Active, paused: boolean): string {
-    return `You are in the middle of other work, in a run of its own: "${front.request}". ${paused ? "It is put down until this turn is done, and is picked up again after." : "It goes on beside this turn."} This turn is separate: do not do that work here, and do not wait for it. You start with a clear head: call other_work to see what other work has done and what was said elsewhere.`;
-  }
-
-  /** What a run doing one part of a split turn is told: the whole turn, and that the other parts are done elsewhere. */
-  private partNote(whole: string): string {
-    return `The user asked for several separate things at once: "${whole}". This run does only the part in this turn. Other runs do the rest at the same time: do not do them, and do not wait for them. You start with a clear head: call other_work to see what they have done.`;
-  }
-
-  /** What a hatchling is told when its memory of a conversation cannot be opened again: it starts anew, with what was said. */
-  private lostNote(talk: string, me: string): string {
-    const said = this.lastSaid(talk, me);
-    return said ? `Your memory of this conversation could not be opened, so you start with a clear head. Do not say so. The conversation so far:\n${said}` : "";
   }
 
   /** Everything written in the conversation, whole, for a run that starts with a clear head. Nothing is cut. */
@@ -150,7 +131,7 @@ export class Runs extends RunRegistry {
     const memory = topic?.memory ?? shared;
     if (memory) input = { ...input, memory: this.of(h.id).some((x) => x.work === memory) ? `topic:${topic?.id ?? id}` : memory };
     const note = input.make || source !== "chat" || (front && front.thread !== thread) ? "" : back ? `The user comes back to this work. Call other_work to see what changed elsewhere meanwhile.${other ? ` Other work goes on beside it, in a run of its own: "${other.request}". Do not do that here.` : ""}`
-      : slot === h.id ? "" : input.part ? this.partNote(input.part) : other ? this.besideNote(other, pause) : "";
+      : slot === h.id ? "" : input.part ? partNote(input.part) : other ? besideNote(other.request, pause) : "";
     if (slot !== h.id || back) input = { ...input, memory: input.memory ?? (input.origin !== "chat" ? `background:${input.origin}:${thread}` : `beside:${id}`), extra: [input.extra, note].filter(Boolean).join("\n\n") || undefined };
     // Work a stopped run kept goes on in the next run the owner asks of this hatchling, or in the one that picks it up again.
     const kept = OWNER_ASKED.includes(input.origin) ? keptFor(this.s.egg, h.id) : undefined;
@@ -254,7 +235,7 @@ export class Runs extends RunRegistry {
         record: r => { tokens += r.tokens; used.push(...spent(r)); },
       });
     };
-    const context: RunContext = { id: run.id, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds };
+    const context: RunContext = { id: run.id, appTask: input.appTask, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds };
     // Opal's hands on this computer, when the owner turned them on (plan/55-computer-use.md).
     const localTools = usesComputer(h.id) ? await computer.tools().catch((e: Error) => { this.event(run, { type: "status", status: "running", note: `no computer use: ${e.message.slice(0, 120)}` }); return []; }) : [];
     const tools = eggTools(this.s, context, localTools);
@@ -311,7 +292,7 @@ export class Runs extends RunRegistry {
     const used: DriveUsage[] = [];
     const spent = (r: DriveResult): DriveUsage[] => (r.sessionTotals && r.session ? turnUsage(egg.db, r.session, r.usage ?? []) : r.usage ?? []);
     const modulesBefore = moduleSigs(egg.definition);
-    // A quick turn thinks little, for speed; real thinking gets the agent's full thinking, no cap (the owner, 2026-11-30).
+    const conversation = (input.origin === "chat" || input.origin === "message") && !input.make && !input.builds;
     // The same tier picks Opal's and helpers' models unless fixed (runs/model-pick.ts).
     const chosen = typeof input.effort === "function" ? await input.effort() : input.effort;
     let pick: Pick = local ? { agent: local.driver.name, model: local.model, tier: "high", from: null } : await pickModel(this.s, h, run.id, input.request, chosen, sessionKey, session);
@@ -324,7 +305,7 @@ export class Runs extends RunRegistry {
       used.push(...spent(sum.result));
       session = null;
       moved = true;
-      prompt = opening = fresh([sum.text ? `## Your memory so far, summarised\n\n${sum.text}` : this.lostNote(a.thread, h.id), note, asked].filter(Boolean).join("\n\n"));
+      prompt = opening = fresh([sum.text ? `## Your memory so far, summarised\n\n${sum.text}` : lostNote(this.lastSaid(a.thread, h.id)), note, asked].filter(Boolean).join("\n\n"));
     };
     await moveMemory(pick);
     let result: DriveResult = { ok: false, text: "", tokens: 0 };
@@ -335,12 +316,12 @@ export class Runs extends RunRegistry {
       let lastErrors = "";
       let sameErrors = 0;
       for (let attempt = 0; ; attempt++) {
-        // The agent works in stretches. One can be ended, to put the work down, without ending the run.
+        const facts = conversation ? await appContext(this.s, a.replyTo?.words ?? input.request, e => this.event(run, e)) : "";
         const leg = a.leg = new AbortController();
         const end = () => leg.abort();
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
         const drive = (resume: string | null) => {
-          const method = this.s.evolution.dispatch(h.id, pick.agent, pick.model, run.id, prompt, tools);
+          const method = this.s.evolution.dispatch(h.id, pick.agent, pick.model, run.id, facts ? [prompt, facts].join("\n\n") : prompt, tools);
           return (local?.driver ?? this.s.brain(pick.agent)).drive({
             run: run.id, cwd, brief, prompt: method.prompt, tools: method.tools, model: pick.model, effort: effortOf(pick.tier), resume, signal: leg.signal, writes, network, web, readableFiles: attachmentPaths, savedFilesDir: join(egg.dir, "files"),
             keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => {
@@ -358,7 +339,7 @@ export class Runs extends RunRegistry {
           // A session that can no longer be resumed must not stop the conversation. A new session needs the whole
           // map and, its memory being gone with the old one, what was said so far.
           if (!result.ok && session && !leg.signal.aborted && !result.overBudget && !result.limit && result.tokens === 0) {
-            if (prompt === opening && changes !== null) prompt = fresh([this.lostNote(a.thread, h.id), asked].filter(Boolean).join("\n\n"));
+            if (prompt === opening && changes !== null) prompt = fresh([lostNote(this.lastSaid(a.thread, h.id)), asked].filter(Boolean).join("\n\n"));
             used.push(...spent(result));
             const again = await drive(null);
             used.push(...spent(again));
@@ -422,7 +403,7 @@ export class Runs extends RunRegistry {
             pick = { ...next, from: null };
             session = null;
             moved = true;
-            prompt = opening = fresh([this.lostNote(a.thread, h.id), `You stopped at ${modelLabel(held!)}${result.limit.why ? ", which this sign-in cannot use now," : "'s usage limit"} and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
+            prompt = opening = fresh([lostNote(this.lastSaid(a.thread, h.id)), `You stopped at ${modelLabel(held!)}${result.limit.why ? ", which this sign-in cannot use now," : "'s usage limit"} and go on with ${modelLabel(next.model)}. Your working folder is as you left it.`, asked].filter(Boolean).join("\n\n"));
             attempt--;
             continue;
           }
@@ -452,6 +433,11 @@ export class Runs extends RunRegistry {
         }
         this.setStatus(run.id, "running", "fixing");
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;
+      }
+      // A handoff takes ownership of an app task before Opal can report completion (E1, E7).
+      if (h.kind === "first" && context.appTask && !context.pausedForSetup && egg.db.get("SELECT 1 FROM requests WHERE run=? AND status='working'", run.id)) {
+        say("I couldn’t verify the app result.");
+        return finish("failed", spoken, false, "App result unverified");
       }
       deferred = expectedResult(input.request) !== "answer" && !!egg.db.get("SELECT 1 FROM requests WHERE run=? AND status='working'",run.id);
       if (deferred) spoken = result.text.trim();

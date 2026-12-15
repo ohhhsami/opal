@@ -6,9 +6,9 @@ import { GOAL_NOTE, goalNote, stuck, type Try } from "./goals.ts";
 
 export const INTERRUPTED = "Interrupted by a restart";
 const OPEN = "Stopped before it was done";
-type Context = Pick<StartInput, "extra" | "queue" | "title" | "make" | "part" | "attachments" | "channel" | "here" | "silent" | "memory" | "source">;
-export function restartContext({ extra, queue, title, make, part, attachments, channel, here, silent, memory, source }: StartInput): string {
-  return JSON.stringify({ extra, queue, title, make, part, attachments, channel, here, silent, memory, source });
+type Context = Pick<StartInput, "appTask" | "extra" | "queue" | "title" | "make" | "part" | "attachments" | "channel" | "here" | "silent" | "memory" | "source">;
+export function restartContext({ appTask, extra, queue, title, make, part, attachments, channel, here, silent, memory, source }: StartInput): string {
+  return JSON.stringify({ appTask, extra, queue, title, make, part, attachments, channel, here, silent, memory, source });
 }
 
 /** The run and its requests change together. A finished run can still be waiting on its final request check. */

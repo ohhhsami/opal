@@ -26,6 +26,10 @@ async function withApps(skip: () => void, run: (tab: Page, url: string) => Promi
 it("confirms website sign-in in the same dialog and marks the app in Apps and setup", async ({ skip }) => {
   await withApps(skip, async (tab, url) => {
     const logins: LoginsView = { cloud: true, logins: [], open: null, failed: null };
+    await tab.addInitScript(() => addEventListener("egg:apps", e => {
+      document.documentElement.dataset.voiceApps = (e as CustomEvent<string>).detail;
+    }));
+    const voiceApps = () => tab.evaluate(() => document.documentElement.dataset.voiceApps);
     const site = "mail.google.com";
     let saves = 0;
     await tab.route("**/api/**", route => {
@@ -67,10 +71,13 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     })).toBeLessThan(1);
     await confirm.click();
     await dialog.getByText("No session found").waitFor();
+    await expect.poll(voiceApps).toContain("source of truth");
+    expect(await voiceApps()).not.toContain("Gmail is connected");
     expect(await dialog.getByRole("img", { name: "Connected" }).count()).toBe(0);
     await button("Sign in").click();
     await confirm.click();
     await dialog.getByRole("img", { name: "Connected" }).waitFor();
+    await expect.poll(voiceApps).toContain("Gmail is connected through a saved website sign-in");
     await button("Done").click();
     await tab.getByRole("button", { name: /Connected Gmail/ }).waitFor();
     expect(await tab.locator(".apps-list").evaluate(el => el.scrollTop)).toBe(0);

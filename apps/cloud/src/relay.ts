@@ -29,7 +29,7 @@ export const TOOLS = [
   {
     name: "apps_list",
     title: "Apps and sites",
-    description: "The owner's connected apps, and the sites with a saved sign-in. A saved site is connected for browser use. Use site_open for it without asking for another connection.",
+    description: "The owner's connected apps, and the sites with a saved sign-in. A saved site is connected for browser use. Use site_open for it without asking for another connection. A null list is unavailable, so its connections are unknown.",
     inputSchema: obj({}),
     annotations: { readOnlyHint: true },
   },
@@ -103,10 +103,10 @@ export async function answerOf(m: Rpc, deps: RelayDeps): Promise<Json | null> {
 async function call(name: string, args: Json, deps: RelayDeps): Promise<Json> {
   switch (name) {
     case "apps_list": {
-      const [listed, sites] = await Promise.all([deps.app({ op: "list" }), deps.sites().catch(() => [])]);
-      if (!listed.ok) return text("error" in listed ? listed.error : "failed", true);
-      const apps = "apps" in listed ? listed.apps.map((a) => ({ app: a.app, name: a.name })) : [];
-      if (!apps.length && !sites.length) return text("No apps or sites. The owner connects them in Settings, Apps.");
+      const [listed, sites] = await Promise.all([deps.app({ op: "list" }).catch(() => null), deps.sites().catch(() => null)]);
+      const apps = listed?.ok && "apps" in listed ? listed.apps.map((a) => ({ app: a.app, name: a.name })) : null;
+      if (!apps && !sites) return text("Could not verify connections. Try again.", true);
+      if (apps?.length === 0 && sites?.length === 0) return text("No apps or sites. The owner connects them in Settings, Apps.");
       return text(JSON.stringify({ apps, sites }));
     }
     case "apps_find": {

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { domainOf, inDomains, SESSION_MAX, sessionFor, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
 import { CONFIG_DIR } from "../config.ts";
+import { appsChanged } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 import { chromes as realChromes, type Chromes, type ChromeWindow, type OpenChrome } from "./chrome.ts";
 
@@ -48,8 +49,10 @@ export class MacLogins {
     return run;
   }
 
-  private put(site: string, snap: Snap, renewing?: string): Promise<LoginsState> {
-    return this.s.cloud.call<LoginsState>("PUT", `/logins/${encodeURIComponent(site)}`, renewing ? { ...snap, renewing } : snap);
+  private async put(site: string, snap: Snap, renewing?: string): Promise<LoginsState> {
+    const result = await this.s.cloud.call<LoginsState>("PUT", `/logins/${encodeURIComponent(site)}`, renewing ? { ...snap, renewing } : snap);
+    appsChanged(this.s);
+    return result;
   }
 
   async view(): Promise<LoginsView> {

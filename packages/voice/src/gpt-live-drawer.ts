@@ -9,10 +9,12 @@ export type DrawerRunner = {
   stop(): void;
 };
 
-type Round = { open: number; answered: number; finished: boolean; timer: ReturnType<typeof setTimeout> | null };
+type Round = { open: number; answered: number; finished: boolean; pending?: boolean; timer: ReturnType<typeof setTimeout> | null };
 type Call = { type?: unknown; call_id?: unknown; name?: unknown; arguments?: unknown };
 
 const FINISHED = new Set(["response.completed", "response.done", "response.incomplete", "response.failed"]);
+export const pendingReply = (result: unknown): result is { pending: true; operation?: unknown } =>
+  typeof result === "object" && result !== null && "pending" in result && result.pending === true;
 /** If the response never reports its end, resume this long after the last result. */
 export const RESUME_AFTER_MS = 1500;
 
@@ -48,7 +50,8 @@ export function drawerRunner(options: {
     if (!round) return;
     wait(round);
     rounds.delete(key);
-    if (alive) options.send("response.create");
+    // The thinker will send its own reply. Asking for another answer here invites a guess (E10).
+    if (alive && !round.pending) options.send("response.create");
   };
   /** Resume once every call of the round is answered and the response has ended. */
   const settle = (key: string) => {
@@ -67,6 +70,8 @@ export function drawerRunner(options: {
       const args = parseArgs(call.arguments);
       options.onEvent({ type: "tool", phase: "start", id, name, args });
       const result = await options.onToolCall(name, args);
+      const round = rounds.get(key);
+      if (round && (name === "ask_thinker" || name === "answer_handoff") && pendingReply(result)) round.pending = true;
       output = asText(result);
       options.onEvent({ type: "tool", phase: "done", id, name, result });
     } catch (cause) {

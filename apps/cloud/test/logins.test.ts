@@ -103,8 +103,8 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
   sql.exec(`UPDATE runs SET status = 'running' WHERE id = 'run_1'`);
   const nudges: unknown[] = [];
   const hub = {
-    login: (site: string) => l.find(site), loginOpen: (site: string) => l.open(site), listening: () => mac.listening,
-    nudge: async (n: { site: string }) => { nudges.push(n); if (mac.renews) { later(); await l.put(n.site, { domains: ["shop.example"], session: SESSION }); } },
+    login: (site: string) => l.current(site), loginOpen: (site: string, user: Parameters<Logins["open"]>[1]) => l.open(site, user), listening: () => mac.listening,
+    nudge: async (n: { site: string }) => { nudges.push(n); if (mac.renews) { later(); await l.put(n.site, { domains: ["shop.example"], session: SESSION, renewing: l.find(n.site)!.at }); } },
   };
   const machine: { command: string[]; stdin?: string }[] = [];
   const core = {
@@ -184,6 +184,34 @@ describe("signing in from a run", () => {
     expect(s.machine).toHaveLength(2);
     expect(await s.call({ site: "shop.example", renew: true })).toMatchObject({ ok: true });
     expect(s.cards).toHaveLength(1);
+  });
+
+  it("never treats a newly saved Gmail account as a renewal of an earlier sign-in", async () => {
+    const s = await signingIn([3, 0], { listening: true, renews: false });
+    const site = "mail.google.com";
+    const save = (value: string) => s.l.put(site, { domains: ["google.com"], session: {
+      cookies: [{ ...cookie("SID", ".google.com"), value }], origins: [],
+    } });
+    await save("first");
+    const first = s.l.find(site)!.at;
+    await s.call({ site });
+    const id = s.cards[0]!.id;
+    decide(s.sql, id, "once", NOW);
+    const result = await loginCall(s.core, { ask: () => { throw Error("unexpected card"); }, wait: async () => {
+      s.l.remove(site);
+      expect(s.l.find(site)).toBeNull();
+      await save("second");
+    } }, { site, approval: id });
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("changed") });
+    expect(s.l.find(site)!.at).not.toBe(first);
+    expect(s.machine).toHaveLength(1);
+    expect(s.machine[0]!.stdin).toContain("first");
+    expect(await s.call({ site })).toMatchObject({ ask: { status: "waiting" } });
+    const next = s.cards[1]!.id;
+    decide(s.sql, next, "once", NOW);
+    expect(await s.call({ site, approval: next })).toMatchObject({ ok: true });
+    expect(s.machine[1]!.stdin).toContain("second");
+    expect(s.machine[1]!.stdin).not.toContain("first");
   });
 
   it("asks the owner when the Mac is away, and renewing needs a login first", async () => {
@@ -268,6 +296,13 @@ describe("the brief", () => {
   it("lists the saved sites with egg-login, and says nothing without one", () => {
     const input = { hatchling: pip, run: "run_a", task: null, now: NOW, digest: null, rejections: [], memory: "", vault: [] };
     expect(brief(input)).not.toContain("egg-login");
+    const restricted = brief({ ...input, hatchling: { ...input.hatchling, scope: { ...input.hatchling.scope, internet: false } }, logins: ["mail.google.com", "private.example"] });
+    expect(restricted).toContain("saved website sign-ins for Gmail");
+    expect(restricted).not.toMatch(/private\.example|site_open|egg-login/);
+    const partial = brief({ ...input, apps: ["tracker"], logins: null });
+    expect(partial).toContain("connected: tracker");
+    expect(partial).toContain("Saved website sign-ins could not be checked");
+    expect(brief({ ...input, apps: null })).toContain("Direct app connections could not be checked");
     const text = brief({ ...input, logins: ["shop.example", "bank.example"] });
     expect(text).toContain("egg-login <site>");
     expect(text).toContain("Saved sign-ins: shop.example, bank.example");

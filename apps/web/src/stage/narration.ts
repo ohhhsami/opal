@@ -1,4 +1,5 @@
 // GPT-Live says one sentence per thinker reply. Which bubbles are a reply, where one reply ends, and its first sentence.
+import type { VoiceSession } from "@egg/voice";
 import { isDialogue, type Bubble } from "@egg/schema";
 
 const LEAD_MAX = 240;
@@ -52,4 +53,18 @@ export function narrator(say: (lead: string, rest: string) => void, know: (text:
     known = new Set(bubbles.map((b) => b.id));
     for (const [key, at] of replies) if (t - at > 60_000) replies.delete(key);
   };
+}
+
+/** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
+const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
+/** A session let go of while it speaks: deaf and unheeded, it is closed once it falls quiet, or fades out at the limit. */
+export async function sayOut(s: VoiceSession): Promise<void> {
+  s.setMuted(true);
+  const start = Date.now();
+  let loud = start;
+  while (Date.now() - start < SAY_OUT_MS && Date.now() - loud < QUIET_MS) {
+    if (s.outLevel() > 0.06) loud = Date.now();
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  await s.close({ fadeMs: FADE_MS });
 }

@@ -43,7 +43,8 @@ it("waits for a spoken reply, switches and submits the saved task once", async (
   expect(post).not.toHaveBeenCalled();
   hosted.heard("back to ");
   hosted.heard("Opal");
-  await hosted.tool("answer_handoff", {});
+  vi.mocked(post).mockResolvedValueOnce({ pending: true, operation: "run1" });
+  expect(await hosted.tool("answer_handoff", {})).toMatchObject({ pending: true, operation: "run1" });
   await hosted.tool("ask_thinker", { task: "Repeat the work" });
   expect(change).toHaveBeenCalledExactlyOnceWith("h_first");
   expect(post).toHaveBeenCalledExactlyOnceWith("/api/thinker", { task: request.text, refs: request.refs, screen: "Open task: Lunch", goal: false, hatchling: "h_first" });

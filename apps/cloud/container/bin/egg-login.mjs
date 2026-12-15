@@ -65,9 +65,17 @@ async function open({ site, session }) {
       await page.close().catch(() => undefined);
     }
     const page = await context.newPage();
-    await page.goto(`https://${site}`, { waitUntil: "load", timeout: 30_000 }).catch(() => undefined);
+    const response = await page.goto(`https://${site}`, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    if (!response?.ok()) throw new Error("The website did not load.");
     await page.waitForTimeout(1500);
     await page.bringToFront().catch(() => undefined);
+    // Only a sign-in challenge signals expiry. A slow page cannot invalidate a saved session.
+    const destination = new URL(page.url());
+    if (site.endsWith(".google.com") && destination.hostname === "accounts.google.com" &&
+        /^\/(?:ServiceLogin|AccountChooser|v\d+\/signin|signin)(?:\/|$)/i.test(destination.pathname)) {
+      console.error("Google is asking for sign-in.");
+      process.exit(SIGNED_OUT);
+    }
     if (await passwordShown(page)) {
       console.error(`${site} shows a password field: the saved session ran out.`);
       process.exit(SIGNED_OUT);

@@ -186,9 +186,9 @@ export class RunLoop {
       hatchling, run: run.id, task: run.task, now: new Date(), digest: digestInfo(sql), rejections: rejections(sql),
       memory, vault, budget: this.#core.identity().budget === true, people,
       phone: await (async () => (await this.#core.hub().channel("call")).paired)().catch(() => false),
-      apps: await (async () => (await this.#core.hub().appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => []),
+      apps: await (async () => (await this.#core.hub().appsSignedIn()).map((a: SourceApp) => a.app))().catch(() => null),
       wallet: cards.map(cardLine),
-      logins: browser ? await (async () => (await this.#core.hub().logins()).logins.map((l: LoginShown) => l.site))().catch(() => []) : [],
+      logins: await (async () => (await this.#core.hub().logins()).logins.map((l: LoginShown) => l.site))().catch(() => null),
     }));
   }
 

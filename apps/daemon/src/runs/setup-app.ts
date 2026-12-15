@@ -1,5 +1,6 @@
 // Look for an existing route first. Only the owner presses Connect, enters a key, or signs in.
-import { personalWebsite, siteOf, type CatalogEntry, type ConnectionsState, type SetupGuide } from "@egg/schema";
+import { personalWebsite, siteOf, type CatalogEntry, type SetupGuide } from "@egg/schema";
+import { appConnections } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 
 export type Guide = SetupGuide & { title: string };
@@ -23,7 +24,7 @@ export async function siteSetup(s: Services, name: string): Promise<Resolution> 
   const view = await s.logins.view();
   if (view.logins.some(l => l.site === site)) {
     const label = personalWebsite(site)?.name ?? site;
-    return ready(`${label} is already connected through a saved website sign-in. No additional connection is needed for browser access. Use site_open for ${site} on a helper's cloud computer. Verify the result there before reporting it.`);
+    return ready(`${label} is already connected through a saved website sign-in. A saved session alone does not verify a read. Use site_open for ${site} on a helper's cloud computer. Verify the result there before reporting it.`);
   }
   if (view.open === site) return `Sign-in for ${site} is in progress. Wait for the save to finish before checking again.`;
   return appGuide(`Sign in to ${site}?`, site, step);
@@ -32,16 +33,23 @@ export async function siteSetup(s: Services, name: string): Promise<Resolution> 
 export async function appSetup(s: Services, name: string): Promise<Resolution> {
   if (short(name) === "composio") return "That integration is retired. Check the requested app by name.";
   const personal = personalWebsite(name.replace(/\s+(?:via |through |on |\()?composio\)?$/i, "").trim());
-  if (personal) return siteSetup(s, personal.site);
+  const site = personal?.site ?? siteOf(name);
+  // A working website wins. Its absence alone cannot rule out a direct connection in Apps.
+  const website = site ? await siteSetup(s, site).catch(() => null) : undefined;
+  if (website && typeof website !== "string" && "ready" in website) return website;
   const slug = short(name);
   const display = name;
+  if (!s.reach.connected && website) return website;
   if (!s.reach.connected) return { title: "Set up app connections?", target: { kind: "cloud" }, steps: [cloudStep, `Open Apps in Settings and search for ${display}.`] };
   const matches = (id: string, label: string) => short(id) === slug || short(label) === slug;
-  const owned = s.reach.begun ? (await s.reach.call<ConnectionsState>("GET", "/connections")).connections : [];
-  const existing = owned.find(a => matches(a.slug, a.name));
+  const { connections } = await appConnections(s);
+  const matching = connections.filter(a => matches(a.slug, a.name) || (personal && personalWebsite(a.slug)?.app === personal.app));
+  const existing = matching.find(a => a.state === "on") ?? matching[0];
   if (existing?.state === "on") return ready(`${existing.name} is already connected.`);
 
+  if (website === null) throw new Error("Website access could not be verified.");
   if (existing?.state === "again") return appGuide(`Reconnect ${existing.name}?`, existing.name, `Select ${existing.name} under Connected and choose Sign in again.`);
+  if (website) return website;
   const catalog = await s.reach.call<{ apps: CatalogEntry[] }>("GET", `/catalog?q=${encodeURIComponent(display)}`);
   const entry = catalog.apps.find(a => matches(a.slug, a.name));
   if (entry) {

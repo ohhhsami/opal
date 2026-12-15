@@ -1,6 +1,7 @@
 // Setup can outlive a thread. Keep the original request so the bell can follow it from a prerequisite
 // (e.g. sign in to Opal) to the actual app, without ever connecting on the owner's behalf (E9).
 import { API_KEY, newId, personalWebsite, siteOf, type CloudModel, type SetupRequest } from "@egg/schema";
+import { appMark } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 import { currentWork, releaseWork, resumeAfterSetup, type SetupWork } from "./setup-work.ts";
 import { short, type Resolution } from "./setup-app.ts";
@@ -8,7 +9,7 @@ import { short, type Resolution } from "./setup-app.ts";
 export const setupKinds = ["app", "site", "channel", "heartbeat", "cloud", "polish", "computer"] as const;
 export type SetupKind = typeof setupKinds[number];
 type HelperIssue = "helper-model" | "helper-computer" | "helper-quota";
-type Pending = { kind: SetupKind | HelperIssue; name: string; card: SetupRequest; forComputers?: boolean; work?: SetupWork };
+type Pending = { kind: SetupKind | HelperIssue; more?: SetupWork[]; name: string; card: SetupRequest; forComputers?: boolean; work?: SetupWork };
 const KEY = "setup:pending";
 
 function key(kind: Pending["kind"], name: string) {
@@ -48,8 +49,21 @@ export function setupId(s: Services, kind: SetupKind, name: string) {
   return pending(s).find(p => key(p.kind, p.name) === key(kind, name))?.card.id;
 }
 
+function jobs(p: Pending): SetupWork[] {
+  return p.work ? [p.work, ...p.more ?? []] : [];
+}
+
+// One guide can unblock several requests in different conversations. Each keeps its own owner.
+export function joinSetup(s: Services, id: string, work: SetupWork) {
+  const list = pending(s);
+  const p = list.find(row => row.card.id === id);
+  if (!p?.work) return releaseWork(s, work, "Check access before continuing");
+  if (!jobs(p).some(w => w.request === work.request)) (p.more ??= []).push(work);
+  save(s, list);
+}
+
 export function activeSetup(s: Services, kind: SetupKind, name: string) {
-  return pending(s).find(p => p.work && currentWork(s, p.work) && key(p.kind, p.name) === key(kind, name));
+  return pending(s).find(p => jobs(p).some(w => currentWork(s, w)) && key(p.kind, p.name) === key(kind, name));
 }
 
 export function enqueueSetup(s: Services, kind: SetupKind, name: string, card: SetupRequest, work?: SetupWork) {
@@ -121,8 +135,8 @@ export function skipSetup(s: Services, id: string) {
   const rest = list.filter(p => p.card.id !== id || p.kind === "helper-model");
   if (rest.length === list.length) return;
   save(s, rest);
-  const work = list.find(p => p.card.id === id)?.work;
-  if (work) releaseWork(s, work, "Setup postponed");
+  const removed = list.find(p => p.card.id === id);
+  if (removed) for (const work of jobs(removed)) releaseWork(s, work, "Setup postponed");
 }
 
 export function finishSetup(s: Services, kind: SetupKind, name: string, ready: string) {
@@ -130,12 +144,12 @@ export function finishSetup(s: Services, kind: SetupKind, name: string, ready: s
   const found = list.find(p => key(p.kind, p.name) === key(kind, name));
   if (!found) return;
   save(s, list.filter(p => p !== found));
-  if (found.work) resumeAfterSetup(s, found.work, ready);
+  for (const work of jobs(found)) resumeAfterSetup(s, work, ready);
 }
 
 export async function refreshPending(s: Services, resolve: (s: Services, kind: SetupKind, name: string) => Promise<Resolution>) {
   const changes = new Map<string, SetupRequest | string>();
-  const mark = s.reach.setupMark;
+  const mark = appMark(s);
   for (const { kind, name, card, work } of pending(s)) {
     if (kind === "helper-computer" || kind === "helper-quota") continue;
     if (kind === "helper-model") {
@@ -147,15 +161,15 @@ export async function refreshPending(s: Services, resolve: (s: Services, kind: S
     if (!result || typeof result === "string") continue;
     changes.set(card.id, "ready" in result ? result.ready : { ...card, ...result, title: work ? result.title.replace(/\?$/, "") + " to continue?" : result.title });
   }
-  if (!changes.size || mark !== s.reach.setupMark) return;
+  if (!changes.size || mark !== appMark(s)) return;
   // A newer request or a dismissal wins over a slow status check.
   const current = pending(s);
   const resume: (() => void)[] = [];
   const next = current.flatMap(p => {
     const card = changes.get(p.card.id);
-    if (p.work && !currentWork(s, p.work)) return [];
+    if (p.work && !jobs(p).some(w => currentWork(s, w))) return [];
     if (typeof card !== "string") return [{ ...p, card: card ?? p.card }];
-    if (p.work) resume.push(() => resumeAfterSetup(s, p.work!, card));
+    for (const work of jobs(p)) resume.push(() => resumeAfterSetup(s, work, card));
     return [];
   });
   if (JSON.stringify(next) !== JSON.stringify(current)) save(s, next);

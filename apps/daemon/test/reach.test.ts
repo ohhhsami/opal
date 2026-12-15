@@ -2,7 +2,7 @@
 // key this copy made, and nothing is asked of it before something is kept there. The worker is a stand-in.
 import { Readable } from "node:stream";
 import { copyId, COPY_KEY, SESSION_HEADER } from "@egg/schema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { switchCopy } from "../src/publish/network.ts";
 import { loginRoutes } from "../src/cloud/logins.ts";
 import { walletRoutes } from "../src/cloud/wallet.ts";
@@ -117,6 +117,38 @@ describe("with no cloud of one's own", () => {
     await s.phone.status();
     expect(calls.map(c => new URL(c.url).pathname)).toContain("/logins/shop.example");
     expect(calls.every(c => c.session === "ses_ana" && c.bearer === s.keys.copyKey)).toBe(true);
+  });
+
+  it("reads the orb's status and Apps from the same account across Gmail removal and replacement", async () => {
+    const { s } = await world({ cloudUrl: OWN, cloudToken: "fixture" });
+    const r = new Router();
+    connectionRoutes(r, () => s);
+    loginRoutes(r, () => s);
+    const site = "mail.google.com";
+    let version = "first";
+    const delayed = Promise.withResolvers<{ logins: { site: string; at: string }[] }>();
+    let delay = false;
+    vi.spyOn(s.cloud, "call").mockImplementation(async (method, path) => {
+      if (path === "/connections") return { connections: [] };
+      if (method === "DELETE" && path === "/logins/" + site) version = "";
+      else if (path !== "/logins") throw new Error("unexpected route");
+      if (delay) { delay = false; return delayed.promise; }
+      return { logins: version ? [{ site, at: version, domains: ["google.com"] }] : [] };
+    });
+    const status = async () => (await ask(r, "GET", "/api/apps/status?name=Gmail")).json;
+    try {
+      expect((await ask(r, "GET", "/api/logins")).json.logins[0].at).toBe("first");
+      expect((await status()).facts).toContain("Sign-in version: first");
+      delay = true;
+      const old = status();
+      expect((await ask(r, "DELETE", "/api/logins/" + site)).json.logins).toEqual([]);
+      expect((await status()).facts).toContain("No current connection in Apps for Gmail");
+      version = "second";
+      expect((await ask(r, "GET", "/api/logins")).json.logins[0].at).toBe("second");
+      expect((await status()).facts).toContain("Sign-in version: second");
+      delayed.resolve({ logins: [{ site, at: "first" }] });
+      expect((await old).facts).toContain("Sign-in version: second");
+    } finally { await s.stop(); await s.egg.close(); }
   });
 
   it("keeps the wallet and browser closed when signed out", async () => {

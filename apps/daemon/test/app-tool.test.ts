@@ -77,13 +77,13 @@ describe("Opal in the owner's apps", () => {
       s.keys.cloudUrl = "https://cloud.test";
       s.keys.cloudToken = "test";
       const tools = eggTools(s, { id: "lookup", origin: "chat", hatchling: first(s.egg), tree: null });
-      expect(tools.some(t => t.name === "read_app" || t.name === "apps")).toBe(false);
+      expect(tools.some(t => t.name === "app_read" || t.name === "read_app" || t.name === "apps")).toBe(false);
       s.settings.delegateOnly = false;
       const remote = vi.spyOn(s.reach, "call");
       for (const path of ["/api/sources", "/api/sources/composio/apps"]) {
         expect(await tool("chat")!.handler({ method: "GET", path })).toMatch(/^404/);
       }
-      expect(await tool("chat")!.handler({ method: "POST", path: "/api/apps/run", body: { action: "GMAIL_SEND_EMAIL" } })).toMatch(/^400/);
+      expect(await tool("chat")!.handler({ method: "POST", path: "/api/apps/run", body: { action: "GMAIL_SEND_EMAIL" } })).toContain("delegate it");
       expect(remote).not.toHaveBeenCalled();
     } finally { await d.close(); }
   });
@@ -98,14 +98,14 @@ describe("Opal in the owner's apps", () => {
     } finally { await d.close(); }
   });
 
-  it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
+  it("always hands external app work to helpers, even when Opal can edit workspace data", async () => {
     const { s, d, tool } = await daemon();
     try {
       const run = { method: "POST" as const, path: "/api/apps/run", body: { action: "tracker.create_issue", args: { to: "a@b.c" } } };
       s.settings.delegateOnly = true;
       expect(await tool("chat")!.handler(run)).toMatch(/delegate it/);
       s.settings.delegateOnly = false;
-      expect(await tool("chat")!.handler(run)).not.toMatch(/delegate it/);
+      expect(await tool("chat")!.handler(run)).toMatch(/delegate it/);
       expect(await tool("schedule")!.handler(run)).toMatch(/only the user's own turn/);
     } finally { await d.close(); }
   });

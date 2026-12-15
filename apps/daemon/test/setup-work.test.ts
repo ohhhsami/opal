@@ -21,14 +21,14 @@ async function task(initial?: "outage" | "signing-in") {
   const s = service = new Services(await newEgg(false), {
     settings: { ...loadSettings(), agent: "fake" }, driver,
     keys: { cloudUrl: "https://cloud.test", cloudToken: "test-only" },
-    fetcher: async () => Response.json({}),
+    fetcher: async () => Response.json({ connections: [] }),
   });
   const thread = s.stage.thread;
   const site = "mail.google.com";
   const empty = { cloud: true, open: null, failed: null, logins: [] };
   const view = vi.spyOn(s.logins, "view").mockResolvedValue(empty);
-  if (initial === "outage") view.mockRejectedValueOnce(new Error("offline"));
-  if (initial === "signing-in") view.mockResolvedValueOnce({ ...empty, open: site });
+  if (initial === "outage") view.mockRejectedValue(new Error("offline"));
+  if (initial === "signing-in") view.mockResolvedValue({ ...empty, open: site });
   const ready = () => view.mockResolvedValue({ ...empty, logins: [{ site, domains: ["google.com"], at: new Date().toISOString() }] });
   const request = "Find unread mail in Gmail";
   driver.script({ calls: [{ tool: "offer_setup", args: { kind: "app", name: "Gmail", resume: true } }], say: "Waiting for sign-in." }, { say: "Inbox checked." });
@@ -40,7 +40,7 @@ async function task(initial?: "outage" | "signing-in") {
   return { s, driver, thread, id, ready, view, empty, site };
 }
 
-it("keeps a lookup on its original request and resumes once only after Apps verifies the login", async () => {
+it("resumes once, but leaves an unverified inbox claim open without a judge", async () => {
   const { s, driver, thread, id, ready, view, empty, site } = await task();
   view.mockResolvedValueOnce({ ...empty, open: site });
   await refreshSetups(s);
@@ -51,10 +51,12 @@ it("keeps a lookup on its original request and resumes once only after Apps veri
   s.stage.newThread();
   ready();
   await Promise.all([refreshSetups(s), refreshSetups(s)]);
-  await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("done"), { timeout: 10000 });
+  await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("open"), { timeout: 10000 });
   expect(driver.prompts).toHaveLength(2);
-  expect(driver.prompts[1]).toContain("Use site_open for mail.google.com");
+  expect(driver.prompts[1]).toContain("site_open for mail.google.com");
   expect(s.runs.requests.threadOf(id)).toBe(thread);
+  expect(s.runs.requests.get(id)?.note).toBe("App result unverified");
+  expect(s.stage.dialogue(thread, 5).map(b => b.text)).not.toContain("Inbox checked.");
   expect(waitingSetups(s)).toEqual([]);
 });
 
@@ -65,7 +67,7 @@ it.each(["outage", "signing-in"] as const)("offers a way forward while waiting f
   expect(driver.prompts).toHaveLength(1);
   ready();
   await refreshSetups(s);
-  await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("done"), { timeout: 10000 });
+  await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("open"), { timeout: 10000 });
   expect(driver.prompts).toHaveLength(2);
 });
 

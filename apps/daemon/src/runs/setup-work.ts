@@ -45,9 +45,9 @@ export function resumeAfterSetup(s: Services, work: SetupWork, status: string) {
   // The guide was consumed synchronously. Start beside other work, in the original conversation.
   const failed = () => releaseWork(s, work, "Ready to continue");
   void s.runs.start({
-    origin: "chat", source: "chat", hatchling: r.hatchling, thread, talk: work.talk, here: work.here,
+    origin: "chat", source: "chat", appTask: true, hatchling: r.hatchling, thread, talk: work.talk, here: work.here,
     request: r.text, topic: r.topic ?? undefined, again: r.id, busy: "beside",
-    extra: `Apps just verified setup for this paused request. ${status}
+    extra: `Apps found a connection for this paused request. Delegate the work to a helper if you are Opal. ${status}
 Resume only the unfinished step. Check current permission before acting. Do not repeat completed work or assume any approval for changes, sending, scheduling or payment. Verify the result.`,
   }).then(result => { if (!result) failed(); }, failed);
 }

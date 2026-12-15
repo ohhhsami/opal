@@ -7,7 +7,7 @@ import type { Services } from "../services.ts";
 import type { Outcome, StartInput } from "./runner.ts";
 import { recordGameActivity, recordGameStep, type GameActivity } from "./game-progress.ts";
 import { readRunDetails } from "./run-details.ts";
-import { type RunLog, runLog } from "./run-log.ts";
+import { type AccessEvent, type RunLog, runLog } from "./run-log.ts";
 import { changedAssignment } from "./request-consent.ts";
 import { Requests, type RunEnd } from "./requests.ts";
 import { shortTitle, Topics } from "./topics.ts";
@@ -156,11 +156,12 @@ export class RunRegistry {
   private seq = new Map<string, number>();
   /** The talk each run in flight belongs to, so a summary mark lands in it. */
   protected talkOf = new Map<string, string>();
-  protected event(run: Run, event: RunEvent): void {
+  protected event(run: Run, event: RunEvent | AccessEvent): void {
     const n = (this.seq.get(run.id) ?? 0) + 1;
     this.seq.set(run.id, n);
     const file = join(this.s.egg.dir, "runs", run.id, "events.jsonl");
     try { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify({ seq: n, at: new Date().toISOString(), ...event }) + "\n"); } catch { /* the log is best effort */ }
+    if (event.type === "app_check") return;
     // Kept at once: a restart mid-run continues in this conversation (recovery.ts), not only from its last finished turn.
     if (event.type === "session") { this.s.egg.db.run("UPDATE runs SET session = ? WHERE id = ?", event.id, run.id); return; }
     const a = this.active.get(run.id);

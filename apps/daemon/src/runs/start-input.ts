@@ -9,6 +9,8 @@ export type WhileBusy = "stop" | "pause" | "beside";
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
 export type StartInput = {
   due?: string; zone?: string; step?: string; intakeId?: string; replyTo?: DialogueTurn; voiceTurn?: string; hatchling: string; request: string; origin: RunOrigin; source?: ChatSource; extra?: string; thread?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
+  /** A resumed app task requires a handoff to a helper. */
+  appTask?: boolean;
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
   /** Opal builds this run itself, even when it only delegates: the unseen polish of a page's layout (plan/42-polish.md). */

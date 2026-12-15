@@ -55,6 +55,15 @@ describe("the relay", () => {
     expect((await call(d, "apps_find", { app: "tracker", query: "x" })).body.result.content[0].text).toBe("Nothing found. Try other words.");
   });
 
+  it("keeps the other source when one connection list is unavailable", async () => {
+    const offline = async (): Promise<never> => { throw new Error("offline"); };
+    const list = async (over: Partial<RelayDeps>) => (await call(deps(over).d, "apps_list", {})).body.result;
+    expect(JSON.parse((await list({ app: offline })).content[0].text)).toEqual({ apps: null, sites: ["shop.example"] });
+    expect(JSON.parse((await list({ sites: offline, app: async () => ({ ok: true, apps: [] }) })).content[0].text))
+      .toEqual({ apps: [], sites: null });
+    expect(await list({ app: offline, sites: offline })).toMatchObject({ isError: true, content: [{ text: "Could not verify connections. Try again." }] });
+  });
+
   it("waits for the owner's yes, then calls again with it", async () => {
     let polls = 0;
     const { d, asked } = deps({ status: async () => card(++polls < 3 ? "waiting" : "once") });

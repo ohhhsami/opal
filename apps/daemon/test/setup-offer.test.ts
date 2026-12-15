@@ -116,6 +116,27 @@ describe("setup offered in the owner's conversation", () => {
     expect(guides()[0].setupGuide?.steps.join(" ")).not.toContain("Composio");
   });
 
+  it("keeps a direct connection when the website route is absent or unavailable", async () => {
+    const { s, check, guides } = await chat();
+    worker(s, [], [{ name: "Gmail", slug: "gmail", state: "on", how: "link", at: "now" }]);
+    vi.spyOn(s.logins, "view").mockResolvedValueOnce({ cloud: true, open: null, failed: null, logins: [] })
+      .mockRejectedValueOnce(new Error("offline"));
+    expect(await check("app", "Gmail")).toContain("already connected");
+    expect(await check("app", "mail.google.com")).toContain("already connected");
+    expect(guides()).toHaveLength(0);
+  });
+
+  it("recognises a saved hostname even when passed as an app", async () => {
+    const { s, check, guides } = await chat();
+    const remote = worker(s);
+    vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [
+      { site: "portal.example", domains: ["portal.example"], at: "now" },
+    ] });
+    expect(await check("app", "portal.example")).toContain("already connected");
+    expect(remote).not.toHaveBeenCalled();
+    expect(guides()).toHaveLength(0);
+  });
+
   it("offers browser sign-in when Gmail has no session", async () => {
     const { s, check, guides } = await chat();
     const remote = worker(s, []);
@@ -125,7 +146,7 @@ describe("setup offered in the owner's conversation", () => {
       target: { kind: "app", name: "mail.google.com" },
       steps: ["In Apps, search for mail.google.com and choose Sign in. After signing in, return to Opal and select “Save my sign in”."],
     });
-    expect(remote).not.toHaveBeenCalled();
+    expect(remote.mock.calls).toEqual([["GET", "/connections"]]);
   });
 
   it("uses Calendar immediately after saving without consulting or suggesting Composio", async () => {
@@ -142,7 +163,7 @@ describe("setup offered in the owner's conversation", () => {
     const heartbeat = await check("heartbeat", "Google Calendar");
     expect(heartbeat).toContain("Heartbeat cannot use browser sign-ins");
     expect(heartbeat).not.toContain("Composio");
-    expect(remote).not.toHaveBeenCalled();
+    expect(remote.mock.calls).toEqual([["GET", "/connections"]]);
     expect(guides()).toHaveLength(0);
     view.mockRejectedValue(new Error("offline"));
     expect(await check("app", "Calendar")).toContain("Could not verify");

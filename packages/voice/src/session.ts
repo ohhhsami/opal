@@ -18,6 +18,7 @@ export type SessionOptions = {
   manner?: string;
   /** A few lines on what this egg is and holds. */
   eggSummary?: string;
+  appFacts?: string;
   helperJobs?: string;
   /** Saved text of recent turns, oldest first. */
   resume?: ResumeTurn[];
@@ -42,7 +43,7 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 const HANDOFF_RULE = "When speaking for a helper, keep ordinary talk, related work and follow-ups with it. If a new request clearly belongs elsewhere, use offer_handoff before acting. Offer the best existing helper or Opal when no single helper fits. Speak the returned invitation, then wait. On the next user turn call answer_handoff alone, including for a request to go back to Opal. Never use give_floor or ask_thinker to confirm an offer.";
 
 /** The bubble rules, for the voice. */
-export function voiceInstructions(options: { hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string } = {}): string {
+export function voiceInstructions(options: SessionOptions = {}): string {
   const name = options.hatchlingName?.trim();
   const summary = options.eggSummary?.trim();
   return [
@@ -52,7 +53,7 @@ export function voiceInstructions(options: { hatchlingName?: string; manner?: st
     "- Delegate tasks, tracking, plans, memory and improvements to the app. Put long answers on cards.",
     "- Acknowledge work at most once per user turn. Wait silently for results, required questions or problems. No repeated promises or unsolicited updates.",
     "- Ask a helper handoff aloud and wait. Other choices go on an ask_user card.",
-    "- Report confirmed results only. Check access via the drawer. A handoff receipt, delay or empty result means the check is pending. Stay silent until a verified result or setup request arrives. Never infer a failed connection. A yes to setup opens Apps and grants no permissions. Saved website sign-ins count as connected. Never ask to reconnect them.",
+    "- Report confirmed results only. Use app_status for fresh connection facts. A handoff receipt, delay or empty result means the check is pending. Stay silent until a verified result or setup request arrives. Never infer a failed connection. A yes to setup opens Apps and grants no permissions. Saved website sign-ins count as connected. Never ask to reconnect them.",
     "- Use the latest screen context silently. Never ask what is on screen.",
     "- Never narrate pointer or screen changes. Mention waiting work, reviews and approvals only when asked.",
     "- Use the drawer for schedules and routines (agenda), other lookups (personal views), unseen work and app setup.",
@@ -60,6 +61,7 @@ export function voiceInstructions(options: { hatchlingName?: string; manner?: st
     "- Never use emoji.",
     "- If the user redirects you, follow them at once.",
     "Helpers check with the drawer for a handoff before working outside their job.",
+    ...(options.appFacts ? [options.appFacts] : []),
     ...(options.manner?.trim() ? [options.manner.trim()] : []),
     ...(summary ? [`The workspace: ${clip(summary, SUMMARY_MAX_CHARS)}`] : []),
   ].join("\n");
@@ -79,6 +81,7 @@ export function drawerInstructions(helperJobs?: string): string {
     "- A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, call ask_thinker with the need in their own words, then stop. The thinker plans it, asks once, and builds it. Do not wait for the user to say the word build, and do not answer a need with tips on a note.",
     "- Help that should keep happening (a reminder, a regular review, tidying, looking things up) is a new helper: say so in the task you give ask_thinker.",
     "- For ‘my schedule’ or ‘my routine’, call ask_thinker to look up the user’s own calendar, tasks and saved habits. Preserve whose schedule they asked about. Offer a shortcut only if the checked view adds value. For tasks, inbox, waiting, passes, lists, curios and folders, ask_thinker for the matching personal view when it serves the user’s request.",
+    "- Opal’s Apps is the source of truth. For a connection question or recheck, call app_status and report its current facts directly. For work inside an app, use ask_thinker.",
     "- For a direct yes or no to a setup guide, leave the reply to the page. For an outside app, connected chat, cloud computer or periodic checks, use ask_thinker to check access, do the available work and offer setup if needed. In follow-ups name the app and preserve the user's question. Never assume a particular connection is required.",
     "- Use ask_thinker to retrieve earlier work from saved records, conversations or canvas cards when its content is missing. Keep the request with the current helper.",
     "- Research, and anything else that changes the app's definition: ask_thinker too.",
@@ -118,7 +121,7 @@ export function buildSessionConfig(options: SessionOptions = {}) {
           type: "responses" as const,
           responses: {
             model: options.drawerModel ?? DRAWER_MODEL,
-            instructions: drawerInstructions(options.helperJobs),
+            instructions: [drawerInstructions(options.helperJobs), options.appFacts].filter(Boolean).join("\n"),
             tools: options.tools ?? PAGE_TOOLS,
             tool_choice: "auto" as const,
             parallel_tool_calls: options.parallelToolCalls ?? true,

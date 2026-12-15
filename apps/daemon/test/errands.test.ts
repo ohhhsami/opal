@@ -54,6 +54,22 @@ describe("the local half gives its cloud half work", () => {
     } finally { await s.stop(); }
   });
 
+  it.each(["dropped", "switched", "restored"])("checks ownership on network retry (%s)", async mode => {
+    const { s, calls } = await world();
+    try {
+      const thread = s.stage.thread;
+      s.runs.requests.opened(thread, "h_prices", "Read my inbox", "local");
+      const id = s.runs.requests.ofRun("local")!;
+      vi.spyOn(s.cloud, "runNow").mockRejectedValueOnce(new Error("offline"));
+      expect(await s.errands.send(pip, "Read my inbox", undefined, thread, "local")).toContain("Queued");
+      if (mode === "dropped") s.runs.requests.drop(id);
+      if (mode === "switched") s.keys.cloudToken = "another-account";
+      await s.errands.check();
+      expect(calls.filter(c => c.path.endsWith("/digest") || c.path.endsWith("/run"))).toHaveLength(mode === "restored" ? 2 : 0);
+      expect(s.runs.requests.get(id)?.status).toBe(mode === "restored" ? "waiting" : mode === "dropped" ? "dropped" : "open");
+    } finally { await s.stop(); await s.egg.close(); }
+  });
+
   it.each(["ready", "dropped", "changed", "during preflight"])("keeps a preflight handoff until verified model sign-in (%s)", async state => {
     const { s, calls } = await world();
     try {

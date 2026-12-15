@@ -87,9 +87,20 @@ describe("GPT-Live through Codex", () => {
       RTCPeerConnection: Peer, getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop() {} }] }),
       fetch: d.fetch, playRemote: () => () => {}, sleep: async () => {}, now: () => Date.now(),
     };
-    const connect = () => connectGptLive({ sessionUrl: "/api/voice/session", onEvent: (e) => events.push(e), onToolCall: async () => ({ ok: 1 }), onUsage: (u) => usage.push(u), autoReconnect: false }, deps);
+    const connect = () => connectGptLive({ sessionUrl: "/api/voice/session", onEvent: (e) => events.push(e), onToolCall: async name => name === "ask_thinker" ? { pending: true, facts: "Gmail is connected." } : { ok: 1 }, onUsage: (u) => usage.push(u), autoReconnect: false }, deps);
     return { d, events, usage, connect, sent: () => channel.sent };
   }
+
+  it("sends verified connections directly to the voice over the relay", async () => {
+    const w = world([{ calls: [{ id: "check", name: "ask_thinker", args: { task: "Check Gmail" } }] }]);
+    const session = await w.connect();
+    await tick();
+    expect(w.d.posts.find(p => p.url.endsWith("/text"))?.body).toMatchObject({
+      role: "developer", text: expect.stringContaining("Gmail is connected."),
+    });
+    await session.close();
+    w.d.release();
+  });
 
   it("starts on an open channel, relays Codex's transcript, and sends text through the daemon", async () => {
     const w = world([{ heard: [{ type: "assistant", delta: "Hello" }] }]);

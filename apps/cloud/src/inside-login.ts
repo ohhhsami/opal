@@ -123,9 +123,12 @@ async function renew(core: Core, deps: LoginDeps, run: string, site: string, ver
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   for (let waited = 0; waited < RENEW_WAIT_MS; waited += RENEW_STEP_MS) {
     await wait(RENEW_STEP_MS);
-    const now = (await hub.login(site))?.at;
-    if (!now || activeRun(core.sql)?.id !== run) return false;
-    if (now !== before) return now;
+    const current = await hub.login(site);
+    if (!current || activeRun(core.sql)?.id !== run) return false;
+    if (current.at !== before) {
+      if (current.renewedFrom !== before) throw new Error("The saved sign-in changed. Check this account again.");
+      return current.at;
+    }
   }
   return false;
 }

@@ -18,7 +18,7 @@ import { type Mouth, openMouth } from "./mouth.ts";
 import { voiceSnapshot } from "./voice-snapshot.ts";
 import { turnScreen } from "./screen.ts";
 import { hostedHandoff } from "./hosted-handoff.ts";
-import { leadOf } from "./narration.ts";
+import { leadOf, sayOut } from "./narration.ts";
 import { forgetRefusal, LIVE_NEEDS_KEY, liveRefused, refuse } from "./voice-fallback.ts";
 
 /** `held` is a reply the user is talking over, as far as it had been shown. Null when none is held.
@@ -30,6 +30,7 @@ let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: 
 /** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
+addEventListener("egg:apps", e => session?.pushContext((e as CustomEvent<string>).detail));
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void } | null = null;
 /** The voice the local ears answer with, when they speak. */
@@ -102,19 +103,6 @@ function turnStarts(): void {
 let reopen = false;
 addEventListener("egg:thread", () => { if (session) { reopen = true; stopVoice(true); } else if (ears) { scopeVersion++; cue?.cancel(); handoff.clear(); endLocalReply(); voiceOf?.cut(); set({ held: null, draft: { user: "", hatchling: "" } }); } });
 
-/** How long a session let go of may go on saying what it was saying, the silence that means it is done, and its fade. */
-const SAY_OUT_MS = 10_000, QUIET_MS = 600, FADE_MS = 800;
-/** A session let go of while it speaks: deaf and unheeded, it is closed once it falls quiet, or fades out at the limit. */
-async function sayOut(s: VoiceSession): Promise<void> {
-  s.setMuted(true);
-  const start = Date.now();
-  let loud = start;
-  while (Date.now() - start < SAY_OUT_MS && Date.now() - loud < QUIET_MS) {
-    if (s.outLevel() > 0.06) loud = Date.now();
-    await new Promise((r) => setTimeout(r, 80));
-  }
-  await s.close({ fadeMs: FADE_MS });
-}
 addEventListener("egg:thread-loaded", () => { if (reopen) { reopen = false; void startVoice(); } });
 
 /** Voice is on by default. Choosing End voice keeps it off, on this device, until the mic is pressed. */

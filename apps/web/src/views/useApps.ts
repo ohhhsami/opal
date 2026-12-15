@@ -1,6 +1,6 @@
 // What the Apps page and its row in Settings both read (plan/58-connections.md): every app and site the owner
 // connected through Opal's catalog or its own browser. The cloud keeps the sign-ins.
-import type { CatalogEntry, ConnectionAdded, ConnectionShown, LoginsView } from "@egg/schema";
+import { appConnectionFacts, type CatalogEntry, type ConnectionAdded, type ConnectionShown, type LoginsView } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { del, get, post, put } from "../api.ts";
 import { getState, toast } from "../state.ts";
@@ -25,6 +25,14 @@ export function useApps(inPage = false) {
   const [waiting, setWaiting] = useState(0);
   const look = useRef<() => void>(() => undefined);
   const loginRead = useRef(0);
+  const appsRead = useRef(0);
+  // The microphone can stay open across a save, renewal or removal in Apps.
+  const labels = own || logins
+    ? appConnectionFacts(own?.connections ?? [], logins?.logins ?? [], "", !!own && !!logins).facts
+    : null;
+  useEffect(() => {
+    if (labels) dispatchEvent(new CustomEvent("egg:apps", { detail: labels }));
+  }, [labels]);
   const confirmed = own?.connections.filter(c => c.state === "on").map(c => [c.slug, c.at]);
   const connected = JSON.stringify(confirmed);
   useEffect(() => {
@@ -32,7 +40,10 @@ export function useApps(inPage = false) {
       void post("/api/setup/requests/refresh").catch(() => undefined);
   }, [connected]);
   look.current = () => {
-    void get<Connections>("/api/connections").then(setOwn).catch(() => undefined);
+    const catalog = ++appsRead.current;
+    void get<Connections>("/api/connections").then(r => {
+      if (catalog === appsRead.current) setOwn(r);
+    }).catch(() => { if (catalog === appsRead.current) setOwn(null); });
     // A poll from before confirmation must not bring the sign-in prompt back.
     const read = ++loginRead.current;
     void get<LoginsView>("/api/logins").then((r) => {
@@ -46,6 +57,7 @@ export function useApps(inPage = false) {
     });
   };
   useEffect(() => {
+    setOwn(null); setLogins(null);
     look.current();
     const focus = () => look.current();
     addEventListener("focus", focus);
@@ -71,6 +83,7 @@ export function useApps(inPage = false) {
   const added = (r: ConnectionAdded) => {
     if ("link" in r) { window.open(r.link, "_blank", "noopener"); setWaiting(Date.now()); } else toast("Connected");
   };
+
   const signIn = (site: string) => work(`site:${site}`, () => post<LoginsView>("/api/logins/browser", { site }).then(setLogins));
   const connect = (entry: CatalogEntry) => work(`catalog:${entry.slug}`, () => post<ConnectionAdded>("/api/connections", { slug: entry.slug }).then(added));
   const connectAddress = (url: string) => work(`address:${url}`, () => post<ConnectionAdded>("/api/connections", { url }).then(added));
@@ -78,7 +91,10 @@ export function useApps(inPage = false) {
     work("form", () => put(`/api/connections/${entry.slug}`, { fields }).then(done), "Connected");
   const remove = (item: Item, done: () => void) => item.remove && work(`remove:${item.key}`, () => item.remove!().then(done), "Removed");
   const cancelSite = () => work("cancel", () => del<LoginsView>("/api/logins/browser").then(setLogins));
-  const saveSite = () => work("save", () => post<LoginsView>("/api/logins/browser/save", {}).then(setLogins));
+  const saveSite = () => work("save", () => post<LoginsView>("/api/logins/browser/save", {}).then(view => {
+    loginRead.current++;
+    setLogins(view);
+  }));
 
   const items: Item[] = [
     ...(own?.connections ?? []).map((c): Item => ({

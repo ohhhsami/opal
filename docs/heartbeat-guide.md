@@ -7,12 +7,14 @@ Ask Opal a question such as “What’s the latest email about the Spring launch
 Closing the card keeps it in the bell. It leaves when Opal confirms setup or you choose **Not now**. The guide stays in chat.
 
 1. On the Apps page, search for the app. Select **Linear** to sign in, or **GitHub** to enter the requested access token. For GitHub notifications, the token needs notification access.
-2. For **Gmail** or **Google Calendar**, check **Connected** first. A saved website sign-in is enough for a one-time lookup. If needed, choose the app under **Personal**, sign in, then return to Opal and select **Save my sign in**.
-3. Return to your conversation and ask for the lookup. **Use saved sign-in** asks for permission to open the site with the session you already saved.
+2. For **Gmail** or **Google Calendar**, check **Connected** first. If needed, choose the app under **Personal**, sign in, then return to Opal and select **Save my sign in**.
+3. Opal delegates the lookup to a helper. Approve browser access when prompted.
 
 ## Choose what Heartbeat checks
 
-Heartbeat checks GitHub and Linear. Gmail and Google Calendar use your saved website sign-in when you ask for a lookup. There is no second sign-in or automatic check for either Google app.
+Opal and helpers check the connections shown in **Apps**. Removing a saved sign-in ends its access. A new sign-in needs fresh approval for browser use. A separate direct connection can remain active.
+
+Heartbeat checks GitHub and Linear. A website sign-in alone does not enable Heartbeat.
 
 In **Settings → Helpers → Work**, set **Heartbeat** to **15 min**. Under **Heartbeat apps**, select the connected apps you want it to check. Background checks require the updated cloud worker. If you run your own worker, use **Settings → General → Connections → Cloud → Update** when an update is available.
 

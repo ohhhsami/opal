@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="792" viewBox="0 0 1060 792" role="img" aria-labelledby="title desc">
+  <title id="title">How Opal reached Gmail and Google Calendar</title>
+  <desc id="desc">Live voice spoke before results arrived. Opal checked saved website sign-ins in Apps. Local Codex tools independently read both services and Opal put results on the canvas. Both helpers also used local Codex. The Gmail helper's cloud request stopped at a separate ChatGPT sign-in check before it reached Gmail.</desc>
+  <defs>
+    <style>
+      text {font-family: Arial, Helvetica, sans-serif; fill:#182c41}
+      .k {font-size:14px; font-weight:bold; letter-spacing:1.5px}
+      .h {font-size:22px; font-weight:bold}
+      .b {font-size:18px; fill:#40536a}
+      .sm {font-size:16px; fill:#40536a}
+      .green {fill:#09664e}
+      .blue {fill:#285595}
+      .red {fill:#a13825}
+      .flow {fill:none; stroke:#53667e; stroke-width:2.3; marker-end:url(#arrow)}
+      .muted {stroke-dasharray:6 5}
+      .box {fill:white; stroke:#cdd6df; stroke-width:1.5}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#53667e"/>
+    </marker>
+  </defs>
+  <rect width="1060" height="792" rx="22" fill="#f5f7fa"/>
+  <text x="36" y="44" class="k blue">OPAL   /   APP ACCESS</text>
+  <text x="36" y="86" font-size="34" font-weight="bold">Two paths to Google, one visible in Apps</text>
+
+  <rect x="36" y="120" width="296" height="104" rx="14" class="box"/>
+  <text x="56" y="154" class="h">Live voice</text>
+  <text x="56" y="183" class="b">Starts work, then receives</text>
+  <text x="56" y="206" class="b">the reply separately.</text>
+  <path class="flow" d="M332 158H380"/>
+  <path class="flow muted" d="M382 193H334"/>
+  <rect x="382" y="120" width="296" height="104" rx="14" fill="#182c41"/>
+  <text x="530" y="162" text-anchor="middle" style="fill:white" class="h">Opal on the Mac</text>
+  <text x="530" y="193" text-anchor="middle" style="fill:#d9e6f8" class="b">Several runs in parallel</text>
+  <path class="flow" d="M678 172H726"/>
+  <rect x="728" y="120" width="296" height="104" rx="14" class="box"/>
+  <text x="748" y="154" class="h">Canvas</text>
+  <text x="748" y="183" class="b">Opal saved notes from</text>
+  <text x="748" y="206" class="b">the Codex results.</text>
+
+  <path d="M530 224V299" class="flow"/>
+  <path d="M530 254H184V299" class="flow"/>
+  <path d="M530 254H876V299" class="flow"/>
+  <text x="202" y="285" class="sm">Read directly</text>
+  <text x="548" y="285" class="sm">Check setup</text>
+  <text x="894" y="285" class="sm">Call the bus</text>
+
+  <rect x="36" y="302" width="296" height="127" rx="14" fill="#e1f4ed" stroke="#a1d6c4"/>
+  <text x="56" y="332" class="k green">LOCAL READ</text>
+  <text x="56" y="365" class="h green">Codex apps</text>
+  <text x="56" y="394" class="b">Opal read both services.</text>
+  <text x="56" y="416" class="b">Both helpers used Codex.</text>
+
+  <rect x="382" y="302" width="296" height="127" rx="14" class="box"/>
+  <text x="402" y="332" class="k">STATUS CHECK</text>
+  <text x="402" y="365" class="h">Apps and setup</text>
+  <text x="402" y="394" class="b">For these two apps, setup</text>
+  <text x="402" y="416" class="b">checks saved websites.</text>
+
+  <rect x="728" y="302" width="296" height="127" rx="14" fill="#e6f0ff" stroke="#b3cdf2"/>
+  <text x="748" y="332" class="k blue">HELPER REQUEST</text>
+  <text x="748" y="365" class="h blue">Gmail helper</text>
+  <text x="748" y="394" class="b">Cloud task stopped at the</text>
+  <text x="748" y="416" class="b">ChatGPT sign-in check.</text>
+
+  <path class="flow" d="M184 429V475"/>
+  <path class="flow" d="M530 429V475"/>
+  <path class="flow muted" d="M876 429V475"/>
+  <rect x="36" y="478" width="296" height="122" rx="14" class="box"/>
+  <text x="56" y="512" class="h green">Google results</text>
+  <text x="56" y="546" class="b">Calendar events</text>
+  <text x="56" y="575" class="b">Gmail messages</text>
+
+  <rect x="382" y="478" width="296" height="122" rx="14" class="box"/>
+  <text x="402" y="512" class="h">Website sign-ins</text>
+  <text x="402" y="546" class="b">Calendar</text>
+  <text x="658" y="546" text-anchor="end" class="b red">Removed</text>
+  <text x="402" y="575" class="b">Gmail</text>
+  <text x="658" y="575" text-anchor="end" class="b green">Saved</text>
+  <path class="flow muted" d="M678 565H726"/>
+  <rect x="728" y="478" width="296" height="122" rx="14" class="box"/>
+  <text x="748" y="512" class="h blue">Next step · Browser</text>
+  <text x="748" y="546" class="b">Needs approval to use</text>
+  <text x="748" y="575" class="b">the saved Gmail sign-in.</text>
+
+  <rect x="36" y="632" width="988" height="132" rx="14" fill="#fff0e9" stroke="#f1cebe"/>
+  <text x="56" y="664" class="k red">WHERE THE ANSWERS DIVERGED</text>
+  <text x="56" y="696" class="b"><tspan font-weight="bold">Apps</tspan> didn’t show the Codex connection. Removing a website left that route open.</text>
+  <text x="56" y="722" class="b"><tspan font-weight="bold">Voice</tspan> reported failure while Opal was still checking.</text>
+  <text x="56" y="748" class="b"><tspan font-weight="bold">The helper</tspan> asked for a ChatGPT sign-in after its cloud computer had signed in.</text>
+</svg>

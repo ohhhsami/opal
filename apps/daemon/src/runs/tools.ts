@@ -12,6 +12,7 @@ import { ARRANGEMENTS, CARD_KINDS, otherCards, CHART_KINDS, CardContent, cardPro
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
+import { appStatus } from "../cloud/app-access.ts";
 import { designProblem } from "../data/design.ts";
 import { askPicture, type PictureAsk, pictureText } from "../data/picture-ask.ts";
 import { PICTURE_SHAPES, PICTURE_STYLES } from "../data/pictures.ts";
@@ -41,13 +42,13 @@ import { appTool } from "./app-tool.ts";
 import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; pausedForSetup?: boolean; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = { id: string; appTask?: boolean; pausedForSetup?: boolean; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
  * puts nothing on the owner's canvas. Its questions and choices are its words in its own conversation.
  */
-const NOT_WHEN_MAKING = new Set(["bus", "delegate", "helpers", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app"]);
+const NOT_WHEN_MAKING = new Set(["bus", "delegate", "helpers", "grow", "merge", "beside", "message", "message_person", "call_owner", "card", "ask_user", "offer", "nudges", "routine", "asking", "pin", "alternatives", "app", "app_status"]);
 
 /** How a routine's triggers are written, for the tools that take them. */
 const queueCopy = z.string().trim().min(1).max(600).describe("Owner-facing queue summary. Use one simple English sentence per line. Number steps in order. Use bullets for independent facts. Omit private implementation instructions.").optional();
@@ -70,6 +71,12 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
   const available: EggTool[] = [
     results.reader, decisionTool(s, run.id),
     ...(setup ? [setup.tool] : []),
+    {
+      name: "app_status", readOnly: true, label: () => "checking Apps",
+      description: "Read current connection facts from Opal’s Apps, including saved website sign-ins. Use for access questions and rechecks.",
+      shape: { name: z.string().max(100).optional() },
+      handler: async a => (await appStatus(s, String(a.name ?? ""))).facts,
+    },
     ...personalTools(s, run).map(tool => results.page(tool)),
     {
       name: "catalogue", readOnly: true, label: () => "choosing blocks",

@@ -1,7 +1,8 @@
-import { savedVoiceCueText, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
+import { appConnectionFacts, savedVoiceCueText, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { speaksOf } from "../config.ts";
 import type { Services } from "../services.ts";
 import { HttpError } from "../http/router.ts";
+import { appMark, appStatus } from "../cloud/app-access.ts";
 import { quickVoice } from "./quick.ts";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -47,16 +48,23 @@ export function heardLine(s: Services, id: string): void {
 /** The live voice already owns the transcript. Hand work over without a second user bubble. */
 export async function hostedTurn(s: Services, b: { task: string; screen?: string; refs?: string[]; hatchling?: string; goal?: boolean }) {
   const hatchling = b.hatchling && s.egg.definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
-  const before = new Set(s.runs.running(hatchling).map((r) => r.id));
+  const thread = hatchling === "h_first" ? s.stage.thread : s.talks.helper(hatchling);
   const context = [
     "The live voice handles acknowledgment. Use tools without announcing them. Reply directly with the result, a necessary question or a problem. For app setup, check offer_setup before recommending a connection. Set resume=true for blocked work. Wait for verification before reporting access.",
     typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "",
     b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "",
   ].filter(Boolean).join("\n");
+  const account = s.reach.setupMark;
+  const mark = appMark(s);
+  const apps = appStatus(s, b.task);
   await s.turn(b.task, hatchling, context, undefined, true, [], b.goal === true);
-  await new Promise((res) => setTimeout(res, 50));
+  const turn = s.runs.currentTurn(thread);
+  const operation = turn?.hosted && turn.words === b.task
+    ? s.runs.running(hatchling).find(r => s.runs.replyTo(r.id) === turn)?.id : undefined;
   return {
-    operation: s.runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null,
-    instruction: "Stop silently. The check is pending. This receipt says nothing about access. The reply is delivered separately. Do not retry or announce progress.",
+    pending: true,
+    ...(account !== s.reach.setupMark ? appConnectionFacts([], [], "", false) : await (mark === appMark(s) ? apps : appStatus(s, b.task))),
+    operation: operation ?? null,
+    instruction: "Stop silently. Apps confirms the listed connections. Others are unknown. The requested work is pending. The reply is delivered separately. Do not retry or announce progress.",
   };
 }

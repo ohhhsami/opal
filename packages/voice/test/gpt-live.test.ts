@@ -167,6 +167,28 @@ describe("GPT-Live engine", () => {
     ]);
   });
 
+  it("delivers current Apps facts to the orb and answers an access check during pending work", async () => {
+    const w = world();
+    const facts = "Gmail is connected through a saved website sign-in.";
+    const session = await w.connect({ onToolCall: async name => name === "app_status" ? { facts } : { pending: true, facts, operation: "run1" } });
+    const remote = { enabled: true, stop() {} };
+    w.peers[0]!.fire("track", { streams: [{ getTracks: () => [remote] }] });
+    w.channel().receive(call("work", "ask_thinker", { task: "My latest Gmail" }));
+    w.channel().receive(completed());
+    await settle();
+    expect(remote.enabled).toBe(true);
+    expect(w.channel().types()).toEqual(["session.thinking.append", "response.item.create"]);
+    expect(w.channel().sent[0]).toMatchObject({ type: "session.thinking.append", content: expect.stringContaining(facts) });
+    w.channel().receive(call("recheck", "app_status", { name: "Gmail" }, "d2"));
+    w.channel().receive(completed("d2"));
+    await settle();
+    expect(remote.enabled).toBe(true);
+    expect(w.channel().types().at(-1)).toBe("response.create");
+    w.channel().receive({ type: "session.output_transcript.delta", delta: facts });
+    expect(w.events.at(-1)).toMatchObject({ type: "assistant", delta: facts });
+    await session.close();
+  });
+
   it("answers parallel calls, then resumes once", async () => {
     const w = world();
     await w.connect();

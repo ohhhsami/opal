@@ -90,6 +90,7 @@ export async function runTool(name: string, raw: unknown, screen?: string): Prom
     }
     case "fill_field": case "select_option": return fill(String(a.ref ?? getState().focus?.ref ?? ""), a.value);
     // Work goes to the hatchling the drawer names, or the one with the floor.
+    case "app_status": return get("/api/apps/status?name=" + encodeURIComponent(String(a.name ?? "")));
     case "ask_thinker": return post("/api/thinker", { task: String(a.task), screen, refs: a.refs ?? [], hatchling: typeof a.hatchling === "string" && a.hatchling ? a.hatchling : floor() ?? "h_first", ...(a.goal === true ? { goal: true } : {}) });
     case "give_floor": {
       const d = getState().definition;

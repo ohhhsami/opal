@@ -1,6 +1,7 @@
 // The voice session is created through the daemon. There is no client token: the key stays here.
 // The page posts its WebRTC offer; the daemon adds the session config and returns OpenAI's answer.
 // With no key, and a ChatGPT sign-in that opens live voice, the offer goes through Codex instead (codex-voice.ts).
+import { appStatus } from "../cloud/app-access.ts";
 import { mannerLine } from "@egg/schema";
 import { personalityNow } from "../hatchlings/character.ts";
 import { HttpError } from "../http/router.ts";
@@ -23,7 +24,7 @@ export function voiceError(status: number, body: string): string {
 }
 
 type Turn = { role: "user" | "assistant"; text: string };
-type Options = { model?: string; drawerModel?: string; hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string; resume?: Turn[]; delegation?: "responses" | "client" };
+type Options = { appFacts: string; model?: string; drawerModel?: string; hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string; resume?: Turn[]; delegation?: "responses" | "client" };
 type Voice = { buildSessionConfig: (o: Options) => unknown; voiceInstructions: (o: Options) => string; drawerInstructions: (jobs?: string) => string; PAGE_TOOLS: PageTool[] };
 export type VoiceSession = { sdp: string; sessionId: string; via?: "codex"; calls?: string };
 
@@ -74,7 +75,7 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
   const first = def.hatchlings.h_first;
   const eggSummary = `Workspace "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Opal and helpers: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
   const helperJobs = jobsOf(s);
-  const options: Options = { model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation };
+  const options: Options = { appFacts: (await appStatus(s)).facts, model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation };
   if (account.aborted && !s.keys.openai) throw new Error("ChatGPT sign-in changed");
   if (!s.keys.openai) return startCodexVoice({ command: command!, sdp, prompt: voice.voiceInstructions(options), drawer: voice.drawerInstructions(helperJobs), tools: voice.PAGE_TOOLS, resume, cwd: s.egg.dir }, s.livePreparation.threads, account);
   const session = voice.buildSessionConfig(options);

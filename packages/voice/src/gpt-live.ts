@@ -117,6 +117,18 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     send(`session.${kind}.append`, { delegation_id: delegationId, content });
   };
 
+  // The drawer and the speaking model have distinct contexts. Give the speaking
+  // model the same Apps facts, also when the drawer runs through Codex (E9, E10).
+  const runTool = async (name: string, args: unknown) => {
+    const from = link;
+    const result = await options.onToolCall(name, args);
+    if (from === link && !closing && (name === "app_status" || name === "ask_thinker" || name === "answer_handoff") &&
+        result && typeof result === "object" && "facts" in result && typeof result.facts === "string") {
+      append("thinking", SILENT + " " + result.facts);
+    }
+    return result;
+  };
+
   function teardown() {
     relay?.stop();
     relay = null;
@@ -196,7 +208,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     if (closing) return next.shut();
     const run = drawerRunner({
       send: (type, body) => void sendOn(next, type, body),
-      onToolCall: options.onToolCall,
+      onToolCall: runTool,
       onEvent: emit,
       allowed: options.tools?.map((t) => t.name),
     });
@@ -206,7 +218,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     if (next.via === "codex" && next.calls) {
       channelHeard = false;
       relay = codexRelay({
-        calls: next.calls, fetch: deps.fetch, sleep: deps.sleep, onToolCall: options.onToolCall, onEvent: emit, allowed: options.tools?.map((t) => t.name),
+        calls: next.calls, fetch: deps.fetch, sleep: deps.sleep, onToolCall: runTool, onEvent: emit, allowed: options.tools?.map((t) => t.name),
         onHeard: (h) => { if (next !== link || channelHeard) return; turns.add(h.type, h.delta); emit({ type: h.type, delta: h.delta }); },
         onClosed: (reason) => dropped(next, reason),
       });

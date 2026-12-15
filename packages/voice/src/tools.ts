@@ -54,6 +54,9 @@ export const APP_TOOLS: FunctionTool[] = [
 ];
 
 export const HANDOFF_TOOLS: FunctionTool[] = [
+  tool("app_status", "Read current connections directly from Opal’s Apps, including saved website sign-ins. Answers access questions without starting a task.", {
+    name: optStr("App name or website, or null for all public app labels."),
+  }),
   tool("ask_thinker", "Hand the thinker anything the user needs built or changed: a way to track, plan or remember something, a new part of the app, a new helper for help that repeats, research. It plans, asks the user once, and builds. Returns an operation id at once.", {
     task: str("The need, in the user's own words, in one or two sentences."),
     refs: optList({ type: "string" }, "Ids of the cards, pages or records it concerns."),
