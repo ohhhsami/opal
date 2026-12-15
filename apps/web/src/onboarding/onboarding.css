@@ -80,6 +80,7 @@
 .onb-ability dt { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; font-weight: 600; color: var(--egg-ink); }
 .onb-ability dt small { display: flex; gap: 6px; font-size: 12px; font-weight: 400; color: var(--egg-ink-3); }
 .onb-ability dd { margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.onb-ability-status { font-size: 14px; color: var(--egg-ink-2); }
 .onb-ability-warn { color: color-mix(in oklch, var(--egg-tone-amber), var(--egg-ink) 40%); }
 .onb-chip { padding: 6px 11px; border: 0; border-radius: 999px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--egg-ink-2); cursor: pointer; white-space: nowrap; transition: background 160ms var(--egg-ease), color 160ms var(--egg-ease); }
 .onb-chip:hover:not(:disabled) { background: color-mix(in oklch, var(--egg-surface-2), var(--egg-ink) 6%); }

@@ -46,11 +46,11 @@ describe("who does what, set before Voice", () => {
   });
 
   it("makes pictures only with an OpenAI key, and talks live with one or a sign-in that opens it", () => {
-    expect(off(base, "pictures")).toEqual({ found: null, made: "Needs an OpenAI key" });
+    expect(role(base, "pictures")).toMatchObject({ label: "Image generation", value: "Unavailable", choices: [] });
     expect(off(base, "voice")).toEqual({ local: null, live: "Needs an OpenAI key" });
     expect(role({ ...base, ears: "live" }, "voice")?.value).toBe("local");
     const keyed = { ...base, openai: true, ears: "live" as const };
-    expect(role(keyed, "pictures")).toMatchObject({ value: "made", choices: [{ label: "Made and found" }] });
+    expect(role(keyed, "pictures")).toMatchObject({ label: "Image generation", value: "Available", choices: [] });
     expect(role(keyed, "voice")).toMatchObject({ value: "live" });
     expect(off(keyed, "voice").live).toBeNull();
     // A ChatGPT sign-in that opens live voice needs no key.

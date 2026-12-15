@@ -26,11 +26,11 @@ export function Abilities({ state, status, choose, settle }: Props) {
           <div key={r.id} className="onb-ability">
             <Glyph name={r.glyph} state="done" size={28} />
             <dt>{r.label}{(r.note || r.warn) && <small>{r.warn && <span className="onb-ability-warn">{r.warn}</span>}{r.note}</small>}</dt>
-            <dd role="group" aria-label={r.label}>
+            {r.choices.length ? <dd role="group" aria-label={r.label}>
               {r.choices.map((c) => (
                 <button key={c.id} type="button" className="onb-chip" aria-pressed={c.id === r.value} disabled={!!c.off} title={c.off} onClick={() => pick(r, c.id)}>{c.label}</button>
               ))}
-            </dd>
+            </dd> : <dd className="onb-ability-status">{r.value}</dd>}
           </div>
         ))}
       </dl>

@@ -1,12 +1,13 @@
 // Who does what, decided before setup moves on (plan/48-onboarding.md): thinking, a limit, the cloud computer,
-// pictures and the voice, each with the choices this Mac's sign-ins allow. Labels only (E16). Made pictures come
-// from an OpenAI key, never from a plan; live voice too, unless the ChatGPT sign-in opens it (Codex's check).
+// image generation and voice. Choices follow this Mac's sign-ins, and rows without choices report a status (E16).
+// Image generation needs an OpenAI key; live voice can also open with a ChatGPT sign-in (Codex's check).
 import type { GlyphName } from "./glyphs.ts";
 import type { ModelChoice, SetupState } from "./state.ts";
 
 export type RoleId = "think" | "limit" | "cloud" | "pictures" | "voice";
 /** One choice of a role. `off` says why it cannot be chosen now. */
 export type Choice = { id: string; label: string; off?: string };
+/** `value` is the selected choice ID, or a status label when there are no choices. */
 export type Role = { id: RoleId; glyph: GlyphName; label: string; value: string; choices: Choice[]; note?: string; warn?: string };
 
 const KEY = "Needs an OpenAI key";
@@ -53,8 +54,7 @@ export function rolesOf(s: SetupState, o: { otherBrain?: boolean; cloudAgent?: "
       choices: [{ id: "other", label: NAME[other], off: otherOff }, { id: "wait", label: "Wait" }] },
     { id: "cloud", glyph: "cloud", label: "Cloud", value: cloud, note: cloud === "claude" ? "One token for all" : s.openai ? "Key for all" : "Signs in on each",
       choices: [{ id: "claude", label: "Claude" }, { id: "chatgpt", label: "ChatGPT" }] },
-    { id: "pictures", glyph: "apps", label: "Pictures", value: s.openai ? "made" : "found",
-      choices: s.openai ? [{ id: "made", label: "Made and found" }] : [{ id: "found", label: "Found" }, { id: "made", label: "Made too", off: KEY }] },
+    { id: "pictures", glyph: "apps", label: "Image generation", value: s.openai ? "Available" : "Unavailable", choices: [] },
     { id: "voice", glyph: "wave", label: "Voice", value: liveOpen(s) ? s.ears : "local",
       choices: [{ id: "local", label: "On this Mac" }, { id: "live", label: "Live", ...(liveOpen(s) ? {} : { off: KEY }) }] },
   ];
