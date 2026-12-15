@@ -17,7 +17,7 @@ async function chat() {
   const current = tools();
   const offer = current.find(t => t.name === "offer_setup")!;
   return { s, tools, current, check: (kind: string, name?: string) => offer.handler({ kind, name }),
-    read: current.find(t => t.name === "read_app")!, guides: () => s.stage.history(thread).filter(b => b.setupGuide) };
+    guides: () => s.stage.history(thread).filter(b => b.setupGuide) };
 }
 
 const listing: CatalogEntry = { slug: "notion", name: "Notion", kind: "link", category: "notes" };
@@ -27,7 +27,6 @@ function worker(s: Services, catalog: CatalogEntry[] = [listing], connections: C
   return vi.spyOn(s.reach, "call").mockImplementation(async (_method, path) => {
     if (path.startsWith("/catalog?")) return { apps: catalog };
     if (path === "/connections") return { connections };
-    if (path === "/sources") return { sources: [{ source: "composio", connected: false, deliveries: 0, shown: null, triggers: [] }] };
     throw new Error("Unexpected request: " + path);
   });
 }
@@ -56,25 +55,46 @@ describe("setup offered in the owner's conversation", () => {
     expect(guides()).toHaveLength(0);
   });
 
-  it("offers discovery for an app outside the native catalog when Composio is unconfigured", async () => {
+  it("offers discovery for an app outside the native catalog", async () => {
     const { s, check, guides } = await chat();
     worker(s, []);
     expect(await check("app", "Slack")).toContain("Offered setup");
     expect(guides()[0].setupGuide?.steps.join(" ")).toContain("search for Slack");
     expect(guides()[0].text).toBe("Find a connection for Slack?");
+    expect(guides()[0].setupGuide?.steps.join(" ")).not.toContain("Composio");
   });
 
-  it("offers browser sign-in on a direct Gmail lookup without a connected app", async () => {
-    const { s, read, guides } = await chat();
+  it("offers browser sign-in when Gmail has no session", async () => {
+    const { s, check, guides } = await chat();
     const remote = worker(s, []);
-    vi.spyOn(s.sources, "actions").mockRejectedValue(new Error("No connected app"));
     vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [] });
-    expect(await read.handler({ app: "gmail", search: "fetch emails" })).toContain("Offered setup");
+    expect(await check("app", "Gmail")).toContain("Offered setup");
     expect(guides()[0].setupGuide).toEqual({
       target: { kind: "app", name: "mail.google.com" },
-      steps: ["In Apps, search for mail.google.com and choose Sign in. After signing in, return to Opal and select “I’ve already signed in”."],
+      steps: ["In Apps, search for mail.google.com and choose Sign in. After signing in, return to Opal and select “Save my sign in”."],
     });
     expect(remote).not.toHaveBeenCalled();
+  });
+
+  it("uses Calendar immediately after saving without consulting or suggesting Composio", async () => {
+    const { s, check, guides } = await chat();
+    const remote = worker(s);
+    const site = "calendar.google.com";
+    const view = vi.spyOn(s.logins, "view").mockResolvedValueOnce({ cloud: true, open: site, failed: null, logins: [] })
+      .mockResolvedValue({ cloud: true, open: null, failed: null, logins: [{ site, domains: ["google.com"], at: "2026-12-15T00:00:00.000Z" }] });
+    expect(await check("app", "Google Calendar")).toContain("in progress");
+    expect(await check("app", "Composio")).toContain("retired");
+    for (const name of ["Google Calendar", "calendar", "gcal", site, "google_calendar", "Google Calendar via Composio", "Google Calendar (Composio)"]) {
+      expect(await check("app", name)).toContain("Google Calendar is already connected through a saved website sign-in");
+    }
+    const heartbeat = await check("heartbeat", "Google Calendar");
+    expect(heartbeat).toContain("Heartbeat cannot use browser sign-ins");
+    expect(heartbeat).not.toContain("Composio");
+    expect(remote).not.toHaveBeenCalled();
+    expect(guides()).toHaveLength(0);
+    view.mockRejectedValue(new Error("offline"));
+    expect(await check("app", "Calendar")).toContain("Could not verify");
+    expect(guides()).toHaveLength(0);
   });
 
   it("uses a saved browser login without checking the app provider", async () => {
@@ -110,15 +130,15 @@ describe("setup offered in the owner's conversation", () => {
     const { s, check, guides } = await chat();
     const status = vi.spyOn(s.heartbeat.apps, "status");
     const workspace = s.personal.workspaceId;
-    status.mockResolvedValue({ workspace, available: true, apps: [{ app: "gmail", name: "Gmail", enabled: true }] });
-    expect(await check("heartbeat", "Gmail")).toContain("already checks");
+    status.mockResolvedValue({ workspace, available: true, apps: [{ app: "github", name: "GitHub", enabled: true }] });
+    expect(await check("heartbeat", "GitHub")).toContain("already checks");
     status.mockResolvedValue({ workspace, available: false, apps: [] });
-    expect(await check("heartbeat", "Gmail")).toContain("unavailable");
+    expect(await check("heartbeat", "GitHub")).toContain("unavailable");
     expect(guides()).toHaveLength(0);
-    status.mockResolvedValue({ workspace, available: true, apps: [{ app: "gmail", name: "Gmail", enabled: false }] });
+    status.mockResolvedValue({ workspace, available: true, apps: [{ app: "github", name: "GitHub", enabled: false }] });
     s.settings.heartbeat = false;
-    expect(await check("heartbeat", "Gmail")).toContain("Offered setup");
-    expect(guides()[0].setupGuide?.steps).toEqual(["In Helpers → Work, set Heartbeat to 15 min.", "In Helpers → Work → Heartbeat apps, enable Gmail."]);
+    expect(await check("heartbeat", "GitHub")).toContain("Offered setup");
+    expect(guides()[0].setupGuide?.steps).toEqual(["In Helpers → Work, set Heartbeat to 15 min.", "In Helpers → Work → Heartbeat apps, enable GitHub."]);
     expect(s.settings.heartbeat).toBe(false);
   });
 });

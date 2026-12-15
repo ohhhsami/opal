@@ -1,4 +1,4 @@
-// A run acting in the apps the owner signed in to (plan/43-app-actions.md), from Composio or Opal's own catalog
+// A run acting in the apps the owner signed in to (plan/43-app-actions.md), from Opal's catalog
 // (plan/58-connections.md). The Hub does the action; this decides whether the run may: the first read in an app
 // waits for a card whose yes covers the conversation for 2 hours, and every action that changes something waits too.
 import { ACTION_ID, type Approval, type SourceAction, type SourceApp } from "@egg/schema";

@@ -1,12 +1,11 @@
-// Writing one routine: its name, what it does, and what starts it. A time, records changing, a build, a webhook or
-// something happening in an app, as many as it needs; none means it runs when asked. Also what it was taught, and its dos and donts. Labels only (E16).
+// A routine can start on a schedule, a record change, a build or a webhook.
+// With none of those triggers it runs when asked. Labels only (E16).
 import { Icon } from "@egg/blocks";
 import type { LessonStep } from "@egg/schema";
 import { useState } from "react";
 import { del, post } from "../api.ts";
 import { toast } from "../state.ts";
 import type { RoutineView } from "./HatchlingRoutine.tsx";
-import { type AppDraft, appReady, AppTrigger, newAppDraft } from "./RoutineApp.tsx";
 import { Lines, TaughtSteps } from "./RoutineRules.tsx";
 
 type Repeat = "hourly" | "daily" | "weekdays" | "weekly" | "once";
@@ -15,7 +14,7 @@ type Draft =
   | { id?: string; kind: "records" }
   | { id?: string; kind: "build" }
   | { id?: string; kind: "webhook"; name: string }
-  | AppDraft;
+  | { id: string; kind: "app"; name: string };
 
 const REPEATS: [Repeat, string][] = [["hourly", "Every hour"], ["daily", "Every day"], ["weekdays", "Weekdays"], ["weekly", "Every week"], ["once", "Once"]];
 const DAYS: [string, string][] = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
@@ -44,7 +43,7 @@ function toEvery(d: Extract<Draft, { kind: "time" }>): string {
 function draftsOf(r: RoutineView | null): Draft[] {
   if (!r) return [fromEvery(undefined, "daily 09:00")];
   return r.when.map((t): Draft => (t.kind === "time" ? fromEvery(t.id, t.every ?? "daily 09:00") : t.kind === "webhook" ? { id: t.id, kind: "webhook", name: t.text.replace(/^Webhook: /, "") }
-    : t.kind === "app" ? { ...newAppDraft(), ...t.app, source: "composio", id: t.id } : { id: t.id, kind: t.kind }));
+    : t.kind === "app" ? { id: t.id, kind: t.kind, name: t.text } : { id: t.id, kind: t.kind }));
 }
 
 /** `taught` is a lesson just recorded, not saved yet: it takes the place of the one the routine has. */
@@ -59,7 +58,7 @@ export function RoutineEditor({ hatchling, routine, cloud, taught, done }: { hat
   const set = (i: number, patch: Partial<Draft>) => setWhen((w) => w.map((d, j) => (j === i ? ({ ...d, ...patch } as Draft) : d)));
   const add = (d: Draft) => setWhen((w) => (w.length >= 6 ? w : [...w, d]));
   const has = (kind: Draft["kind"]) => when.some((d) => d.kind === kind);
-  const ready = does.trim().length > 0 && when.every((d) => (d.kind === "webhook" ? d.name.trim() : d.kind !== "app" || appReady(d)));
+  const ready = does.trim().length > 0 && when.every((d) => d.kind !== "webhook" || d.name.trim());
   const act = (work: Promise<unknown>) => { setBusy(true); void work.then(() => done(true)).catch((e: Error) => toast(e.message)).finally(() => setBusy(false)); };
   const save = () => act(post(`/api/hatchlings/${hatchling}/routines`, {
     id: routine?.id, name: name.trim() || does.trim().split(/\s+/).slice(0, 3).join(" "), do: does, steps: routine?.steps, paused: routine?.paused, dos, donts, lesson: cloud ? lesson : undefined,
@@ -87,7 +86,7 @@ export function RoutineEditor({ hatchling, routine, cloud, taught, done }: { hat
             </>}
             {d.kind === "records" && <><Icon name="database" size={14} /><span>Its records change</span></>}
             {d.kind === "build" && <><Icon name="hammer" size={14} /><span>After each build</span></>}
-            {d.kind === "app" && <AppTrigger draft={d} change={(patch) => set(i, patch)} />}
+            {d.kind === "app" && <span className="egg-ink-3">{d.name}</span>}
             {d.kind === "webhook" && <><Icon name="link" size={14} /><input className="egg-input" value={d.name} placeholder="Webhook name" maxLength={40} onChange={(e) => set(i, { name: e.target.value })} /></>}
             <button type="button" className="egg-icon-button" aria-label="Remove" onClick={() => setWhen((w) => w.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button>
           </div>
@@ -98,7 +97,6 @@ export function RoutineEditor({ hatchling, routine, cloud, taught, done }: { hat
           {!has("records") && <button type="button" className="egg-button" onClick={() => add({ kind: "records" })}><Icon name="plus" size={13} />Records change</button>}
           {!has("build") && <button type="button" className="egg-button" onClick={() => add({ kind: "build" })}><Icon name="plus" size={13} />After a build</button>}
           {cloud && <button type="button" className="egg-button" onClick={() => add({ kind: "webhook", name: "" })}><Icon name="plus" size={13} />Webhook</button>}
-          {cloud && <button type="button" className="egg-button" onClick={() => add(newAppDraft())}><Icon name="plus" size={13} />An app</button>}
         </div>
       </div>
       <div className="rt-foot">

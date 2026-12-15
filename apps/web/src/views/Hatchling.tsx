@@ -6,7 +6,7 @@
 import { surfaceContext } from "../stage/screen.ts";
 import { focusProps } from "../focus.ts";
 import { Icon, QueuePoints, PressNote, StageGlyph, useEgg, usePressing } from "@egg/blocks";
-import { AGENT_PROVIDER, API_KEY, CLI_ACCOUNT, type CloudModel, STAGE_NAMES, VENDORS, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
+import { approvalLabel, AGENT_PROVIDER, API_KEY, CLI_ACCOUNT, type CloudModel, STAGE_NAMES, VENDORS, TIER_NAMES, TIERS, type Tier } from "@egg/schema";
 import type { ActivityEntry, Approval, CloudAgent, CloudState, LibraryFile } from "@egg/schema";
 import { type FormEvent, type WheelEvent, useEffect, useRef, useState } from "react";
 import { del, get, post } from "../api.ts";
@@ -201,8 +201,8 @@ function CloudAsk({ hatchling, name, a, done }: { hatchling: string; name: strin
   const k = usePressing();
   const allow = (decision: "once" | "always" | "deny") => k.press(decision, () => allowCloud(hatchling, a.id, decision).finally(done));
   return (
-    <div className="egg-proposal" {...focusProps("approval", a.id, a.action)}>
-      <div className="egg-proposal-main"><span className="egg-proposal-title">{a.action}</span><QueuePoints className="egg-ink-2" text={a.detail} /></div>
+    <div className="egg-proposal" {...focusProps("approval", a.id, approvalLabel(a.action))}>
+      <div className="egg-proposal-main"><span className="egg-proposal-title">{approvalLabel(a.action)}</span><QueuePoints className="egg-ink-2" text={a.detail} /></div>
       <CloudAnswers hatchling={hatchling} name={name} a={a} k={k} answer={allow} />
       <PressNote p={k} />
     </div>

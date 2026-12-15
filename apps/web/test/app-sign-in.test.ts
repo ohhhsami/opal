@@ -1,10 +1,10 @@
 import type { LoginsView } from "@egg/schema";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import { createServer } from "vite";
 import { expect, it } from "vitest";
 
-it("confirms website sign-in in the same dialog and marks the app in Apps and setup", async ({ skip }) => {
+async function withApps(skip: () => void, run: (tab: Page, url: string) => Promise<void>) {
   const browser = await chromium.launch({ channel: "chrome" }).catch((e: Error) => {
     if (!/executable doesn't exist|distribution .* is not found/i.test(e.message)) throw e;
     return null;
@@ -17,13 +17,21 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await server.listen(0);
     const tab = await browser.newPage({ viewport: { width: 1120, height: 680 } });
     tab.setDefaultTimeout(6000);
+    await run(tab, server.resolvedUrls!.local[0] + fixture);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+it("confirms website sign-in in the same dialog and marks the app in Apps and setup", async ({ skip }) => {
+  await withApps(skip, async (tab, url) => {
     const logins: LoginsView = { cloud: true, logins: [], open: null, failed: null };
     const site = "mail.google.com";
     let saves = 0;
     await tab.route("**/api/**", route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
-      if (path === "/api/sources") return route.fulfill({ json: { cloud: true, own: false, sources: [] } });
       if (path === "/api/connections") return route.fulfill({ json: { cloud: true, connections: [] } });
       if (path === "/api/connections/catalog") return route.fulfill({ json: { apps: [["Notion", "notes"], ["Todoist", "work"], ["Dropbox", "files"]].map(([name, category]) => ({ slug: name.toLowerCase(), name, category, kind: "link" })) } });
       if (path === "/api/logins/browser") {
@@ -38,14 +46,20 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
       return route.fulfill({ json: logins });
     });
 
-    await tab.goto(server.resolvedUrls!.local[0] + fixture, { timeout: 30000 });
+    await tab.goto(url, { timeout: 30000 });
     const dialog = tab.getByRole("dialog", { name: "Gmail" });
     const button = (name: string) => dialog.getByRole("button", { name, exact: true });
-    const confirm = button("I’ve already signed in");
+    const confirm = button("Save my sign in");
+    const checkLabel = async () => {
+      await confirm.waitFor();
+      const label = dialog.getByText("I’ve already signed in", { exact: true });
+      const top = await confirm.evaluate(el => el.getBoundingClientRect().top);
+      expect(await label.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(top);
+    };
     await tab.getByRole("button", { name: "Gmail Website", exact: true }).click();
     const original = await dialog.elementHandle();
     await button("Sign in").click();
-    await confirm.waitFor();
+    await checkLabel();
     expect(await original.evaluate(d => d.matches(":modal"))).toBe(true);
     expect(logins.open).toBe(site);
     await expect.poll(() => dialog.evaluate(d => {
@@ -76,7 +90,7 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await gmail.click();
     await button("Sign in again").click();
     await tab.setViewportSize({ width: 360, height: 600 });
-    await confirm.waitFor();
+    await checkLabel();
     await tab.reload({ timeout: 30000 });
     await confirm.waitFor();
     await button("Cancel").click();
@@ -87,8 +101,41 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await tab.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
     await tab.getByRole("button", { name: /Connected Gmail/ }).waitFor();
-  } finally {
-    await browser.close();
-    await server.close();
-  }
+  });
+});
+
+it("shows one saved Calendar and never requests provider setup or suggestions", async ({ skip }) => {
+  await withApps(skip, async (tab, url) => {
+    const unexpected: string[] = [];
+    await tab.route("**/api/**", route => {
+      const { pathname } = new URL(route.request().url());
+      switch (pathname) {
+        case "/api/connections": return route.fulfill({ json: { cloud: true, own: true, connections: [] } });
+        case "/api/connections/catalog": return route.fulfill({ json: { apps: [] } });
+        case "/api/logins": return route.fulfill({ json: { cloud: true, logins: [{ site: "calendar.google.com" }], open: null, failed: null } });
+        default: unexpected.push(pathname); return route.abort();
+      }
+    });
+    const button = (name: string) => tab.getByRole("button", { name, exact: true });
+    const connected = button("Connected Google Calendar Website");
+    const search = tab.getByRole("textbox", { name: "Search" });
+    await tab.goto(url, { timeout: 30000 });
+    await connected.waitFor();
+    expect(await tab.getByText(/Composio/i).count()).toBe(0);
+    for (const q of ["Google Calendar", "cal", "google_calendar"]) {
+      const loaded = tab.waitForResponse(r => r.url().endsWith("/catalog?q=" + encodeURIComponent(q)));
+      await search.fill(q);
+      await loaded;
+      await connected.waitFor();
+      expect(await tab.getByRole("button", { name: /Google Calendar/ }).count()).toBe(1);
+    }
+    await connected.click();
+    await button("Done").click();
+    await search.fill("Composio");
+    await tab.getByText("No matches").waitFor();
+    await button("Close").click();
+    await button("Connected Google Calendar").click();
+    await tab.getByRole("dialog", { name: "Google Calendar" }).getByRole("img", { name: "Connected" }).waitFor();
+    expect(unexpected).toEqual([]);
+  });
 });

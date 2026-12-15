@@ -6,7 +6,7 @@ import { admitCopy, isCopyHub } from "./copy.ts";
 import { helperObject } from "./whose.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, SOURCES, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceAppDetail, type SourceName, type SourceRan, type SourceState, type SourceWant, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceRan, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import { chooseMac, chosenMac, mayTake, pickMac, type MacSocket } from "./channels/macs.ts";
@@ -20,14 +20,10 @@ import { Links } from "./links/links.ts";
 import type { Wire } from "./links/relay.ts";
 import { getAgentByName } from "agents";
 import { getMeta, setMeta } from "./store/contacts.ts";
-import { sources } from "./sources/all.ts";
-import { AppActions } from "./sources/app-actions.ts";
-import { AppEvents } from "./sources/app-events.ts";
 import { Wallet } from "./wallet/wallet.ts";
 import { Logins } from "./logins/logins.ts";
 import { Connections } from "./connections/connections.ts";
 import { CATALOG } from "../catalog/index.ts";
-import { migrateSources } from "./store/sources.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
 import { deleteEntry, listEntries, migrateVault, putEntry, sealedFor, type VaultEntry } from "./store/vault.ts";
 import { open, seal } from "./vault-crypto.ts";
@@ -41,8 +37,6 @@ export class Hub extends DurableObject<Env> {
   #phone: Phone;
   /** Phone calls that are live, each with its socket: plan/40-calls.md. */
   #calls: Calls;
-  #apps: AppEvents;
-  #actions: AppActions;
   #wallet: Wallet;
   #logins: Logins;
   /** Apps from Opal's own catalog: plan/58-connections.md. */
@@ -127,16 +121,6 @@ export class Hub extends DurableObject<Env> {
       done: (card) => this.#phone.taken(card),
       now: () => Date.now(),
     });
-    const from = sources();
-    this.#apps = new AppEvents({
-      sql: this.#sql,
-      seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
-      open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
-      source: (name) => from[name],
-      fire: async (hatchling, trigger, event) => helper(hatchling)?.appEvent(trigger, event),
-      background: (work) => ctx.waitUntil(work),
-      now: () => new Date(),
-    });
     this.#connections = new Connections({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
@@ -145,7 +129,6 @@ export class Hub extends DurableObject<Env> {
       catalog: CATALOG,
       now: () => new Date(),
     });
-    this.#actions = new AppActions({ held: (name) => this.#apps.held(name), source: (name) => from[name], connections: this.#connections });
     this.#wallet = new Wallet({
       sql: this.#sql,
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
@@ -165,7 +148,6 @@ export class Hub extends DurableObject<Env> {
     migrateVault(this.#sql);
     migrateModelKeys(this.#sql);
     migrateChannels(this.#sql);
-    migrateSources(this.#sql);
     migrateLinks(this.#sql);
   }
 
@@ -205,7 +187,6 @@ export class Hub extends DurableObject<Env> {
   async leave(): Promise<boolean> {
     if (!this.#copy()) return false;
     for (const state of this.#phone.states().channels) if (state.bot) await this.#phone.remove(state.channel).catch(() => false);
-    for (const source of SOURCES) await this.#apps.remove(source).catch(() => false);
     for (const socket of this.ctx.getWebSockets()) socket.close(1000, "left");
     const account = getMeta(this.#sql, "copy.account");
     await this.ctx.storage.deleteAll();
@@ -326,26 +307,14 @@ export class Hub extends DurableObject<Env> {
     if (set === null || ms < set) await this.ctx.storage.setAlarm(ms);
   }
 
-  // Events in apps that start routines: plan/41-app-events.md. The key is sealed like a model key, and no hatchling can list or use it.
-
-  source(source: SourceName): SourceState { return this.#apps.state(source); }
-  sourceConnect(source: SourceName, fields: Record<string, string>, origin: string): Promise<SourceState> { return this.#apps.connect(source, fields, origin); }
-  sourceRemove(source: SourceName): Promise<boolean> { return this.#apps.remove(source); }
-  sourceApps(source: SourceName, search: string, all = false): Promise<SourceApp[]> { return this.#apps.apps(source, search, all); }
-  sourceApp(source: SourceName, app: string): Promise<SourceAppDetail> { return this.#apps.app(source, app); }
-  sourceLink(source: SourceName, app: string, back: string): Promise<string> { return this.#apps.link(source, app, back); }
-  sourceBack(source: SourceName, app: string): Promise<boolean> { return this.#apps.back(source, app); }
-  sourceHook(source: SourceName, hooked: Hooked): Promise<Answer | null> { return this.#apps.hook(source, hooked); }
-  /** A hatchling's object says what its file waits for now. An empty list when it is removed. */
-  sourceSync(hatchling: string, wants: SourceWant[]): Promise<void> { return this.#apps.sync(hatchling, wants); }
-
-  // Acting in those apps: plan/43-app-actions.md. Whether a run may is its own object's to decide.
-
-  /** With a source, that source's apps only (Settings); without, every app connected by any way. */
-  appsSignedIn(source?: SourceName, heartbeat = false): Promise<SourceApp[]> { return source ? this.#actions.signedIn(source, heartbeat) : this.#actions.all(); }
-  appActions(app: string, query: string, source: SourceName = "composio"): Promise<SourceAction[]> { return this.#actions.actions(source, app, query); }
-  appAction(action: string, source: SourceName = "composio"): Promise<SourceAction | null> { return this.#actions.action(source, action); }
-  appRun(action: SourceAction, args: Record<string, unknown>, source: SourceName = "composio", readApp?: string, stamp?: string): Promise<SourceRan> { return this.#actions.run(source, action, args, readApp, stamp); }
+  appsSignedIn(): SourceApp[] { return this.#connections.signedIn(); }
+  appActions(app: string, query: string): Promise<SourceAction[]> {
+    return this.#connections.actions(app, query.trim().slice(0, 120));
+  }
+  appAction(action: string): Promise<SourceAction | null> { return this.#connections.action(action); }
+  appRun(action: SourceAction, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
+    return this.#connections.run(action, args, readApp, stamp);
+  }
 
   // Apps from Opal's own catalog: plan/58-connections.md. A sign-in is opened only to call the app.
 

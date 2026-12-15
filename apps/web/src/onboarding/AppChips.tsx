@@ -5,7 +5,7 @@ import type { CatalogEntry } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { get } from "../api.ts";
 import { CATEGORY, ConnectedTick, Mark, type Picked } from "../views/AppDetail.tsx";
-import { PERSONAL_APPS } from "../views/personal-apps.ts";
+import { PERSONAL_APPS, personalConnection } from "../views/personal-apps.ts";
 import { useApps } from "../views/useApps.ts";
 import "../views/apps.css";
 
@@ -25,7 +25,7 @@ export function AppChips({ onOpen }: { onOpen: (picked?: Picked) => void }) {
       {PERSONAL_APPS.map((app) => (
         <button key={app.site} type="button" className="onb-app"
           onClick={() => onOpen({ kind: "personal", app })}>
-          {on.has(app.site) ? <ConnectedTick /> : <Mark icon={app.icon} tone={app.tone} size={20} />}
+          {personalConnection(app, apps.items) ? <ConnectedTick /> : <Mark icon={app.icon} tone={app.tone} size={20} />}
           {app.name}
         </button>
       ))}

@@ -1,12 +1,13 @@
 import type { Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
 import { voiceCue } from "./cue.ts";
-import { heardLine } from "./turn.ts";
+import { heardLine, hostedTurn } from "./turn.ts";
 import { voiceTopic } from "./topic.ts";
 import { createVoiceSession } from "./session.ts";
 import { codexVoicePoll, codexVoiceText, stopCodexVoice, type Said, type ToolAnswer } from "./codex-voice.ts";
 
 export function voiceRoutes(r: Router, s: () => Services): void {
+  r.post("/api/thinker", async c => hostedTurn(s(), await c.body()));
   r.post("/api/voice/cue", async c => {
     const { text, previous } = await c.body();
     if (typeof text !== "string") return { cue: null };

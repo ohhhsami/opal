@@ -24,7 +24,7 @@ async function world(keys: Keys) {
     calls.push({ session: new Headers(init.headers).get(SESSION_HEADER), method: init.method ?? "GET", url, bearer: String((init.headers as Record<string, string>)?.authorization ?? "").replace("Bearer ", ""), body: init.body ? JSON.parse(String(init.body)) : null });
     const body = path === "/logins" ? { logins: [{ site: "shop.example" }] } : path === "/wallet" ? { cards: [], payments: [] } : path === "/channels" ? { channels: [{ channel: "telegram", bot: "@opal_bot", paired: false, code: "1234", codeExpiresAt: null, link: null }, { channel: "email", bot: null, paired: false, code: null, codeExpiresAt: null, link: null }], main: null }
       : path === "/connections" ? { connections: [] } : path === "/catalog" ? { apps: [] }
-      : path === "/people" ? { owner: "", contacts: [], waiting: [], recent: [], sentToday: 0 } : path === "/sources" ? { sources: [{ source: "composio", connected: true, shown: "ak_…", deliveries: 0, triggers: [] }] } : { ok: true, receipts: [] };
+      : path === "/people" ? { owner: "", contacts: [], waiting: [], recent: [], sentToday: 0 } : { ok: true, receipts: [] };
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
   }) as unknown as typeof fetch;
   const s = new Services(egg, { driver: new FakeDriver([{ say: "ok" }]), settings: base, keys, fetcher });
@@ -49,8 +49,6 @@ describe("with no cloud of one's own", () => {
     expect(phone.channels.map((c) => c.channel)).toEqual(["telegram", "slack", "teams", "google-chat", "line", "sms"]);
     expect(s.keys.copyKey).toMatch(COPY_KEY);
     expect(phone.channels[0]!.hook).toBe(`${SHARED}/c/${await copyId(s.keys.copyKey!)}/channel/telegram`);
-    expect(await s.sources.status()).toEqual({ cloud: true, own: false, sources: [{ source: "composio", connected: false, shown: null, deliveries: 0, triggers: [] }] });
-    await expect(s.sources.signedIn("composio")).rejects.toThrow("Add the key first");
     expect(await s.phone.people.state()).toMatchObject({ contacts: [], waiting: [] });
     expect(await s.phone.people.ask(s.egg.definition.hatchlings.h_first!, "Ana", "hello")).toEqual({ ok: false, error: "No channel is connected." });
     expect(calls).toEqual([]);
@@ -71,18 +69,11 @@ describe("with no cloud of one's own", () => {
     expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname}`)).toEqual(["GET /people", "GET /people/receipts"]);
   });
 
-  it("keeps the apps' key there too", async () => {
-    const { s, calls } = await world({ networkUrl: SHARED });
-    expect((await s.sources.connect("composio", { key: "ak_test" })).sources[0]).toMatchObject({ connected: true });
-    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`PUT ${SHARED}/sources/composio`, `GET ${SHARED}/sources`]);
-    expect(calls[0]!.bearer).toBe(s.keys.copyKey);
-  });
-
   it("connects apps from Opal's catalog there too, and lists none before something is kept", async () => {
     const { s, calls } = await world({ networkUrl: SHARED });
     const r = new Router();
     connectionRoutes(r, () => s);
-    expect((await ask(r, "GET", "/api/connections")).json).toEqual({ cloud: true, connections: [] });
+    expect((await ask(r, "GET", "/api/connections")).json).toEqual({ cloud: true, own: false, connections: [] });
     expect(calls).toEqual([]);
     expect((await ask(r, "GET", "/api/connections/catalog?q=lin")).status).toBe(200);
     expect(s.reach.begun).toBe(false);
@@ -122,7 +113,7 @@ describe("with no cloud of one's own", () => {
     expect((await ask(r, "GET", "/api/wallet")).json.shared).toBe(true);
     await ask(r, "DELETE", "/api/logins/shop.example");
     await s.phone.callLog.refresh();
-    await s.sources.status();
+    expect((await ask(r, "GET", "/api/connections")).json).toMatchObject({ cloud: true, own: false });
     await s.phone.status();
     expect(calls.map(c => new URL(c.url).pathname)).toContain("/logins/shop.example");
     expect(calls.every(c => c.session === "ses_ana" && c.bearer === s.keys.copyKey)).toBe(true);
@@ -154,7 +145,6 @@ describe("with no cloud of one's own", () => {
     const { s, calls } = await world({});
     expect(s.reach).toMatchObject({ connected: false, begun: false });
     expect(await s.phone.status()).toMatchObject({ cloud: false, channels: [] });
-    expect(await s.sources.status()).toEqual({ cloud: false, own: false, sources: [] });
     expect(calls).toEqual([]);
   });
 });

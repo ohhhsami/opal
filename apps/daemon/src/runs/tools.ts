@@ -33,12 +33,10 @@ import { elsewhereTool } from "./elsewhere.ts";
 import { rememberTool } from "../memory/remember-tool.ts";
 import { callTool } from "../cloud/call-log.ts";
 import { messageTool } from "../cloud/people.ts";
-import { appsTool } from "../cloud/sources.ts";
 import { cardsProblem } from "../cloud/wallet.ts";
 import { fileTools } from "./file-tools.ts";
 import { personalTools } from "../personal/view-tools.ts";
 import { setupOffers } from "./setup-offer.ts";
-import { readAppTool } from "./read-app.ts";
 import { appTool } from "./app-tool.ts";
 import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
 
@@ -54,7 +52,7 @@ const NOT_WHEN_MAKING = new Set(["bus", "delegate", "helpers", "grow", "merge", 
 /** How a routine's triggers are written, for the tools that take them. */
 const queueCopy = z.string().trim().min(1).max(600).describe("Owner-facing queue summary. Use one simple English sentence per line. Number steps in order. Use bullets for independent facts. Omit private implementation instructions.").optional();
 
-const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud helpers only) | {kind:"build"} | {kind:"app",app,event,settings?} (something happening in an app the user connected; cloud helpers only; names from the apps tool)`;
+const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"weekly mon HH:MM"|"once YYYY-MM-DD HH:MM"} | {kind:"records",collections?:["c_…"]} | {kind:"webhook",name} (cloud helpers only) | {kind:"build"}`;
 
 const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
 
@@ -318,7 +316,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     },
     {
       name: "routine", label: (a) => (a.remove ? "removing a routine" : "setting up a routine"),
-      description: `Adds, changes or removes one routine: a job a helper does on its own. Use it when the user asks the assistant to do a job regularly, at a time, once later, when records change, after a build, on a webhook, or when something happens in an app (new mail, a calendar event, a new issue: look the app and event up with apps first). Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another helper's routine; without it, your own." : "Only your own routines."} Each routine shows in the helper's Routines tab.`,
+      description: `Adds, changes or removes one routine: a job a helper does on its own. Use it when the user asks the assistant to do a job regularly, at a time, once later, when records change, after a build, or on a webhook. Pass {name, do, steps?, dos?, donts?, when:[${TRIGGERS}]} to add one; add id to change one; dos and donts are short rules the user gave for it: what it must always do, what it must never do; {id, remove:true} to remove one. "when" empty means only when asked. ${h.kind === "first" ? "Pass hatchling to set another helper's routine; without it, your own." : "Only your own routines."} Each routine shows in the helper's Routines tab.`,
       shape: {
         hatchling: z.string().optional(), id: z.string().optional(), remove: z.boolean().optional(),
         name: z.string().max(40).optional(), do: z.string().max(1000).optional(), steps: z.array(z.string().max(80)).max(8).optional(),
@@ -332,10 +330,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
           if (a.remove) { await removeRoutine(s, target, String(a.id ?? ""), h.id); return "Removed."; }
           const saved = await saveRoutine(s, target, { id: a.id as string | undefined, name: String(a.name ?? ""), do: String(a.do ?? ""), steps: a.steps as string[] | undefined, dos: a.dos as string[] | undefined, donts: a.donts as string[] | undefined, when: (a.when ?? []) as RoutineInput["when"], paused: a.paused as boolean | undefined }, h.id);
           const r = routinesOf(saved).find((x) => x.name === String(a.name ?? "").trim().slice(0, 40)) ?? routinesOf(saved).at(-1)!;
-          // An app nobody signed in to yet does not fail the routine: the user is shown where to connect it.
-          const unconnected = r.when.some((t) => t.kind === "app") ? await s.sources.askToConnect(saved, r).catch(() => []) : [];
-          const connect = unconnected.length ? ` ${unconnected.join(" and ")} ${unconnected.length > 1 ? "are" : "is"} not connected yet: the user now sees Connect on this routine. Say so in one sentence. It starts by itself once they connect. Do not wait.` : "";
-          return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.${connect}`;
+          return `Saved ${r.id}: ${r.when.map((t) => triggerText(t, (c) => egg.definition.collections[c]?.name ?? c)).join(", ") || "when asked"}.`;
         } catch (e) { return `Not saved: ${(e as Error).message}`; }
       },
     },
@@ -416,10 +411,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     ...(s.reach.begun ? [messageTool(s, h, run.id)] : []),
     // Only once a phone is paired for calls: plan/40-calls.md.
     ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
-    // Apps whose events can start a routine (plan/41-app-events.md).
-    ...(s.reach.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.
-    ...(h.kind === "first" && ownerChat && (s.reach.begun || setup) ? [results.page(readAppTool(s.sources, setup?.app))] : []),
     appTool(s, run),
     // Past what a brief lists with jobs, the others are found by job (plan/06-hatchlings-and-bus.md).
     ...(others.length > INLINE_ROSTER ? [helpersTool(() => egg.definition, h, nameOf)] : []),

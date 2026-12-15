@@ -53,7 +53,7 @@ export function appTool(s: Services, run: RunContext): EggTool {
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
       if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(routePath))) return "You hand data work to a helper: delegate it.";
-      if (s.settings.delegateOnly && APPS.test(routePath)) return "For a Gmail or Google Calendar lookup, use read_app directly. For a change or another app, delegate it.";
+      if (s.settings.delegateOnly && APPS.test(routePath)) return "Check access with offer_setup (kind app). For a saved website login, delegate site_open to a cloud helper. For a change or another app, delegate it.";
       let res: Response;
       try {
         res = await fetch(api.base + path, {

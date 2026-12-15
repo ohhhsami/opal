@@ -68,3 +68,8 @@ export function sessionFor(state: LoginSession, domains: readonly string[]): Log
 
 /** The action on the approval card. Answered once or not at all, like a payment. */
 export const loginAction = (site: string): string => `Sign in to ${site.slice(0, 60)}`;
+
+/** Keep the stored approval action stable. The owner is authorizing use of a saved session (E9, E16). */
+export function approvalLabel(action: string): string {
+  return action.replace(/^Sign in to ([a-z0-9.-]+)$/, "Use saved sign-in for $1");
+}

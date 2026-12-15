@@ -9,7 +9,6 @@ import { CATALOG } from "../catalog/index.ts";
 import { Connections, ranOf, RAN_MAX, toolAction } from "../src/connections/connections.ts";
 import { LEGACY, McpClient, messageOf, MODERN } from "../src/connections/mcp-client.ts";
 import { challengeOf, challengeParam, discover } from "../src/connections/oauth.ts";
-import { AppActions } from "../src/sources/app-actions.ts";
 import { memoryDb } from "./db.ts";
 
 const NOW = new Date("2026-12-09T10:00:00Z");
@@ -261,16 +260,12 @@ describe("using a connected app", () => {
     expect(o.w.seen.filter((x) => x.headers["mcp-protocol-version"] === MODERN)).toHaveLength(1);
   });
 
-  it("stands beside Composio: the catalog's apps first, routed by the dot in an action", async () => {
+  it("resolves actions exclusively through the connected catalog app", async () => {
     const o = connections();
     await o.signIn();
-    const composio = { signedIn: async () => ["gmail", "tracker"], app: async (_c: unknown, slug: string) => ({ app: slug, name: slug === "gmail" ? "Gmail" : "Tracker (Composio)", logo: null }) };
-    const actions = new AppActions({ held: async () => ({ creds: { key: "k" }, user: "u" }), source: () => composio as never, connections: o.c });
-    expect(await actions.all()).toEqual([{ app: "tracker", name: "Tracker", logo: null }, { app: "gmail", name: "Gmail", logo: null }]);
-    expect((await actions.actions("composio", "tracker", "list")).map((a) => a.action)).toEqual(["tracker.list_issues"]);
-    const a = (await actions.action("composio", "tracker.list_issues")) as SourceAction;
-    expect(await actions.run("composio", a, { team: "x" })).toEqual({ ok: true, data: 'ran list_issues {"team":"x"}' });
-    const none = new AppActions({ held: async () => null, source: () => composio as never, connections: o.c });
-    expect(await none.all()).toEqual([{ app: "tracker", name: "Tracker", logo: null }]);
+    expect(o.c.signedIn()).toEqual([{ app: "tracker", name: "Tracker", logo: null }]);
+    expect(await o.c.action("GMAIL_SEND_EMAIL")).toBeNull();
+    const a = await o.c.action("tracker.list_issues") as SourceAction;
+    expect(await o.c.run(a, { team: "x" })).toEqual({ ok: true, data: 'ran list_issues {"team":"x"}' });
   });
 });

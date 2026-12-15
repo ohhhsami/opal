@@ -70,25 +70,18 @@ export function withRoutines(h: Hatchling, routines: Routine[]): Hatchling {
 
 /** Does anything start this hatchling on its own? */
 export function runsOnItsOwn(h: Hatchling): boolean {
-  return routinesOf(h).some((r) => !r.paused && r.when.length > 0);
+  return routinesOf(h).some((r) => !r.paused && r.when.some(t => t.kind !== "app"));
+}
+
+/** Never re-enable a retired trigger on a worker that has not been updated yet. */
+export function withoutAppTriggers(h: Hatchling): Hatchling {
+  if (!h.routines?.some(r => r.when.some(t => t.kind === "app"))) return h;
+  return { ...h, routines: h.routines.map(r => ({ ...r, when: r.when.filter(t => t.kind !== "app") })) };
 }
 
 /** The webhook trigger with this id, and the routine it starts. */
 export function webhookOf(h: Hatchling, id: string): { routine: Routine; trigger: Extract<Trigger, { kind: "webhook" }> } | null {
   for (const routine of routinesOf(h)) for (const t of routine.when) if (t.kind === "webhook" && t.id === id) return { routine, trigger: t };
-  return null;
-}
-
-export type AppTrigger = Extract<Trigger, { kind: "app" }>;
-
-/** Every app event this hatchling waits for. A paused routine waits for none. */
-export function appTriggersOf(h: Hatchling): AppTrigger[] {
-  return routinesOf(h).flatMap((r) => (r.paused ? [] : r.when.filter((t): t is AppTrigger => t.kind === "app")));
-}
-
-/** The app trigger with this id, and the routine it starts. */
-export function appTriggerOf(h: Hatchling, id: string): { routine: Routine; trigger: AppTrigger } | null {
-  for (const routine of routinesOf(h)) for (const t of routine.when) if (t.kind === "app" && t.id === id) return { routine, trigger: t };
   return null;
 }
 
@@ -107,7 +100,7 @@ export function triggerText(t: Trigger | Watch, collectionName: (id: string) => 
     case "records": return `${t.collections.map(collectionName).join(", ") || "Its records"} change`;
     case "webhook": return `Webhook: ${t.name}`;
     case "build": return "After each build";
-    case "app": return t.name;
+    case "app": return t.name + " (inactive)";
   }
 }
 

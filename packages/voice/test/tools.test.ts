@@ -117,10 +117,13 @@ describe("session config", () => {
     expect(session.instructions).toContain("Pip");
     expect(session.instructions).toContain("16 words");
     expect(session.instructions).toContain("ask_user");
+    expect(session.instructions).toContain("at most once per user turn");
+    expect(session.instructions).toContain("Saved website sign-ins count as connected");
+    expect(session.instructions).not.toContain("say it is under way");
     expect(session.instructions).toContain("bakery");
     expect(session.instructions.length).toBeLessThan(1500);
     expect(session.delegation).toMatchObject({ type: "responses", responses: { model: "gpt-6-luna", tools: PAGE_TOOLS, tool_choice: "auto" } });
-    expect("responses" in session.delegation && session.delegation.responses.instructions).toContain("ask_thinker");
+    expect("responses" in session.delegation && session.delegation.responses.instructions).toContain("After a successful ask_thinker, stop silently");
     expect("input" in session).toBe(false);
     expect("audio" in session).toBe(false);
     expect(JSON.parse(JSON.stringify(session))).toEqual(session);

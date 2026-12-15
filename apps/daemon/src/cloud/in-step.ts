@@ -1,7 +1,7 @@
 // Keeps each cloud half in step with the egg (plan/09-cloud-halves.md): it hears the owner's decision on what it
 // proposed, it is sent the egg again shortly after the egg changes, and a hatchling that is let go, or undone,
 // has its computer stopped and its clock paused. Its computer and workspace stay, so an undo brings it back whole.
-import { type Hatchling, type Proposal, routinesOf, scopeAllows, withRoutines } from "@egg/schema";
+import { type Hatchling, type Proposal, routinesOf, scopeAllows, withoutAppTriggers, withRoutines } from "@egg/schema";
 import type { Services } from "../services.ts";
 
 const SETTLE_MS = 60_000;
@@ -62,7 +62,7 @@ export class InStep {
       await this.s.cloud.call("POST", `/h/${id}/stop`).catch(() => undefined);
       // Gone only once the cloud has been told: one that could not be reached is told the next time, or it
       // would go on running its routines there with nobody here to hear them.
-      const told = await this.s.cloud.call("POST", `/h/${id}/provision`, { hatchling: paused(last.h), egg: this.s.egg.name }).then(() => true, () => false);
+      const told = await this.s.cloud.call("POST", `/h/${id}/provision`, { hatchling: withoutAppTriggers(paused(last.h)), egg: this.s.egg.name }).then(() => true, () => false);
       if (told) known[id] = { h: last.h, gone: true };
     }
     for (const h of Object.values(now)) {

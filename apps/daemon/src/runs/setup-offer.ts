@@ -1,4 +1,4 @@
-import { CHANNEL_INFO, CHANNELS, type SetupTarget } from "@egg/schema";
+import { personalWebsite, CHANNEL_INFO, CHANNELS, type SetupTarget } from "@egg/schema";
 import { accountStep, appSetup, cloudStep, short, siteSetup, type Guide, type Resolution } from "./setup-app.ts";
 import { z } from "zod";
 import { computer } from "../computer/here.ts";
@@ -33,6 +33,12 @@ async function heartbeatSetup(s: Services, name: string): Promise<Resolution> {
   const enable = "In Helpers → Work, set Heartbeat to 15 min.";
   if (!name) return on ? "Heartbeat is already on. For checks in a specific app, pass its name." : guide("Turn on Heartbeat?", { kind: "heartbeat" }, enable);
   const app = short(name);
+  const personal = personalWebsite(name);
+  if (personal) {
+    const website = await siteSetup(s, personal.site);
+    const access = typeof website === "string" ? website + " " : "";
+    return access + "Heartbeat cannot use browser sign-ins for automatic checks. Offer a one-time lookup instead.";
+  }
   if (!isHeartbeatApp(app)) return "Heartbeat has no reader for this app.";
   const status = await s.heartbeat.apps.status();
   if (!status.available) return "The app connection status is unavailable. Try again later.";
@@ -40,7 +46,7 @@ async function heartbeatSetup(s: Services, name: string): Promise<Resolution> {
   const label = heartbeatAppNames[app];
   const allow = `In Helpers → Work → Heartbeat apps, enable ${label}.`;
   if (!row) {
-    const connection = await appSetup(s, label, true);
+    const connection = await appSetup(s, label);
     if (typeof connection === "string") return connection;
     return { ...connection, steps: [...connection.steps, ...(!on ? [enable] : []), allow] };
   }
@@ -83,11 +89,7 @@ export function setupContext(s: Services, tools: EggTool[]): string {
 
 export function setupOffers(s: Services, run: RunContext) {
   let shown = false;
-  const check = async (kind: Kind, name: string) => {
-    let result: Resolution;
-    try { result = await resolveSetup(s, kind, name); }
-    catch { return "Could not verify setup status. Try again later."; }
-    if (typeof result === "string") return result;
+  const show = (result: Guide) => {
     if (!shown) {
       shown = true;
       s.stage.bubble("hatchling", result.title, {
@@ -98,11 +100,17 @@ export function setupOffers(s: Services, run: RunContext) {
     }
     return "A setup guide is already in this turn.";
   };
+  const check = async (kind: Kind, name: string) => {
+    let result: Resolution;
+    try { result = await resolveSetup(s, kind, name); }
+    catch { return "Could not verify setup status. Try again later."; }
+    return typeof result === "string" ? result : show(result);
+  };
   const tool: EggTool = {
     name: "offer_setup", label: () => "checking setup",
-    description: "When an app, Opal chat channel or feature would directly help the owner's current request, check its real setup and offer the missing steps. Pass the app or channel name. For periodic app checks use kind heartbeat and the app name. Use site for a website login by hostname, cloud for a helper’s cloud computer, computer to use apps on this Mac, and polish for periodic page layout review. Already configured or unavailable capabilities produce no offer. Answer what you can now.",
+    description: "When an app, Opal chat channel or feature would directly help the owner's current request, check its real setup and offer the missing steps. Pass the app or channel name. Use only the app name. Use kind app for current connection status, including saved website sign-ins. Check again after the owner signs in. For periodic app checks use kind heartbeat and the app name. Use site for a website login by hostname, cloud for a helper’s cloud computer, computer to use apps on this Mac, and polish for periodic page layout review. Already configured or unavailable capabilities produce no offer. Answer what you can now.",
     shape: { kind: z.enum(kinds), name: z.string().trim().min(1).max(60).optional() },
     handler: async args => check(z.enum(kinds).parse(args.kind), String(args.name ?? "").trim().slice(0, 60)),
   };
-  return { tool, app: (name: string) => check("app", name) };
+  return { tool };
 }

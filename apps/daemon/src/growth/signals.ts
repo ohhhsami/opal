@@ -113,7 +113,7 @@ export function hatchlingEvidence(egg: Egg, id: string, comments: string[]): Evi
     name: h.name ?? (first ? "Opal" : "Helper"), job: h.job, first,
     numbers: {
       runs: runs.length, done, failed, accepted, declined, talks: said.n, days, wide: h.scope.definition ? 1 : 0,
-      scheduled: routines.filter((r) => !r.paused && r.when.length > 0).length,
+      scheduled: routines.filter((r) => !r.paused && r.when.some(t => t.kind !== "app")).length,
       // What it can work with: something to read, and a computer of its own or the internet.
       reach: 0.4 + (h.scope.read.length || h.scope.definition ? 0.3 : 0) + (h.runs === "cloud+local" || h.scope.internet ? 0.3 : 0),
       // What it has been told: notes kept for it, and a routine that says what to do.

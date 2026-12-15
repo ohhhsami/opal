@@ -1,6 +1,6 @@
 import { fileDelivery } from "../personal/filing.ts";
 import { accessForPrompt, cloudModel, missingModel } from "./model-access.ts";
-import { assistantName, modelAccessPrompt, MODEL_CREDENTIALS, SESSION_HEADER, cloudAuto, expectedResult } from "@egg/schema";
+import { assistantName, withoutAppTriggers, modelAccessPrompt, MODEL_CREDENTIALS, SESSION_HEADER, cloudAuto, expectedResult } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
@@ -180,7 +180,7 @@ export class LocalHalf {
     // What it may change, it is shown as it is now, so a proposal edits the real file and not a guess.
     // Opal's half answers the phone: it gets the collections the owner ticked, and no more.
     if (h.kind !== "first") Object.assign(definition, editable(h, def, egg.store.files));
-    return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: h, sentAt: new Date().toISOString() };
+    return { commit: egg.store.commit, definition, extract, notes: def.notes[h.id] ?? "", hatchling: withoutAppTriggers(h), sentAt: new Date().toISOString() };
   }
 
   /**
@@ -211,7 +211,7 @@ export class LocalHalf {
     const choice = h.kind === "first" ? undefined : cloudModel(this.s.settings, this.s.keys);
     const agent = choice?.agent ?? this.agent;
     const result = await this.call<{ created?: boolean; state?: CloudState }>("POST", `/h/${h.id}/provision`,
-      { hatchling: h, egg: this.s.egg.name, ...(budgetOn(this.s.settings) ? { budget: true } : {}), ...(agent ? { agent } : {}) },
+      { hatchling: withoutAppTriggers(h), egg: this.s.egg.name, ...(budgetOn(this.s.settings) ? { budget: true } : {}), ...(agent ? { agent } : {}) },
       { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(choice ? { "x-egg-model-access": choice.access } : {}) });
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
     if (h.kind !== "first" && result?.created && result.state?.machine && missingModel(result.state.machine, choice))

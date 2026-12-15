@@ -1,6 +1,6 @@
 import { heartbeatRows, type ConnectionsState } from "@egg/schema";
 import type { Services } from "../services.ts";
-import { appFacts, rankAppFact, type AppFact } from "./heartbeat-app-facts.ts";
+import { githubFacts, rankAppFact, type AppFact } from "./heartbeat-app-facts.ts";
 
 type CatalogApp = "github" | "linear";
 
@@ -53,5 +53,5 @@ export async function catalogHeartbeatFacts(s: Services, app: CatalogApp, now: D
     : { assignee: "me", state: "started", includeArchived: false, limit: 8, orderBy: "updatedAt" };
   const result = await s.sources.run(action, args, app, stamp);
   if (!result.ok || !active()) return [];
-  return app === "github" ? appFacts("github", result.data, now, priorities) : linearFacts(result.data, now, priorities);
+  return app === "github" ? githubFacts(result.data, priorities) : linearFacts(result.data, now, priorities);
 }

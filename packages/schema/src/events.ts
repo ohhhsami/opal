@@ -289,7 +289,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "data"; batch: number; actor: string; upserts: EggRecord[]; removed: string[] }
   | { type: "definition"; commit: string | null; reason: string }
   /** `beside` marks a run that a hatchling started beside the one it was already in. */
-  | { type: "run"; thread?: string; source?: ChatSource; run: string; hatchling: string; event: RunEvent; beside?: boolean; voiceTurn?: string; conversational?: boolean }
+  | { type: "run"; thread?: string; source?: ChatSource; run: string; hatchling: string; event: RunEvent; beside?: boolean; hosted?: boolean; voiceTurn?: string; conversational?: boolean }
   | { type: "voice.heard"; bubble: string; talk?: string; line: import("./local-voice.ts").PlayedVoiceLine }
   | { type: "voice.question"; turn: string; question: string }
   | { type: "bubble"; bubble: Bubble }
@@ -316,8 +316,6 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "calls"; calls: ChannelCall[] }
   /** The cloud run could not start without a model credential; open the named CLI login or API key field. */
   | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent; access?: "subscription" | "key"; message?: string }
-  /** A routine waits for an app the owner has not signed in to: show them that hatchling's routines, where Connect is. */
-  | { type: "connect-app"; hatchling: string; source: string; app: string; name: string }
   /** Which hatchlings' computers in the cloud are at work now. */
   | { type: "computers"; hatchlings: string[] }
   /** The whiteboard has new lines written: ask for the room again. */

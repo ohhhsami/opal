@@ -49,33 +49,27 @@ describe("the app tool", () => {
 });
 
 describe("Opal in the owner's apps", () => {
-  it("reads Gmail and Calendar from an owner turn through the connector with delegation on", async () => {
-    const { s, d } = await daemon();
+  it("has no direct Google or app event tools, setup endpoints or provider actions", async () => {
+    const { s, d, tool } = await daemon();
     try {
-      s.settings.delegateOnly = true;
       s.keys.cloudUrl = "https://cloud.test";
       s.keys.cloudToken = "test";
-      const tools = (origin: RunContext["origin"]) => eggTools(s, { id: "lookup", origin, hatchling: first(s.egg), tree: null });
-      const read = tools("chat").find(t => t.name === "read_app")!;
-      expect(tools("schedule").some(t => t.name === "read_app")).toBe(false);
-      const run = vi.spyOn(s.sources, "run").mockResolvedValue({ ok: true, data: "lookup result" });
-      const computer = vi.spyOn(s.cloud, "runNow");
-      for (const [app, action] of [["gmail","GMAIL_FETCH_EMAILS"], ["googlecalendar","GOOGLECALENDAR_EVENTS_LIST"]] as const) {
-        const info = { action, app, appName: app, name: "List", does: "Read", args: [], reads: true };
-        vi.spyOn(s.sources, "actions").mockResolvedValue([info, { ...info, action: "WRITE", reads: false }]);
-        expect(await read.handler({app, search:"list"})).toContain(action);
-        expect(await read.handler({app, action:"WRITE"})).toContain("Choose a read action");
-        expect(await read.handler({app, action, args:{}})).toBe("lookup result");
+      const tools = eggTools(s, { id: "lookup", origin: "chat", hatchling: first(s.egg), tree: null });
+      expect(tools.some(t => t.name === "read_app" || t.name === "apps")).toBe(false);
+      s.settings.delegateOnly = false;
+      const remote = vi.spyOn(s.reach, "call");
+      for (const path of ["/api/sources", "/api/sources/composio/apps"]) {
+        expect(await tool("chat")!.handler({ method: "GET", path })).toMatch(/^404/);
       }
-      expect(run).toHaveBeenCalledTimes(2);
-      expect(computer).not.toHaveBeenCalled();
+      expect(await tool("chat")!.handler({ method: "POST", path: "/api/apps/run", body: { action: "GMAIL_SEND_EMAIL" } })).toMatch(/^400/);
+      expect(remote).not.toHaveBeenCalled();
     } finally { await d.close(); }
   });
 
   it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
     const { s, d, tool } = await daemon();
     try {
-      const run = { method: "POST" as const, path: "/api/apps/run", body: { action: "GMAIL_SEND_EMAIL", args: { to: "a@b.c" } } };
+      const run = { method: "POST" as const, path: "/api/apps/run", body: { action: "tracker.create_issue", args: { to: "a@b.c" } } };
       s.settings.delegateOnly = true;
       expect(await tool("chat")!.handler(run)).toMatch(/delegate it/);
       s.settings.delegateOnly = false;

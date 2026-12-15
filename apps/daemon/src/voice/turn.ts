@@ -43,3 +43,20 @@ export function heardLine(s: Services, id: string): void {
      RETURNING id, json_extract(json,'$.talk') AS talk`, receipt, id);
   if (updated) s.egg.stream.emit({ type: "voice.heard", bubble: updated.id, talk: updated.talk ?? undefined, line: JSON.parse(receipt) });
 }
+
+/** The live voice already owns the transcript. Hand work over without a second user bubble. */
+export async function hostedTurn(s: Services, b: { task: string; screen?: string; refs?: string[]; hatchling?: string; goal?: boolean }) {
+  const hatchling = b.hatchling && s.egg.definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
+  const before = new Set(s.runs.running(hatchling).map((r) => r.id));
+  const context = [
+    "The live voice handles acknowledgment. Use tools without announcing them. Reply directly with the result, a necessary question or a problem. For app setup, check offer_setup before recommending a connection.",
+    typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "",
+    b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  await s.turn(b.task, hatchling, context, undefined, true, [], b.goal === true);
+  await new Promise((res) => setTimeout(res, 50));
+  return {
+    operation: s.runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null,
+    instruction: "Stop silently. The reply is delivered separately. Do not retry or announce progress.",
+  };
+}

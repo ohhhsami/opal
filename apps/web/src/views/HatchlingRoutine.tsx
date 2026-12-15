@@ -1,18 +1,16 @@
 // A hatchling's routines and its work in progress. Each routine is one job: what it does, what starts it, when it
 // next runs; any of them runs now on a press. Also what it has waiting for the owner. Labels and data only (E16).
 import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
-import type { LessonStep, Proposal, Run, SourceTriggerState, Tier } from "@egg/schema";
+import type { LessonStep, Proposal, Run, Tier } from "@egg/schema";
 import { useState } from "react";
 import { post } from "../api.ts";
 import { go, toast } from "../state.ts";
-import { connectApp, WAITS } from "./RoutineApp.tsx";
 import { RoutineEditor } from "./RoutineEditor.tsx";
 import { TeachWindow } from "./Teach.tsx";
 import { signIn } from "./published/store.ts";
 import "./routines.css";
 
-/** `app` is an app trigger as it is kept; `state` is where it stands at its source, when the cloud could say. */
-export type TriggerView = { id: string; kind: "time" | "records" | "webhook" | "build" | "app"; text: string; url: string | null; every?: string; app?: { source: string; app: string; event: string; name: string; settings: Record<string, string | number | boolean> }; state?: SourceTriggerState };
+export type TriggerView = { id: string; kind: "time" | "records" | "webhook" | "build" | "app"; text: string; url: string | null; every?: string };
 export type RoutineView = { id: string; name: string; do: string; steps: string[]; dos: string[]; donts: string[]; lesson: LessonStep[] | null; paused: boolean; when: TriggerView[]; next: string | null; last: string | null };
 export type Profile = {
   thinks?: { family: "claude" | "openai" | null; own: Tier | null };
@@ -36,7 +34,7 @@ export function Routines({ id, name, p, cloud, teach, needComputer, running, cha
   const learn = (r: RoutineView) => (teach === "yes" ? setTeaching(r) : needComputer());
   const taught = (steps: LessonStep[] | null) => { const r = teaching; setTeaching(null); if (r && steps) { setDraft({ routine: r.id, steps }); setEditing(r.id); } };
   const act = (work: Promise<unknown>, said?: string) => void work.then(() => { if (said) toast(said); changed(); }).catch((e: Error) => toast(e.message));
-  const save = (r: RoutineView, patch: Partial<RoutineView>) => post(`/api/hatchlings/${id}/routines`, { id: r.id, name: r.name, do: r.do, steps: r.steps, paused: r.paused, when: r.when.map((t) => ({ id: t.id, kind: t.kind, every: t.every, name: t.text.replace(/^Webhook: /, ""), ...t.app })), ...patch });
+  const save = (r: RoutineView, patch: Partial<RoutineView>) => post(`/api/hatchlings/${id}/routines`, { id: r.id, name: r.name, do: r.do, steps: r.steps, paused: r.paused, when: r.when.map((t) => ({ id: t.id, kind: t.kind, every: t.every, name: t.text.replace(/^Webhook: /, "") })), ...patch });
   const closed = (saved: boolean) => { setEditing(null); setDraft(null); if (saved) changed(); };
   return (
     <div className="rt-list">
@@ -44,7 +42,7 @@ export function Routines({ id, name, p, cloud, teach, needComputer, running, cha
         <div className="rt-card" key={r.id} data-paused={r.paused || undefined}>
           <div className="rt-head">
             <span className="rt-name">{r.name}</span>
-            <span className="egg-ink-3 rt-next">{r.paused ? "Paused" : running?.startsWith(`Routine "${r.name}"`) ? <><span className="egg-pulse" />Running</> : r.next ? `Next ${when(r.next)}` : r.when.length ? null : "When asked"}</span>
+            <span className="egg-ink-3 rt-next">{r.paused ? "Paused" : running?.startsWith(`Routine "${r.name}"`) ? <><span className="egg-pulse" />Running</> : r.next ? `Next ${when(r.next)}` : r.when.some(t => t.kind !== "app") ? null : "When asked"}</span>
             <span className="rt-grow" />
             {teach !== "no" && <button type="button" className="egg-icon-button" aria-label="Teach" title="Teach" onClick={() => learn(r)}><Icon name="graduation-cap" size={14} /></button>}
             <button type="button" className="egg-icon-button" aria-label="Run now" title="Run now" onClick={() => act(post(`/api/hatchlings/${id}/run`, { routine: r.id }), "Started")}><Icon name="play" size={14} /></button>
@@ -55,9 +53,6 @@ export function Routines({ id, name, p, cloud, teach, needComputer, running, cha
             <span className="rt-chip" key={t.id}>
               <Icon name={ICON[t.kind]} size={13} />{t.text}
               {t.url && <button type="button" className="rt-chip-act" aria-label="Copy address" title="Copy address" onClick={() => void navigator.clipboard.writeText(t.url!).then(() => toast("Copied"))}><Icon name="copy" size={12} /></button>}
-              {t.app && t.state && t.state !== "on" && <span className="egg-ink-3">{WAITS[t.state]}</span>}
-              {t.app && t.state === "no-account" && <button type="button" className="rt-chip-act" aria-label="Connect" title="Connect" onClick={() => void connectApp(t.app!.source, t.app!.app).catch((e: Error) => toast(e.message))}><Icon name="link" size={12} /></button>}
-              {t.app && t.state === "no-source" && <button type="button" className="rt-chip-act" aria-label="Add the key" title="Add the key" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={12} /></button>}
             </span>
           ))}</div>}
           {r.lesson ? <ol className="rt-steps">{r.lesson.slice(0, SHOWN).map((s, i) => <li key={i}>{s.say}</li>)}{r.lesson.length > SHOWN && <li className="egg-ink-3 rt-more">{r.lesson.length - SHOWN} more</li>}</ol>

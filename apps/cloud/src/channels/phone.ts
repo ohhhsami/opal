@@ -1,7 +1,7 @@
 // The owner talking to a hatchling from a chat app. This is everything the Hub does for a channel: connect a bot,
 // pair one chat, and pass each message to the local half if it takes it in time, else to the cloud half.
 // A channel adds no way to change the egg. Design: plan/23-channels.md.
-import { canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, takesOver, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
+import { approvalLabel, canBeMain, CHANNEL_TAKE_MS, CHANNELS, PHONE_HATCHLING, shortId, takesOver, type Approval, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Nudge } from "@egg/schema";
 import { addAnswer, addAsked, addPending, askedOf, claim, dropAsked, dropChannel, firstSight, getChannel, jsonOf, keepNote, newCode, nextDue, noteOf, overdue, pairChat, putChannel, setRef, setVoice, stateOf, takeAnswers, type Asked, type ChannelRow, type Pending } from "../store/channels.ts";
 import { getMeta as peopleMeta, setMeta as setPeopleMeta } from "../store/contacts.ts";
 import type { Sql } from "../store/sql.ts";
@@ -272,7 +272,7 @@ export class Phone {
     const over = takesOver(card);
     const asked: Asked = { hatchling, approval: card.id, ...(card.onceOnly ? { once: true as const } : {}), ...(over ? { over: true as const } : {}) };
     const linked = this.#options(channel, asked).length > optionsOf(asked).length;
-    const text = `${name} asks: ${card.action}${card.detail ? `\n${card.detail}` : ""}${over && !linked ? `\nOpen ${name}'s screen in Opal.` : ""}`;
+    const text = `${name} asks: ${approvalLabel(card.action)}${card.detail ? `\n${card.detail}` : ""}${over && !linked ? `\nOpen ${name}'s screen in Opal.` : ""}`;
     if (over && this.#d.adapter(channel).spoken) return void await this.say(channel, text).catch(() => false);
     await this.#card(channel, text, asked, sayOf(optionsOf(asked))).catch(() => false);
   }

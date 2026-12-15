@@ -14,7 +14,7 @@ import { shortTitle, Topics } from "./topics.ts";
 import { interruptOldRuns, INTERRUPTED } from "./recovery.ts";
 
 /** Identity is shared by all runs answering one human turn, including work handed to a helper. */
-export type DialogueTurn = { id?: string; thread: string; words?: string };
+export type DialogueTurn = { id?: string; thread: string; words?: string; hosted?: boolean };
 export function sameTurn(a?: DialogueTurn, b?: DialogueTurn): boolean {
   return a === b || (!!a?.id && a.id === b?.id && a.thread === b.thread);
 }
@@ -25,8 +25,8 @@ export const OWNER_ASKED: StartInput["origin"][] = ["chat", "action", "computer"
 
 export class RunRegistry {
   private latest = new Map<string, DialogueTurn>();
-  beginTurn(thread: string, words?: string): DialogueTurn {
-    const turn = { id: crypto.randomUUID(), thread, words };
+  beginTurn(thread: string, words?: string, hosted = false): DialogueTurn {
+    const turn = { id: crypto.randomUUID(), thread, words, ...(hosted ? { hosted } : {}) };
     this.latest.set(thread, turn);
     return turn;
   }
@@ -158,7 +158,7 @@ export class RunRegistry {
       a.gameActivity ??= { previous: [], current: "" };
       recordGameActivity(a.gameActivity, event);
     }
-    this.s.egg.stream.emit({ type: "run", run: run.id, thread: a?.thread, source: this.delivery(run.id) ?? run.source, hatchling: run.hatchling, event, ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
+    this.s.egg.stream.emit({ type: "run", run: run.id, thread: a?.thread, source: this.delivery(run.id) ?? run.source, hatchling: run.hatchling, event, ...(a?.replyTo?.hosted ? { hosted: true } : {}), ...(a?.voiceTurn ? { voiceTurn: a.voiceTurn, conversational: a.conversational === true } : {}), ...(a && a.slot !== a.hatchling ? { beside: true } : {}) });
     if (event.type === "tool_use") this.s.egg.stream.emit({ type: "activity", run: run.id, hatchling: run.hatchling, line: event.label });
     if (a && (event.type === "status" || (event.type === "tool_use" && event.label !== a.line))) { if (event.type === "tool_use") a.line = event.label; this.work(run.hatchling); }
     if (event.type === "compacted") this.s.stage.compacted(run.hatchling, this.talkOf.get(run.id), run.id);

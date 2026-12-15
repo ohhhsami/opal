@@ -6,7 +6,7 @@ import { useApps } from "./useApps.ts";
 
 export function Apps() {
   const apps = useApps();
-  const count = apps.items.length + (apps.keyed ? 1 : 0);
+  const count = apps.items.length;
   const again = apps.items.filter((i) => i.again).length;
   const state = !apps.status ? "" : !apps.cloud ? "Set up the cloud first" : apps.logins?.open ? `Signing in to ${apps.logins.open}` : again ? "Sign in again" : count === 1 ? "1 app" : count ? `${count} apps` : "None";
   return <Link icon="layout-grid" label="Apps" state={state} ok={again ? false : count ? true : null} action={apps.cloud ? "Open" : undefined} onAction={() => go({ overlay: "apps" })} />;

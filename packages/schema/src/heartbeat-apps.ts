@@ -26,7 +26,6 @@ export function heartbeatRows(value: unknown, field: string, depth = 0): Row[] {
 // Repository records, message bodies and private event descriptions stay out of the response.
 export function compactHeartbeatRead(action: string, data: string): string {
   const fields: Record<string, string> = {
-    GMAIL_FETCH_EMAILS: "messages", GOOGLECALENDAR_EVENTS_LIST: "items", GITHUB_LIST_NOTIFICATIONS: "notifications",
     "github.list_notifications": "notifications", "linear.list_issues": "issues",
   };
   const field = fields[action];
@@ -37,15 +36,6 @@ export function compactHeartbeatRead(action: string, data: string): string {
       priority: typeof r.priority === "number" ? r.priority : typeof object(r.priority).value === "number" ? object(r.priority).value : undefined,
       dueDate: text(r.dueDate, 10), completedAt: text(r.completedAt), canceledAt: text(r.canceledAt),
     };
-    if (field === "messages") return {
-      subject: text(r.subject), sender: text(r.sender), labelIds: Array.isArray(r.labelIds) ? r.labelIds.filter(
-        (x: unknown) => x === "INBOX" || x === "UNREAD" || x === "STARRED" || x === "IMPORTANT") : undefined,
-      messageTimestamp: text(r.messageTimestamp), threadId: text(r.threadId), messageId: text(r.messageId),
-    };
-    if (field === "items") {
-      const start = object(r.start);
-      return { summary: text(r.summary), start: { dateTime: text(start.dateTime), date: text(start.date) }, status: text(r.status), htmlLink: text(r.htmlLink, 1200) };
-    }
     const subject = object(r.subject);
     return { unread: r.unread === true, reason: text(r.reason), subject: { title: text(subject.title), url: text(subject.url, 512) } };
   });

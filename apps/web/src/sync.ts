@@ -143,11 +143,6 @@ function onEvent(ev: StreamEvent): void {
       toast(ev.message ?? modelAccessPrompt(assistantName(getState().definition.hatchlings[ev.hatchling]), { agent: ev.agent, access }));
       break;
     }
-    // A routine waits for an app nobody signed in to: its hatchling's routines open, where Connect is.
-    case "connect-app":
-      go({ overlay: "hatchling", subject: ev.hatchling });
-      toast(`Connect ${ev.name}`);
-      break;
     case "computers": setState({ computers: ev.hatchlings }); break;
     case "board": setState((s) => ({ boardLines: s.boardLines + 1 })); break;
     case "voice.heard": {
@@ -216,8 +211,8 @@ function onEvent(ev: StreamEvent): void {
       if (act && (was?.shape !== act.shape || JSON.stringify(was.target) !== JSON.stringify(act.target))) setState((s) => ({ acts: { ...s.acts, [ev.hatchling]: { ...act, at: Date.now() } } }));
       // It has started on something: whoever is in front of you goes back down to the line (orb/presence.ts).
       if ((ev.event.type === "tool_use" || ev.event.type === "tool_start") && Date.now() - (getState().doing[ev.hatchling] ?? 0) > 400) setState((s) => ({ doing: { ...s.doing, [ev.hatchling]: Date.now() } }));
-      // A run beside another writes in the background: only its finished words are shown, so two replies never mix.
-      if (ev.event.type === "text_delta" && dialogue && !ev.beside) { const t = ev.event.text; setState((s) => ({ liveVoice: { ...s.liveVoice, [ev.hatchling]: ev.voiceTurn }, live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
+      // GPT-Live owns its draft. Keep the thinker’s stream in the work panel until its answer lands.
+      if (ev.event.type === "text_delta" && dialogue && !ev.beside && !ev.hosted) { const t = ev.event.text; setState((s) => ({ liveVoice: { ...s.liveVoice, [ev.hatchling]: ev.voiceTurn }, live: { ...s.live, [ev.hatchling]: (s.live[ev.hatchling] ?? "") + t } })); if (hasFloor(ev.hatchling)) said(ev.hatchling, getState().live[ev.hatchling] ?? ""); }
       drawing(ev.hatchling, ev.event);
       // What it writes is kept as a draft, so the work can be watched before it is part of the app.
       const drafts = drafted(getState().drafts, ev.hatchling, ev.event, getState().definition);

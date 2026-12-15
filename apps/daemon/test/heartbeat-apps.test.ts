@@ -1,30 +1,25 @@
-import type { SourceApp } from "@egg/schema";
 import { describe, expect, it, vi } from "vitest";
-import { appFacts, appRead, type BeatApp } from "../src/hatchlings/heartbeat-app-facts.ts";
-import { editPriorities } from "../src/personal/profile.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { Services } from "../src/services.ts";
 import { newEgg } from "./fixture.ts";
 
 const now = new Date();
 const settings = { egg: "Test", agent: "fake" as const, ears: "local" as const, speaks: false, speakVoice: "", models: { voice: "", drawer: "", thinker: null, helper: null, judge: "", hear: "", speak: "" }, sandbox: false };
-const connected = (app: string): SourceApp => ({ app, name: app, logo: null, stamp: "account1" });
-const mail = { threadId: "abc123", subject: "Layout drawings", sender: "Lee", labelIds: ["INBOX", "UNREAD"], messageTimestamp: now.toISOString() };
-const event = { summary: "Meet the buyer", start: { dateTime: new Date(+now + 30 * 60_000).toISOString() }, htmlLink: "https://www.google.com/calendar/event?eid=exampleABC" };
+const connected = (at = "account1") => ({ slug: "github", name: "GitHub", how: "key", state: "on", at });
+const data = JSON.stringify({ notifications: [{ unread: true, reason: "review_requested",
+  subject: { url: "https://api.github.com/repos/owner/repo/pulls/42", title: "Layout drawings" } }] });
 
 async function setup() {
   const driver = new FakeDriver();
   const s = new Services(await newEgg(), { driver, settings: { ...settings }, keys: { cloudUrl: "https://unused.test", cloudToken: "test" } });
   const look = vi.spyOn(driver, "drive").mockResolvedValue({ ok: true, text: '{"nudges":[]}', tokens: 3 });
-  vi.spyOn(s.reach, "call").mockResolvedValue({ connections: [] });
-  const signed = vi.spyOn(s.sources, "signedIn").mockResolvedValue([connected("gmail"), connected("googlecalendar"), connected("other")]);
-  const actions = vi.spyOn(s.sources, "actions").mockImplementation(async app => [{ app, appName: app, action: appRead(app as BeatApp, now).action, name: "List", does: "", args: [], reads: true }]);
-  const run = vi.spyOn(s.sources, "run").mockImplementation(async action => ({ ok: true,
-    data: JSON.stringify(action === "GMAIL_FETCH_EMAILS" ? { messages: [mail] } : { event_data: { items: [event] } }) }));
+  const signed = vi.spyOn(s.reach, "call").mockResolvedValue({ heartbeat: true, connections: [connected()] });
+  const actions = vi.spyOn(s.sources, "actions").mockResolvedValue([{ app: "github", appName: "GitHub", action: "github.list_notifications", name: "List", does: "", args: [], reads: true }]);
+  const run = vi.spyOn(s.sources, "run").mockResolvedValue({ ok: true, data });
   return { s, look, signed, actions, run };
 }
 
-async function enable(s: Services, app: BeatApp) {
+async function enable(s: Services, app: "github") {
   const status = await s.heartbeat.apps.status();
   return s.heartbeat.apps.set(app, true, status.apps.find(row => row.app === app)?.connection ?? undefined);
 }
@@ -35,12 +30,11 @@ describe("heartbeat app reads", () => {
     await s.heartbeat.beat(now);
     expect(signed).not.toHaveBeenCalled();
     expect(actions).not.toHaveBeenCalled();
-    expect((await s.heartbeat.apps.status()).apps.map(a => a.app)).toEqual(["gmail", "googlecalendar"]);
-    await enable(s, "gmail");
-    editPriorities(s.egg.db, 0, { op: "save", label: "Layout" }, now);
+    expect((await s.heartbeat.apps.status()).apps.map(a => a.app)).toEqual(["github"]);
+    await enable(s, "github");
     const [draft] = await s.heartbeat.beat(now);
-    expect(draft).toMatchObject({ title: "Unread Gmail message", detail: "Lee · Layout drawings", task: "", opens: { kind: "app", id: "https://mail.google.com/mail/u/0/#inbox/abc123" } });
-    expect(run).toHaveBeenCalledExactlyOnceWith("GMAIL_FETCH_EMAILS", { query: "newer_than:1d", label_ids: ["INBOX", "UNREAD"], max_results: 8, include_payload: false, verbose: false }, "gmail", "account1");
+    expect(draft).toMatchObject({ title: "GitHub review requested", task: "", opens: { kind: "app", id: "https://github.com/owner/repo/pull/42" } });
+    expect(run).toHaveBeenCalledExactlyOnceWith("github.list_notifications", expect.objectContaining({ perPage: 8 }), "github", "account1");
     const go = vi.spyOn(s.runs, "start");
     expect(s.nudges.decide(s.nudges.list(now)[0]!.id, true)).toBe(true);
     expect(go).not.toHaveBeenCalled();
@@ -52,53 +46,40 @@ describe("heartbeat app reads", () => {
     expect(look.mock.calls.every(([opts]) => !opts.prompt.includes("drawings"))).toBe(true);
   });
 
-  it("rejects unrelated or write-capable actions and isolates a failed reader from other apps", async () => {
-    const { s, actions, run } = await setup();
-    await enable(s, "gmail");
-    await enable(s, "googlecalendar");
-    actions.mockResolvedValueOnce([{ app: "gmail", appName: "Gmail", action: "GMAIL_FETCH_EMAILS", name: "", does: "", args: [], reads: false }]);
-    expect(await s.heartbeat.apps.check(now, [])).toMatchObject([{ title: "Upcoming calendar event" }]);
-    expect(run.mock.calls.map(([action]) => action)).toEqual(["GOOGLECALENDAR_EVENTS_LIST"]);
-    run.mockRejectedValueOnce(new Error("Offline"));
-    expect(await s.heartbeat.apps.check(now, [])).toMatchObject([{ title: "Upcoming calendar event" }]);
-    s.settings.heartbeat = false;
-    await s.heartbeat.beat(now);
-    expect(run).toHaveBeenCalledTimes(3);
+  it("ignores old Google grants and never asks a provider for accounts", async () => {
+    const { s, signed, actions } = await setup();
+    for (const app of ["gmail", "googlecalendar"]) s.egg.db.setMeta("heartbeat:grant:" + app, "composio:old");
+    expect(await s.heartbeat.apps.check(now, [])).toEqual([]);
+    expect(signed).not.toHaveBeenCalled();
+    expect(actions).not.toHaveBeenCalled();
+    expect((await s.heartbeat.apps.status()).apps.map(a => a.app)).toEqual(["github"]);
+    expect(signed.mock.calls.map(([, path]) => path)).toEqual(["/connections?heartbeat=1"]);
   });
 
   it("can revoke offline, drops replaced or disconnected accounts, and ignores a read revoked in flight", async () => {
     const { s, signed, run } = await setup();
-    await enable(s, "gmail");
+    await enable(s, "github");
     signed.mockRejectedValue(new Error("Offline"));
-    expect(await s.heartbeat.apps.status()).toMatchObject({ available: false, apps: [{ app: "gmail", enabled: true }] });
-    expect(await s.heartbeat.apps.set("gmail", false)).toMatchObject({ apps: [] });
-    signed.mockResolvedValue([connected("gmail")]);
-    await enable(s, "gmail");
+    expect(await s.heartbeat.apps.status()).toMatchObject({ available: false, apps: [{ app: "github", enabled: true }] });
+    expect(await s.heartbeat.apps.set("github", false)).toMatchObject({ apps: [] });
+    signed.mockResolvedValue({ heartbeat: true, connections: [connected()] });
+    await enable(s, "github");
     run.mockImplementationOnce(async () => {
-      await s.heartbeat.apps.set("gmail", false);
-      return { ok: true, data: JSON.stringify({ messages: [mail] }) };
+      await s.heartbeat.apps.set("github", false);
+      return { ok: true, data };
     });
     expect(await s.heartbeat.apps.check(now, ["Layout"])).toEqual([]);
-    await enable(s, "gmail");
+    await enable(s, "github");
     const before = await s.heartbeat.apps.status();
     s.nudges.raise(await s.heartbeat.apps.check(now, ["Layout"]), now);
     expect(s.nudges.list(now)).toHaveLength(1);
-    signed.mockResolvedValue([{ ...connected("gmail"), stamp: "account2" }]);
-    await expect(s.heartbeat.apps.set("gmail", true, before.apps[0]?.connection ?? undefined)).rejects.toThrow("connection changed");
+    signed.mockResolvedValue({ heartbeat: true, connections: [connected("account2")] });
+    await expect(s.heartbeat.apps.set("github", true, before.apps[0]?.connection ?? undefined)).rejects.toThrow("connection changed");
     expect(s.nudges.list(now)).toEqual([]);
     expect(await s.heartbeat.apps.check(now, ["Layout"])).toEqual([]);
-    expect(await s.heartbeat.apps.status()).toMatchObject({ apps: [{ app: "gmail", enabled: false }] });
-    await enable(s, "gmail");
-    signed.mockResolvedValue([]);
+    expect(await s.heartbeat.apps.status()).toMatchObject({ apps: [{ app: "github", enabled: false }] });
+    await enable(s, "github");
+    signed.mockResolvedValue({ heartbeat: true, connections: [] });
     expect((await s.heartbeat.apps.status()).apps).toEqual([]);
-  });
-
-  it("ranks relevant subjects and provider signals, drops unsafe links and ignores full external content", () => {
-    const message = (item: unknown) => JSON.stringify({ messages: [item] });
-    expect(appFacts("gmail", message(mail), now, [])).toEqual([]);
-    expect(appFacts("gmail", message({ ...mail, threadId: "../bad" }), now, ["layout"])).toEqual([]);
-    expect(appFacts("gmail", message({ ...mail, messageText: "secret", labelIds: ["INBOX", "UNREAD", "STARRED"] }), now, [])).toMatchObject([{ detail: "Lee · Layout drawings" }]);
-    expect(appFacts("googlecalendar", JSON.stringify({ items: [{ ...event, htmlLink: "https://bad.test/calendar/event?eid=x" }] }), now, [])).toEqual([]);
-    expect(appFacts("github", JSON.stringify({ data: { notifications: [{ unread: true, reason: "review_requested", subject: { url: "https://api.github.com/repos/owner/repo/pulls/42", title: "Map changes" } }] } }), now, [])).toMatchObject([{ title: "GitHub review requested", url: "https://github.com/owner/repo/pull/42" }]);
   });
 });

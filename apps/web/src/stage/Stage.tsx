@@ -17,7 +17,7 @@ import { ChatsButton } from "./ChatsButton.tsx";
 import { watch } from "./Work.tsx";
 import { turnScreen } from "./screen.ts";
 import { useReceiptCaption } from "./receipt-caption.ts";
-import { chatTranscript, isChatUpdate } from "./chat-transcript.ts";
+import { chatTranscript, isChatUpdate, repeatsLookup } from "./chat-transcript.ts";
 import { BubbleContent, ChatUpdates } from "./BubbleContent.tsx";
 import { fitAll } from "./canvas-store.ts";
 import { named, nameOf } from "./floor.ts";
@@ -54,14 +54,15 @@ const useFloor = () => useStore((s) => (!s.nav.talk && s.nav.to && s.definition.
 const useSaid = (who: string) => useStore((s) => (who === "h_first" ? s.bubbles : s.talkBubbles[`w.${who}`] ?? NONE));
 
 /** What is being said right now, before it settles into a bubble. */
-function useDrafts() {
+function useDrafts(previous: Bubble | undefined) {
   const who = useFloor();
   const live = useStore((s) => s.live[who] ?? "");
   const v = useVoice();
   // A live reply is shown as it is typed, up to its first sentences; the whole of it lands in the thread as bubbles.
   // A reply the user is talking over stays as it was when they came in, though it is still being written.
   const hatchling = v.draft.hatchling || (v.held ?? live).replace(/```[\s\S]*$/, "").split(/(?<=[.!?])\s/).slice(0, 2).join(" ").slice(0, 160);
-  return { user: v.draft.user, hatchling, held: v.held !== null };
+  const repeated = v.draft.hatchling && !v.draft.user && repeatsLookup(previous, v.draft.hatchling);
+  return { user: v.draft.user, hatchling: repeated ? "" : hatchling, held: v.held !== null };
 }
 
 function Activity() {
@@ -80,7 +81,7 @@ export function Thread({ page = false }: { page?: boolean }) {
   const proposals = useStore((s) => s.proposals);
   const title = useStore((s) => s.threads.find((t) => t.id === s.thread)?.title ?? "");
   const count = useStore((s) => s.threads.length);
-  const drafts = useDrafts();
+  const drafts = useDrafts(bubbles.at(-1));
   const receipt = useReceiptCaption(stored, thread);
   const [listing, setListing] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -137,7 +138,7 @@ function Captions() {
   const thread = useStore(s => s.thread);
   const receipt = useReceiptCaption(stored, who === "h_first" ? thread : "w." + who);
   const bubbles = chatTranscript(stored, who);
-  const drafts = useDrafts();
+  const drafts = useDrafts(bubbles.at(-1));
   const v = useVoice();
   const [, tick] = useState(0);
   const now = Date.now();

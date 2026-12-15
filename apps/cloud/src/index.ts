@@ -9,7 +9,6 @@ import { fail, json, readJson, readText } from "./http.ts";
 import { publicEntry } from "./network/origins.ts";
 import { network } from "./network/router.ts";
 import { own } from "./own/router.ts";
-import { sourceAsked, sourceOpen } from "./sources/router.ts";
 import { walletAsked } from "./wallet/router.ts";
 import { loginsAsked } from "./logins/router.ts";
 import { connectionsAsked, connectOpen } from "./connections/router.ts";
@@ -60,8 +59,8 @@ export default {
       url.pathname = at.pathname;
       return (await getAgentByName(env.HATCHLING, object)).fetch(new Request(url, request));
     }
-    // A source's deliveries, and a sign-in coming back, carry no bearer either.
-    const sourced = (await sourceOpen(route, request, env, there)) ?? (await connectOpen(route, url, there));
+    // The catalog sign-in return and client metadata are public.
+    const sourced = await connectOpen(route, url, there);
     if (sourced) return sourced;
     const channel = route.params.channel as ChannelName | undefined;
     if (channel !== undefined && !CHANNELS.includes(channel)) return fail(404, "unknown route");
@@ -90,7 +89,7 @@ export default {
       if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
       if (auth !== "ok") return fail(401, "unauthorized");
     }
-    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, here)) ?? (await loginsAsked(route, request, here)) ?? (await connectionsAsked(route, request, url, here));
+    const asked = (await walletAsked(route, request, here)) ?? (await loginsAsked(route, request, here)) ?? (await connectionsAsked(route, request, url, here));
     if (asked) return asked;
     const hub = here.hub;
     switch (route.name) {

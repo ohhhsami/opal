@@ -147,15 +147,17 @@ describe("GPT-Live engine", () => {
     expect(w.events.at(-1)).toEqual({ type: "status", status: "closed", reason: "failed" });
   });
 
-  it("runs a function call in the page, returns its output, then resumes", async () => {
+  it("cancels automatic speech before the drawer runs, returns its output, then resumes", async () => {
     const w = world();
     await w.connect();
     w.channel().receive({ type: "session.delegation.created", delegation: { id: "del_1", type: "delegation", target: "responses", response_id: "resp_1" } });
+    expect(w.channel().types()).toEqual(["session.thinking.append"]);
     w.channel().receive(call("call_1", "add_card", { kind: "note" }));
     w.channel().receive(completed());
     await settle();
     expect(w.calls).toEqual([{ name: "add_card", args: { kind: "note" } }]);
     expect(w.channel().sent).toEqual([
+      { type: "session.thinking.append", event_id: expect.any(String), delegation_id: null, content: "" },
       { type: "response.item.create", event_id: expect.any(String), item: { type: "function_call_output", call_id: "call_1", output: '{"id":"card_1"}' } },
       { type: "response.create", event_id: expect.any(String) },
     ]);

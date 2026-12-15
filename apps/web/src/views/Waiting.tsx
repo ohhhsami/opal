@@ -4,7 +4,7 @@ import { LiveCards, useLive } from "../personal/Live.tsx";
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
 import { focusProps } from "../focus.ts";
 import { canAlways, QueuePoints, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
-import { CHANNEL_INFO, takesOver } from "@egg/schema";
+import { approvalLabel, CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { byWho, Choices } from "../stage/Choices.tsx";
@@ -85,7 +85,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       </span> : null;
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
-  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? w.approval.action : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question ?? "Choice";
+  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? approvalLabel(w.approval.action) : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question ?? "Choice";
   return (
     <div {...focusProps(w.kind, w.key, label)} ref={whole.box} className="waiting-toast egg-surface" role="alertdialog" aria-label={label} data-cut={whole.can || undefined} data-open={whole.open || undefined} onClick={whole.press}>
       <header className="waiting-head">
@@ -115,7 +115,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <button type="button" className="egg-button" data-tone="accent" {...k.button("send")} disabled={!words.trim() || !!k.busy} onClick={() => deliver("send")}>Send</button>
         </div>
       </> : w.kind === "approval" ? <>
-        <div className="egg-proposal-main"><span className="waiting-question">{w.approval.action}</span>{w.approval.detail && <QueuePoints className="egg-ink-2" text={w.approval.detail} />}</div>
+        <div className="egg-proposal-main"><span className="waiting-question">{approvalLabel(w.approval.action)}</span>{w.approval.detail && <QueuePoints className="egg-ink-2" text={w.approval.detail} />}</div>
         {replyBox}
         <div className="waiting-actions">
           <CloudAnswers hatchling={w.hatchling} name={name} a={w.approval} k={k} answer={allow} />

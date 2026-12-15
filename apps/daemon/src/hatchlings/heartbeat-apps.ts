@@ -4,14 +4,12 @@ import { createHash } from "node:crypto";
 import type { Services } from "../services.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import type { NudgeDraft } from "./nudges.ts";
-import { appFacts, appNames, appRead, type BeatApp } from "./heartbeat-app-facts.ts";
 import { catalogHeartbeatApps, catalogHeartbeatFacts } from "./heartbeat-catalog.ts";
 
-export const heartbeatAppNames = { ...appNames, linear: "Linear" };
+export const heartbeatAppNames = { github: "GitHub", linear: "Linear" };
 type App = keyof typeof heartbeatAppNames;
-type Connection = { app: "linear" | "github"; via: "catalog"; stamp: string } | { app: BeatApp; via: "composio"; stamp: string };
-type Inventory = { catalog: Connection[] | null; composio: Connection[] | null };
-const origins: Record<App, string> = { gmail: "https://mail.google.com", googlecalendar: "https://calendar.google.com", github: "https://github.com", linear: "https://linear.app" };
+type Connection = { app: App; via: "catalog"; stamp: string };
+const origins: Record<App, string> = { github: "https://github.com", linear: "https://linear.app" };
 const APPS = Object.keys(heartbeatAppNames) as App[];
 export function isHeartbeatApp(app: unknown): app is App {
   return typeof app === "string" && Object.hasOwn(heartbeatAppNames, app);
@@ -23,36 +21,24 @@ export class HeartbeatApps {
   private readonly s: Services;
   constructor(s: Services) { this.s = s; }
 
-  private async inventory(): Promise<Inventory> {
-    if (!this.s.reach.begun) return { catalog: [], composio: [] };
-    const [catalog, composio] = await Promise.all([
-      catalogHeartbeatApps(this.s).then(apps => apps.map(({ app, stamp }) => ({ app, via: "catalog" as const, stamp }))).catch(() => null),
-      this.s.sources.signedIn("composio", true).then(apps => {
-        if (apps.some(a => Object.hasOwn(appNames, a.app) && !a.stamp)) return null;
-        return apps.flatMap(a => isHeartbeatApp(a.app) && a.app !== "linear" && a.stamp ? [{ app: a.app, stamp: a.stamp, via: "composio" as const }] : []);
-      }).catch(() => null),
-    ]);
-    return { catalog, composio };
-  }
-
   private async choices() {
     const mark = this.s.reach.mark;
     const before = new Map(APPS.map(app => [app, this.s.egg.db.meta(grant(app))]));
-    const inventory = await this.inventory();
+    const connections = await catalogHeartbeatApps(this.s)
+      .then(apps => apps.map(({ app, stamp }): Connection => ({ app, via: "catalog", stamp })))
+      .catch(() => null);
     if (this.s.reach.mark !== mark) throw new HttpError(409, "Cloud connection changed");
-    const connections = [...(inventory.catalog ?? []), ...(inventory.composio ?? [])];
     const apps = APPS.flatMap(app => {
       const saved = this.s.egg.db.meta(grant(app));
-      const selected = connections.find(c => c.app === app);
+      const selected = connections?.find(c => c.app === app);
       const accessible = selected ? keyOf(mark, selected) : undefined;
-      const previousUnavailable = saved?.startsWith("catalog:") ? !inventory.catalog : !inventory.composio;
       // A temporary outage keeps the grant available to revoke. A confirmed change needs a new choice.
-      const unknown = !!saved && previousUnavailable && saved !== accessible;
+      const unknown = !!saved?.startsWith("catalog:") && !connections;
       if (saved && saved === before.get(app) && saved !== accessible && !unknown) this.forget(app);
       if (!selected && !unknown) return [];
       return [{ app, name: heartbeatAppNames[app], enabled: !!saved && (saved === accessible || unknown), selected: unknown ? undefined : selected }];
     });
-    return { available: inventory.catalog !== null && inventory.composio !== null, apps };
+    return { available: connections !== null, apps };
   }
 
   async status() {
@@ -97,15 +83,8 @@ export class HeartbeatApps {
       const allowed = () => active() && this.s.egg.db.meta(grant(app)) === keyOf(this.s.reach.mark, selected);
       try {
         if (!allowed()) return [];
-        if (selected.via === "catalog") {
-          const facts = await catalogHeartbeatFacts(this.s, selected.app, now, priorities, allowed, stamp);
-          return facts.map(f => ({ app, allowed, ...f }));
-        }
-        const { action, search, args } = appRead(selected.app, now);
-        const actions = await this.s.sources.actions(app, search);
-        if (!actions.some(a => a.reads === true && a.app.toLowerCase() === app && a.action === action) || !allowed()) return [];
-        const response = await this.s.sources.run(action, args, app, stamp);
-        return response.ok ? appFacts(selected.app, response.data, now, priorities).map(f => ({ app, allowed, ...f })) : [];
+        const facts = await catalogHeartbeatFacts(this.s, app, now, priorities, allowed, stamp);
+        return facts.map(f => ({ app, allowed, ...f }));
       } catch { return []; }
     }));
     const seen = new Set(this.s.nudges.recent(now).map(n => n.appUrl));

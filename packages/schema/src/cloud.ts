@@ -56,13 +56,6 @@ export const CLOUD_ROUTES = {
   messageDecide: "POST /messages/:message", // body MessageDecide. The owner's answer from the app. -> MessageAsked
   calls: "GET /calls",                  // -> { calls: CallRecord[] }. Phone calls of the last two days, live ones first: plan/40-calls.md
   ring: "POST /calls",                  // body CallRing. A hatchling on the Mac rings the owner. -> CallRung
-  sources: "GET /sources",              // -> { sources: SourceState[] }. Sources of app events: plan/41-app-events.md.
-  sourcePut: "PUT /sources/:source",    // body SourcePut. Checks the key with the source, points its deliveries here, keeps both sealed. -> SourceState
-  sourceDelete: "DELETE /sources/:source", // removes its triggers there, the delivery address and the key
-  sourceApps: "GET /sources/:source/apps?q=&all=", // -> { apps: SourceApp[] }. Those with events; with all=1, every app the source signs in to
-  sourceApp: "GET /sources/:source/apps/:app", // -> SourceAppDetail: its events, and whether the owner signed in to it
-  sourceLink: "POST /sources/:source/apps/:app/link", // -> { url }: the app's sign-in, for the owner's browser
-  sourceSignedIn: "GET /sources/:source/signed-in", // -> { apps: SourceApp[] }: the apps the owner signed in to, for actions: plan/43-app-actions.md
   actionsFind: "GET /actions?app=&q=",  // -> { actions: SourceAction[] }: what can be done in an app the owner signed in to, for Opal on the Mac
   actionRun: "POST /actions/:action",   // body { args }. Does it as the owner's account. -> SourceRan. The Mac decides whether Opal may: plan/43-app-actions.md
   wallet: "GET /wallet",                // -> WalletState: plan/44-wallet.md
@@ -79,8 +72,6 @@ export const CLOUD_ROUTES = {
   connectionDelete: "DELETE /connections/:slug", // -> ConnectionsState
   connectBack: "GET /connect/back",     // where an app's sign-in comes back to. No bearer: its state is sealed and lives 10 minutes
   connectClient: "GET /connect/client.json", // Opal's OAuth client metadata document. No bearer
-  sourceHook: "POST /source/:source",   // the source's deliveries. No bearer: each source signs its calls its own way.
-  sourceBack: "GET /source/:source/back/:app/:sig", // where a sign-in comes back to. No bearer: :sig is an HMAC of "source:<source>/<app>" with the cloud token.
   copyLeave: "DELETE /copy",            // a copy that got a cloud of its own leaves the shared one: its chat apps, its apps and all it kept there go
 } as const;
 

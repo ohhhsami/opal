@@ -303,7 +303,7 @@ export class Services {
       return;
     }
     const previousTurn = this.runs.currentTurn(thread);
-    const replyTo = retryTurn ?? this.runs.beginTurn(thread, text);
+    const replyTo = retryTurn ?? this.runs.beginTurn(thread, text, quiet);
     const looking = this.lookBack.yieldTo(hatchling);
     if (looking) await looking;
     const read = heard?.replace(/<canvas[\s\S]*$/i, "").replace(/```[\s\S]*$/, "").replace(/\s+/g, " ").trim() ?? "";

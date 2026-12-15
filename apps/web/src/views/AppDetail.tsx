@@ -1,19 +1,17 @@
 // One app up close on the Apps page (plan/58-connections.md): how it is connected and what can be done with it, or
-// how to connect it: a sign-in, a key with where to get it, or Composio. Labels and data only (E16).
+// how to connect it: a sign-in, or a key with where to get it. Labels and data only (E16).
 import { Icon } from "@egg/blocks";
-import type { CatalogEntry, Category, SourceApp } from "@egg/schema";
+import type { CatalogEntry, Category } from "@egg/schema";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SignIn } from "./published/Account.tsx";
 import type { PersonalApp } from "./personal-apps.ts";
-import { INFO, type Apps, type Item } from "./useApps.ts";
+import type { Apps, Item } from "./useApps.ts";
 
 export type Picked =
   | { kind: "item"; item: Item }
   | { kind: "entry"; entry: CatalogEntry }
-  | { kind: "composio-app"; app: SourceApp }
   | { kind: "personal"; app: PersonalApp }
-  | { kind: "website"; site: string }
-  | { kind: "composio" };
+  | { kind: "website"; site: string };
 
 export const CATEGORY: Record<Category, { label: string; icon: string; tone: string }> = {
   work: { label: "Work", icon: "briefcase", tone: "blue" },
@@ -66,7 +64,7 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
   const button = (label: string, which: string, run: () => void, tone?: string) => (
     <button type="button" className="egg-button" data-tone={tone} data-busy={busy === which || undefined} disabled={!!busy} onClick={run}>{label}</button>
   );
-  const form = (of: CatalogEntry | "composio", list: Field[], get: string) => {
+  const form = (of: CatalogEntry, list: Field[], get: string) => {
     const filled = list.every((f) => (fields[f.id] ?? "").trim());
     return (
       <form className="apps-form" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (filled) apps.putKey(of, fields, () => setFields({})); }}>
@@ -103,7 +101,7 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     body = entry.kind === "key"
       ? form(entry, (entry.fields ?? []).map((f) => ({ id: f.id, label: f.label, secret: true })), entry.fields?.find((f) => f.hint)?.hint ?? "#")
       : <span className="apps-actions">{button("Connect", `catalog:${entry.slug}`, () => apps.connect(entry), "accent")}</span>;
-  } else if (picked.kind === "website" || picked.kind === "personal") {
+  } else {
     const app = picked.kind === "personal" ? picked.app : null;
     const site = picked.kind === "website" ? picked.site : picked.app.site;
     head = { name: app?.name ?? site, how: "Website", icon: app?.icon ?? "globe", tone: app?.tone ?? "blue" };
@@ -116,31 +114,21 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     ) : apps.logins && apps.cloud ? (
       <><p className="apps-empty">Sign in to Opal first.</p><span className="apps-actions"><SignIn /></span></>
     ) : <p className="apps-empty">{apps.loginError || (apps.logins ? "Opal’s cloud is unavailable." : "Loading…")}</p>;
-  } else if (picked.kind === "composio-app") {
-    const { app } = picked;
-    head = { name: app.name, how: INFO.name, logo: app.logo, icon: "layout-grid", tone: "violet" };
-    body = <span className="apps-actions">{button("Connect", `composio:${app.app}`, () => apps.connectComposio(app.app), "accent")}</span>;
-  } else {
-    const s = apps.source;
-    head = { name: INFO.name, how: apps.keyed ? (apps.logins?.cloud && s ? `${s.deliveries} ${s.deliveries === 1 ? "event" : "events"} this month` : "Key") : "Key", icon: "key", tone: "violet" };
-    body = apps.keyed
-      ? <span className="apps-actions">{button("Remove", "remove:composio", () => apps.removeComposio(onClose), "red")}{button("Done", "done", onClose, "accent")}</span>
-      : form("composio", INFO.fields.map((f) => ({ id: f.key, label: f.label, secret: !!f.secret })), INFO.setup);
   }
 
   if (signingIn && site) {
     head.how = head.name === site ? "Signing in" : site;
     body = (
-      <>
-        <p className="apps-empty">After signing in, confirm here to save your session.</p>
-        <span className="apps-actions">
-          {button("Cancel", "cancel", apps.cancelSite)}
-          {button(busy === "save" ? "Saving…" : "I’ve already signed in", "save", apps.saveSite, "accent")}
+      <span className="apps-actions apps-confirm">
+        {button("Cancel", "cancel", apps.cancelSite)}
+        <span className="apps-save">
+          <span className="apps-empty">I’ve already signed in</span>
+          {button(busy === "save" ? "Saving…" : "Save my sign in", "save", apps.saveSite, "accent")}
         </span>
-      </>
+      </span>
     );
   }
-  const connected = !signingIn && !failed && (picked.kind === "item" ? !picked.item.again : picked.kind === "composio" && apps.keyed);
+  const connected = !signingIn && !failed && picked.kind === "item" && !picked.item.again;
   const locked = signingIn || !!busy;
   return (
     <dialog ref={dialog} className="apps-detail" aria-label={head.name} closedby={locked ? "none" : "any"}

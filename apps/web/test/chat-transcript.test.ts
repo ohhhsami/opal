@@ -1,6 +1,25 @@
 import type { Bubble } from "@egg/schema";
 import { expect, it } from "vitest";
-import { chatTranscript, isChatUpdate, recentBubbles } from "../src/stage/chat-transcript.ts";
+import { chatTranscript, isChatUpdate, recentBubbles, repeatsLookup } from "../src/stage/chat-transcript.ts";
+
+it("shows one lookup promise through a live Calendar handoff, then the guide and result", () => {
+  const user: Bubble = { id: "u", who: "user", text: "How do I do it", at: "" };
+  const live = (text: string): Bubble => ({ id: text, who: "hatchling", hatchling: "h_first", text, at: "", source: "chat" });
+  const first = live("I'll pull up the steps for you.");
+  const next = live("I'll check Opal's access and show you anything left to do.");
+  const still = live("Still checking, I'll show you once I have the next steps.");
+  const guide: Bubble = { ...live("Sign in to calendar.google.com?"), setupGuide: { target: { kind: "app", name: "calendar.google.com" }, steps: ["Choose Sign in."] } };
+  const result = live("You can use your saved login.");
+  const history = [user, first, next, still, guide, result];
+  expect(repeatsLookup(first, "I’ll check Opal’s access")).toBe(true);
+  expect(chatTranscript(history, "h_first")).toEqual([user, first, guide, result]);
+  expect(history).toHaveLength(6);
+  for (const b of [live("Still checking, but access failed."), live("I’ll check. Which account?"), live("I'll check, can you sign in?"),
+    { ...next, run: "r" }, { ...next, voiceTurn: "t" }, { ...next, setupGuide: guide.setupGuide }, { ...next, hatchling: "h_trip" }]) {
+    expect(chatTranscript([user, first, b], "h_first")).toEqual([user, first, b]);
+  }
+  expect(chatTranscript([user, first, user, next], "h_first")).toEqual([user, first, user, next]);
+});
 
 it("shows the played words once with their speaker, keeping the user's words and distinct results", () => {
   const user: Bubble = { id: "u", at: "", who: "user", voiceTurn: "t", text: "Where am I?", spokenReply: { kind: "answer", text: "Weekly orders" } };

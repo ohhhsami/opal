@@ -29,7 +29,7 @@ export const TOOLS = [
   {
     name: "apps_list",
     title: "Apps and sites",
-    description: "The owner's connected apps, and the sites with a saved sign-in. Use an app before the browser for anything it can do.",
+    description: "The owner's connected apps, and the sites with a saved sign-in. A saved site is connected for browser use. Use site_open for it without asking for another connection.",
     inputSchema: obj({}),
     annotations: { readOnlyHint: true },
   },

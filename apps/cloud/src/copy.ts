@@ -10,9 +10,9 @@ import type { Match, RouteName } from "./routes.ts";
 const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   "nudge", "channels", "channelAsk", "channelAskDrop", "channelAnswers", "channelMain", "channelPut", "channelPair", "channelDelete", "channelTake", "channelSay",
   "correspondence", "people", "peopleSet", "contactAdd", "contactPut", "contactDelete", "contactInvite", "message", "messageDecide",
-  "sources", "sourcePut", "sourceDelete", "sourceApps", "sourceApp", "sourceLink", "sourceSignedIn", "actionsFind", "actionRun", "copyLeave",
+  "actionsFind", "actionRun", "copyLeave",
   "catalog", "connections", "connectionAdd", "connectionKey", "connectionDelete",
-  "channelHook", "sourceHook", "sourceBack", "connectBack", "connectClient",
+  "channelHook", "connectBack", "connectClient",
 ]);
 
 const SIGNED = new Set<RouteName>([

@@ -1,4 +1,4 @@
-// Something outside woke a routine: a webhook, or an event in an app. One set of limits for both: a paused routine
+// A webhook woke a routine. A paused routine
 // does not start, nothing starts while it is being taught, and one trigger starts at most one run a minute.
 // What arrived is handed to the run as data, never as instructions.
 import { routineTask, type Routine } from "@egg/schema";

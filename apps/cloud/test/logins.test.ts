@@ -2,7 +2,7 @@
 // Once, the session reaches the machine on its input only, a session that ran out is renewed from the Mac, and every
 // site is taken out of the browser when the run ends.
 import { describe, expect, it } from "vitest";
-import { domainOf, sessionFor, siteOf, type Approval, type LoginSession } from "@egg/schema";
+import { approvalLabel, loginAction, domainOf, sessionFor, siteOf, type Approval, type LoginSession } from "@egg/schema";
 import type { Core } from "../src/core.ts";
 import { forgetLogins, loginCall } from "../src/inside-login.ts";
 import { Logins } from "../src/logins/logins.ts";
@@ -235,4 +235,11 @@ describe("the brief", () => {
     expect(text).toContain("Never type the owner's password");
     expect(text).toContain("once for a conversation");
   });
+});
+
+it("labels permission to use a saved Calendar session without changing the approval action", () => {
+  const action = loginAction("calendar.google.com");
+  expect(action).toBe("Sign in to calendar.google.com");
+  expect(approvalLabel(action)).toBe("Use saved sign-in for calendar.google.com");
+  expect(approvalLabel("Tracker: Create issue")).toBe("Tracker: Create issue");
 });

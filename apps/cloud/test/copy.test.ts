@@ -9,7 +9,6 @@ import { admitCopy, computerRoute, copyAsked, copyHub, copyMay, copyOf, copyPath
 import { Phone } from "../src/channels/phone.ts";
 import { telegram } from "../src/channels/telegram.ts";
 import { matchRoute } from "../src/routes.ts";
-import { sourceUser } from "../src/sources/app-events.ts";
 import { migrateChannels } from "../src/store/channels.ts";
 import { memoryDb } from "./db.ts";
 import { helperObject, whose } from "../src/whose.ts";
@@ -48,7 +47,7 @@ describe("a copy's key and address", () => {
 describe("what a copy may ask", () => {
   it("opens chat apps and apps, and nothing of a cloud of one's own", () => {
     for (const [method, path] of [["GET", "/channels"], ["PUT", "/channels/telegram"], ["POST", "/channels/telegram/pair"], ["POST", "/channels/telegram/say"], ["GET", "/nudge"],
-      ["GET", "/people"], ["GET", "/sources"], ["PUT", "/sources/composio"], ["POST", "/actions/GMAIL_SEND"], ["POST", "/channel/telegram"], ["POST", "/source/composio"], ["DELETE", "/copy"],
+      ["GET", "/people"], ["POST", "/actions/tracker.list_issues"], ["POST", "/channel/telegram"], ["DELETE", "/copy"],
       ["GET", "/catalog"], ["GET", "/connections"], ["POST", "/connections"], ["PUT", "/connections/notion"], ["DELETE", "/connections/notion"], ["GET", "/connect/back"], ["GET", "/connect/client.json"]] as const) {
       expect(copyMay(route(method, path)), path).toBe(true);
     }
@@ -141,11 +140,11 @@ describe("what a copy may ask", () => {
     expect(doc).toMatchObject({ client_id: `${origin}/connect/client.json`, redirect_uris: [`${origin}/connect/back`] });
   });
 
-  it("names a copy's apps account after its own address", async () => {
-    const [a, b] = [await copyId(KEY), await copyId(OTHER)];
-    const own = await sourceUser("https://egg.example.workers.dev");
-    expect(await sourceUser(`https://egg.example.workers.dev/c/${a}`)).not.toBe(own);
-    expect(await sourceUser(`https://egg.example.workers.dev/c/${a}`)).not.toBe(await sourceUser(`https://egg.example.workers.dev/c/${b}`));
+  it("has no provider sign-in or event delivery routes", () => {
+    for (const [method, path] of [["GET", "/sources"], ["PUT", "/sources/composio"], ["POST", "/source/composio"],
+      ["GET", "/source/composio/back/gmail/sig"], ["POST", "/sources/composio/apps/gmail/link"]] as const) {
+      expect(matchRoute(method, path)).toBeNull();
+    }
   });
 });
 

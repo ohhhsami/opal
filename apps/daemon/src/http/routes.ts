@@ -232,16 +232,6 @@ export function routes(r: Router, app: App): void {
     const str = (v: unknown, n: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
     return { talk: s().makes.ask({ job: str(b.job, 40), text, context: str(b.context, 4000), hatchling: str(b.hatchling, 60), title: str(b.title, 40), attachments }) };
   });
-  // The voice's drawer hands work over. It is a turn like any other: if the hatchling is working, the turn ends that, puts it down or runs beside it.
-  r.post("/api/thinker", async (c) => {
-    const b = await c.body<{ task: string; screen?: string; refs?: string[]; hatchling?: string; goal?: boolean }>();
-    const hatchling = b.hatchling && egg().definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
-    const before = new Set(s().runs.running(hatchling).map((r) => r.id));
-    const context = [typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "", b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : ""].filter(Boolean).join("\n");
-    await s().turn(b.task, hatchling, context || undefined, undefined, true, [], b.goal === true);
-    await new Promise((res) => setTimeout(res, 50));
-    return { operation: s().runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null };
-  });
   r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "own", true) }));
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
   r.get("/api/requests", () => ({ requests: s().runs.requests.inView() }));

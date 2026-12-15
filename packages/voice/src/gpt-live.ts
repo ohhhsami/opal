@@ -153,6 +153,12 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
       }
       case "session.delegation.created": {
         const d = (event.delegation ?? event) as { id?: unknown; target?: unknown };
+        // The voice can acknowledge the turn itself. Cancel the extra automatic prompt before
+        // the drawer runs. Responses delegation accepts context at session scope.
+        if (d.target === "responses" && !relay) {
+          send("session.thinking.append", { delegation_id: null, content: "" });
+          return;
+        }
         const id = typeof d.id === "string" ? d.id : typeof event.delegation_id === "string" ? event.delegation_id : null;
         if (d.target !== "client" || !id) return;
         if (!options.onDelegation) return emit({ type: "error", message: "client delegation has no handler", code: "no_delegation_handler", fatal: false });

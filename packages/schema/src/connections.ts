@@ -1,15 +1,14 @@
-// Connections (plan/58-connections.md): apps the owner connects from Opal's own catalog of MCP servers, with no
-// Composio. Each sign-in is sealed in the worker; a helper's computer reaches the app only through the worker.
+// Connections (plan/58-connections.md): apps the owner connects from Opal's own catalog of MCP servers.
+// Each sign-in is sealed in the worker; a helper's computer reaches the app only through the worker.
 import { z } from "zod";
 
 /** The most apps connected from the catalog or by address. */
 export const CONNECTIONS_MAX = 40;
-/** A listing's slug: also the app's id beside Composio's. */
+/** A listing's slug is the app id. */
 export const CONNECTION_SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
-/** An action of a connected app: "<slug>.<tool>". Composio's never hold a dot. */
+/** An action of a connected app: "<slug>.<tool>". */
 export const CONNECTION_ACTION = /^([a-z0-9][a-z0-9-]{0,39})\.([A-Za-z0-9_./-]{1,128})$/;
-/** What every action id may hold, Composio's or a connection's. */
-export const ACTION_ID = /^[A-Za-z0-9_./-]{1,170}$/;
+export const ACTION_ID = CONNECTION_ACTION;
 
 export const CATEGORIES = ["work", "notes", "code", "design", "sales", "money", "mail", "files", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];

@@ -5,12 +5,17 @@ import { ConnectionAdd, ConnectionKey, CONNECTION_SLUG } from "@egg/schema";
 import { errorText, fail, json, readJson } from "../http.ts";
 import type { Place } from "../copy.ts";
 import type { Match } from "../routes.ts";
-import { page } from "../sources/router.ts";
 import { CATALOG } from "../../catalog/index.ts";
 import { catalogOf } from "./connections.ts";
 import { clientDocument } from "./oauth.ts";
 
-const NAMES = new Set(["catalog", "connections", "connectionAdd", "connectionKey", "connectionDelete"]);
+const NAMES = new Set(["actionsFind", "actionRun", "catalog", "connections", "connectionAdd", "connectionKey", "connectionDelete"]);
+
+/** A page for the browser that came back from a sign-in. A label and nothing else. */
+const page = (label: string): Response => new Response(
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Opal</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#fff;color:#111;font:500 20px system-ui,sans-serif">${label}</body>`,
+  { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+);
 
 /** The two routes with no bearer. null for any other route. A copy's are under its own address. */
 export async function connectOpen(route: Match, url: URL, { hub, origin }: Place): Promise<Response | null> {
@@ -29,6 +34,7 @@ export async function connectOpen(route: Match, url: URL, { hub, origin }: Place
 /** The daemon's routes, after the bearer was checked. null for any other route. */
 export async function connectionsAsked(route: Match, request: Request, url: URL, { hub, origin }: Place): Promise<Response | null> {
   if (!NAMES.has(route.name)) return null;
+  if (route.name === "actionsFind" || route.name === "actionRun") return actions(route, request, url, hub);
   const slug = route.params.slug ?? "";
   if (route.params.slug !== undefined && !CONNECTION_SLUG.test(slug)) return fail(404, "No such app");
   try {
@@ -56,6 +62,25 @@ export async function connectionsAsked(route: Match, request: Request, url: URL,
       default:
         return fail(404, "unknown route");
     }
+  } catch (cause) {
+    return fail(400, errorText(cause));
+  }
+}
+
+/** Opal on the Mac acting in an app (plan/43-app-actions.md). The Mac decides whether it may; this only does it. */
+async function actions(route: Match, request: Request, url: URL, hub: DurableObjectStub<import("../hub.ts").Hub>): Promise<Response> {
+  try {
+    if (route.name === "actionsFind") {
+      const app = url.searchParams.get("app") ?? "";
+      if (!CONNECTION_SLUG.test(app)) return fail(400, "Name an app");
+      return json({ actions: await hub.appActions(app, url.searchParams.get("q") ?? "") });
+    }
+    const action = await hub.appAction(route.params.action ?? "");
+    if (!action) return fail(404, "No such action");
+    const body = (await readJson(request, 256 * 1024)) as { args?: unknown; readApp?: unknown; stamp?: unknown } | null;
+    if (body?.readApp !== undefined && typeof body.readApp !== "string") return fail(400, "Name the app to read");
+    const args = body?.args && typeof body.args === "object" && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
+    return json(await hub.appRun(action, args, body?.readApp, typeof body?.stamp === "string" ? body.stamp : undefined));
   } catch (cause) {
     return fail(400, errorText(cause));
   }

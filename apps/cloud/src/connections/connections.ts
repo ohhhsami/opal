@@ -1,12 +1,29 @@
 // Apps connected from Opal's own catalog, for the Hub (plan/58-connections.md). Each sign-in is sealed under its own
 // seal name; only the worker opens it, to call the app's MCP server. What a run may do is decided by its own object.
-import { addressListing, CONNECTION_ACTION, CONNECTIONS_MAX, entryOf, type CatalogEntry, type ConnectionAdd, type ConnectionAdded, type ConnectionHow, type ConnectionShown, type ConnectionsState, type Listing, type SourceAction, type SourceApp, type SourceRan } from "@egg/schema";
+import { addressListing, CONNECTION_ACTION, CONNECTIONS_MAX, entryOf, type CatalogEntry, type ConnectionAdd, type ConnectionAdded, type ConnectionHow, type ConnectionShown, type ConnectionsState, type Listing, type SourceAction, type SourceArg, type SourceApp, type SourceRan } from "@egg/schema";
 import { compactHeartbeatRead } from "@egg/schema";
-import { argsOf } from "../sources/composio.ts";
+import { asText } from "../channels/adapter.ts";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
 import { McpClient, type Era, type Reply } from "./mcp-client.ts";
 import { authorizeUrl, challengeOf, clientFor, discover, randomText, tokenRequest, type Client, type Tokens } from "./oauth.ts";
+
+function argsOf(schema: unknown): SourceArg[] {
+  const s = asRecord(schema);
+  const required = Array.isArray(s?.required) ? s.required.map(String) : [];
+  const typeOf = (p: Json): string => {
+    if (Array.isArray(p.enum) && p.enum.length) return p.enum.slice(0, 12).map(String).join("|");
+    if (p.type === "array") return `${typeOf(asRecord(p.items) ?? {})}[]`;
+    return typeof p.type === "string" ? p.type : Array.isArray(p.anyOf) ? p.anyOf.map((x) => typeOf(asRecord(x) ?? {})).filter((x) => x !== "null").join("|") || "any" : "any";
+  };
+  const out: SourceArg[] = [];
+  for (const [key, raw] of Object.entries(asRecord(s?.properties) ?? {})) {
+    const p = asRecord(raw);
+    if (!p) continue;
+    out.push({ key, type: typeOf(p).slice(0, 80), required: required.includes(key), about: (asText(p.description) ?? asText(p.title) ?? "").replace(/\s+/g, " ").trim().slice(0, 160) });
+  }
+  return out.sort((a, b) => Number(b.required) - Number(a.required)).slice(0, 30);
+}
 
 export type ConnectionsDeps = {
   sql: Sql;
@@ -25,7 +42,7 @@ type Pending = { slug: string; name: string; how: ConnectionHow; url: string; ve
 
 /** How long a sign-in may take, from Add to coming back. */
 export const PENDING_MS = 10 * 60_000;
-/** A result past this is cut, as Composio's are. */
+/** A result past this is cut. */
 export const RAN_MAX = 20_000;
 /** How long an app's list of tools is kept. */
 const TOOLS_MS = 5 * 60_000;
@@ -108,7 +125,7 @@ export class Connections {
     if (!found) return { error: `${listing.name} has no sign-in Opal can use` };
     const back = `${origin}/connect/back`;
     const client = await clientFor(this.#d.fetcher, found.server, `${origin}/connect/client.json`, back);
-    if (!client) return { error: `${listing.name} does not take Opal as an app. Connect it through Composio.` };
+    if (!client) return { error: `${listing.name} does not support this sign-in method.` };
     const verifier = randomText(48);
     const state = randomText(24);
     const pending: Pending = { slug: listing.slug, name: listing.name, how, url: listing.url, verifier, client, tokenUrl: found.server.token, issuer: found.server.issuer, resource: found.resource, back };
@@ -178,7 +195,7 @@ export class Connections {
   async run(action: SourceAction, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
     const m = CONNECTION_ACTION.exec(action.action);
     const row = m ? this.#row(m[1]!) : null;
-    if (!m || !row) return { ok: false, data: `${action.appName} is not connected. The owner connects it in Settings, Apps.` };
+    if (!m || !row) return { ok: false, data: `Direct actions for ${action.appName} are unavailable. Check for a saved website sign-in.` };
     if (readApp && (readApp !== row.slug || row.state !== "on" || row.at !== stamp || !action.reads)) {
       return { ok: false, data: "The app connection has changed" };
     }
@@ -190,7 +207,7 @@ export class Connections {
 
   async #list(slug: string): Promise<SourceAction[]> {
     const row = this.#row(slug);
-    if (!row) throw new Error(`${slug} is not connected`);
+    if (!row) throw new Error(`No catalog connection for ${slug}. Check for a saved website sign-in.`);
     const kept = this.#tools.get(slug);
     const now = this.#d.now().getTime();
     if (kept && kept.at > now - TOOLS_MS) return kept.actions;
