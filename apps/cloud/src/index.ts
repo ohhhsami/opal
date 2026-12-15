@@ -6,6 +6,7 @@ import { copyAddress, mailCopy, sharedDomain } from "./shared-domain.ts";
 import { keysAnswer } from "./build.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
+import { publicEntry } from "./network/origins.ts";
 import { network } from "./network/router.ts";
 import { own } from "./own/router.ts";
 import { sourceAsked, sourceOpen } from "./sources/router.ts";
@@ -39,6 +40,8 @@ export default {
     // A private link, and the one browser that opened it: plan/52-private-links.md.
     const linked = await linkDoor(request, env, url);
     if (linked) return linked;
+    const entry = request.method === "GET" ? publicEntry(url) : null;
+    if (entry) return entry;
     if (url.pathname === "/" && request.method === "GET") return json({ egg: "cloud", ok: true });
     // The network is open to visitors: it asks for no cloud token.
     const open = (await world(request, env)) ?? (await own(request, env)) ?? (await mobile(request, env)) ?? (await figures(request, env)) ?? (await network(request, env));

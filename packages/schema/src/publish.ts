@@ -2,6 +2,8 @@
 // Plan: plan/34-publishing.md. None of these routes takes the cloud token: a visitor has none.
 import { z } from "zod";
 
+export const OPAL_ORIGIN = "https://opal.land";
+
 export const NETWORK_ROUTES = {
   accountPage: "GET /account",                    // the sign-in page. ?code= links a copy of Egg.
   registerOptions: "POST /account/register/options", // body { name } -> passkey creation options

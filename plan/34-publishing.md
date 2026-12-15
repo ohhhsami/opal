@@ -6,12 +6,14 @@ What the assistant may do here alone, must ask about or may never do is its acce
 
 ## The network
 
-- **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. The shared service address ships in Opal (`https://egg-cloud.samiadji-fr-0d7.workers.dev`); an empty `EGG_NETWORK_URL` disables it for isolated tests. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
+- **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. The shared service address ships in Opal (`https://opal.land`); an empty `EGG_NETWORK_URL` disables it for isolated tests. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
 - **Nothing here touches a model sign-in.** An Opal account is not a Claude or OpenAI sign-in ([13-open-decisions.md](13-open-decisions.md) row 10 still stands).
 
 ## Accounts
 
 - **Passkeys only.** An account is a name and a passkey (WebAuthn, discoverable, so signing in asks for nothing typed). The device must verify the person (touch, face or PIN). No password exists to steal, guess or phish, and no mail to set up.
+- **Public addresses (E8, E15).** The shared worker serves sign-in at `https://opal.land/account`, Everyone at `/world`, public links at `/s/<id>` and worlds at `/w/<id>`. The root opens sign-in. Old links and callbacks on the original Worker address keep working.
+- **Earlier passkeys.** The original Worker authorizes only `https://opal.land` through WebAuthn Related Origin Requests. “Use an earlier passkey” uses that original relying party ID and verifies the new origin. New passkeys belong to `opal.land`. Its account cookie uses the `__Host-` prefix.
 - **Signing in happens on the network's own pages** (`/account`), because a passkey belongs to that address. Those pages run only the network's own scripts, cannot be put in a frame, and take a sign-in only from themselves.
 - **Opal on this computer is linked the way a native app signs in.** Opal makes a secret and asks for a code; the owner opens `/account/link?code=` and says yes; the network sends that browser back to Opal on `127.0.0.1` with a grant; only the secret and the grant together are worth a session, once, within ten minutes. A link sent by someone else gives them nothing: the grant never leaves the computer of whoever said yes.
 - **A session is a signed token** (HMAC: account, name, issued, expiry), checked by the worker with no lookup. A full one lasts 30 days: a visitor's browser holds it in a cookie scripts cannot read, Opal holds it in its keys file. Anything that changes something also checks the account has not ended its sessions since ("Sign out everywhere").

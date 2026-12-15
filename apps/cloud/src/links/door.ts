@@ -18,7 +18,11 @@ export function through(request: Request, door: "link" | "tunnel" | null): Reque
 export async function linkDoor(request: Request, env: Env, url: URL): Promise<Response | null> {
   const own = url.pathname === "/l" || url.pathname.startsWith("/l/");
   const held = HELD.exec(request.headers.get("cookie") ?? "")?.[1];
-  const copy = linkCopy(sharedDomain(env), url.hostname);
+  const domain = sharedDomain(env);
+  // The account host never serves a private Mac tunnel.
+  if (url.hostname === domain) return null;
+  const copy = linkCopy(domain, url.hostname);
+  if (domain && url.hostname.endsWith(`.${domain}`) && !copy) return new Response("Not found", { status: 404 });
   // A shared link host must never serve account pages or the API, even after the link ends.
   if (copy) {
     if (!own && !held) return new Response("Link ended", { status: 404 });

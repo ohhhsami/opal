@@ -65,7 +65,7 @@ export async function network(request: Request, env: Env): Promise<Response | nu
   if (!secret) return fail(503, "EGG_VAULT_KEY is not set");
   const now = new Date();
   const who = await whoAsks(secret, request, now);
-  const secure = url.protocol === "https:";
+  const previous = url.searchParams.get("previous") === "1";
   const ours = isOurs(request, url);
   const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   const accounts = env.ACCOUNTS.getByName("all");
@@ -75,7 +75,7 @@ export async function network(request: Request, env: Env): Promise<Response | nu
   const full = changing && bearer ? await fullOf(await readToken(secret, bearer, now)) : null;
   const signedIn = async (account: Account): Promise<Response> => {
     const token = await signToken(secret, account, "full", now);
-    return new Response(JSON.stringify({ account }), { headers: { "content-type": "application/json", "set-cookie": sessionCookie(token, secure) } });
+    return new Response(JSON.stringify({ account }), { headers: { "content-type": "application/json", "set-cookie": sessionCookie(token, url) } });
   };
   const body = async (): Promise<Record<string, unknown>> => ((await readJson(request, 256 * 1024)) ?? {}) as Record<string, unknown>;
   const siteId = SiteId.safeParse(route.params.site).success ? route.params.site! : null;
@@ -106,12 +106,12 @@ export async function network(request: Request, env: Env): Promise<Response | nu
     }
     case "loginOptions": {
       if (!ours) return fail(403, "Not from here");
-      const answer = await accounts.loginOptions(url.origin, from);
+      const answer = await accounts.loginOptions(url.origin, from, previous);
       return answer.ok ? json(answer.value) : fail(429, answer.error);
     }
     case "loginVerify": {
       if (!ours) return fail(403, "Not from here");
-      const answer = await accounts.loginVerify((await body()).response as never, url.origin);
+      const answer = await accounts.loginVerify((await body()).response as never, url.origin, previous);
       return answer.ok ? signedIn(answer.value) : fail(400, answer.error);
     }
     case "me":
@@ -120,7 +120,7 @@ export async function network(request: Request, env: Env): Promise<Response | nu
       if (!ours) return fail(403, "Not from here");
       const mine = await fullOf(who);
       if (mine && (await body()).everywhere === true) await accounts.endSessions(mine.account.id);
-      return new Response("{}", { headers: { "content-type": "application/json", "set-cookie": clearCookie(secure) } });
+      return new Response("{}", { headers: { "content-type": "application/json", "set-cookie": clearCookie(url) } });
     }
     case "linkStart": {
       const b = await body();

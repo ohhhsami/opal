@@ -1,13 +1,14 @@
 // A session is a signed token, checked with no lookup: account id, name, expiry and what it may do.
 // "full" publishes and changes; "visit" only opens things, for a page inside Egg.
-import type { Account } from "@egg/schema";
+import { OPAL_ORIGIN, type Account } from "@egg/schema";
 
 export type Scope = "full" | "visit";
 export type Claims = { account: Account; scope: Scope; expires: number; issued: number };
 
 export const FULL_MS = 30 * 24 * 60 * 60 * 1000;
 export const VISIT_MS = 12 * 60 * 60 * 1000;
-export const COOKIE = "egg_session";
+// A private link on a subdomain cannot set the public account's cookie.
+const cookieName = (url: URL): string => url.origin === OPAL_ORIGIN ? "__Host-egg_session" : "egg_session";
 
 const encoder = new TextEncoder();
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -48,8 +49,9 @@ export async function readToken(secret: string, token: string | null | undefined
 /** Who is asking: a bearer, else a visiting token in ?t= on a socket, else the cookie. What is sent on purpose comes before what rides along. */
 export async function whoAsks(secret: string, request: Request, now: Date): Promise<Claims | null> {
   const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-  const query = new URL(request.url).searchParams.get("t");
-  const cookie = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(request.headers.get("Cookie") ?? "")?.[1];
+  const url = new URL(request.url);
+  const query = url.searchParams.get("t");
+  const cookie = new RegExp(`(?:^|;\\s*)${cookieName(url)}=([^;]+)`).exec(request.headers.get("Cookie") ?? "")?.[1];
   const sent = await readToken(secret, bearer, now);
   if (sent) return sent;
   // An address can end up in a log, so only a short visiting token is taken from one.
@@ -58,9 +60,9 @@ export async function whoAsks(secret: string, request: Request, now: Date): Prom
   return readToken(secret, cookie, now);
 }
 
-export const sessionCookie = (token: string, secure: boolean): string =>
-  `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(FULL_MS / 1000)}${secure ? "; Secure" : ""}`;
-export const clearCookie = (secure: boolean): string => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? "; Secure" : ""}`;
+export const sessionCookie = (token: string, url: URL): string =>
+  `${cookieName(url)}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(FULL_MS / 1000)}${url.protocol === "https:" ? "; Secure" : ""}`;
+export const clearCookie = (url: URL): string => `${cookieName(url)}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${url.protocol === "https:" ? "; Secure" : ""}`;
 
 /** 16 characters from an alphabet that is safe in an address: 80 bits, not to be guessed. */
 export function randomId(length = 16): string {

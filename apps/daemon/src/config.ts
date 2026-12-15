@@ -1,6 +1,6 @@
 // Where things live. Egg's code and the user's eggs are separate folders; keys sit in the user's home, owner-only.
 import type { WorldModel } from "./world/local-model.ts";
-import type { DecisionProvider } from "@egg/schema";
+import { OPAL_ORIGIN, type DecisionProvider } from "@egg/schema";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +26,7 @@ export { PROGRAMS_DIR } from "./programs/home.ts";
  */
 export const CODEX_HOME = process.env.EGG_CODEX_HOME ?? (IN_USE ? join(CONFIG_DIR, "codex") : join(STAGING_DIR, "codex"));
 /** The shared service ships with Opal; deployments may override it, or disable it with an empty value. */
-export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? "https://egg-cloud.samiadji-fr-0d7.workers.dev";
+export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? OPAL_ORIGIN;
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
 export type Keys = {
