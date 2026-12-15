@@ -1,5 +1,5 @@
 // What the parts of a hatchling's object share. The object builds one of these and hands it around.
-import type { ChannelName, ActivityEntry, Hatchling, CloudAgent } from "@egg/schema";
+import type { ChannelName, ActivityEntry, Hatchling, CloudAgent, CloudAccess } from "@egg/schema";
 import type { Machine } from "./machine/machine.ts";
 import type { Appended, NewItem } from "./store/inbox.ts";
 import type { Run } from "./store/runs.ts";
@@ -7,7 +7,7 @@ import type { Sql } from "./store/sql.ts";
 
 /** `agent` is the agent chosen in Egg's settings, or null when none was. `model` is that provider's model, or empty for its own default. */
 /** `budget` is true only when the owner turned Budget on in Settings. */
-export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null; budget?: boolean };
+export type Identity = { hatchling: Hatchling; egg: string; model: string; tz: string; agent?: CloudAgent | null; access?: CloudAccess; budget?: boolean };
 
 export type Core = {
   /** The helper's id, as the Mac knows it. */

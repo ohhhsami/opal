@@ -1,5 +1,6 @@
 // Settings: how the egg looks, and what it is connected to. A theme only remaps tokens. The user can recolour
 // and retype the whole egg; hatchlings cannot.
+import { CLOUD_CHOICES, cloudChoice } from "../cloud-model.ts";
 import { WorldModelRow } from "./WorldModelRow.tsx";
 import { OwnerPriorities } from "./OwnerPriorities.tsx";
 import { DecisionForm } from "./DecisionApi.tsx";
@@ -96,9 +97,12 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const egg = rt.definition.egg;
   const hands = useStore((s) => s.hands);
   const target = useStore(s => s.nav.setupTarget);
-  const toPage = target?.kind === "heartbeat" || target?.kind === "polish" || target?.kind === "computer" ? "helpers" : "general";
+  const toPage = target?.kind === "heartbeat" || target?.kind === "polish" || target?.kind === "computer" || target?.kind === "model-key" ? "helpers" : "general";
   const [page, setPage] = useState<Page>(target ? toPage : lastPage);
-  useEffect(() => { if (target) setPage(toPage); }, [target, toPage]);
+  useEffect(() => {
+    if (target) setPage(toPage);
+    if (target?.kind === "model-key") { setKey(""); setOpen(target.provider); }
+  }, [target, toPage]);
   useEffect(() => {
     if (target && page === toPage) document.getElementById(`setup-${target.kind}`)?.scrollIntoView({ block: "nearest" });
   }, [target, toPage, page]);
@@ -153,17 +157,20 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   useEffect(() => {
     if (cloud && setup.status !== "running") void get<Status>("/api/cloud/build").then(onStatus).catch(() => undefined);
   }, [cloud, setup.status]);
-  const thinks = (agent: "claude" | "codex") => {
-    if (agent === "claude" && !status.keys.anthropic && !status.keys.claudeToken) return toast("Add a Claude subscription token or an Anthropic key first");
-    // OpenAI with no key is the ChatGPT subscription, which is signed in on each machine: its row opens to show where.
-    const bySignIn = agent === "codex" && !status.keys.openai;
-    hold("cloudAgent", agent, () => send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each helper in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }));
+  const chosen = CLOUD_CHOICES.find(c => c.agent === status.cloudAgent && c.access === status.cloudAccess);
+  const thinks = (id: string) => {
+    const settings = cloudChoice(id);
+    const missing = (id === "openai" || id === "anthropic") && !status.keys[id] ? id : null;
+    hold("cloudAgent", id, () => send({ settings }).then(() => {
+      if (id === "chatgpt") { turn("helpers"); setChatgpt(true); }
+      if (missing) { turn("helpers"); setOpen(missing); }
+    }));
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
   const hears = (ears: "live" | "local") => hold("ears", ears, () => send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || st.keys.voice, speaks: st.speaks ?? null }); voiceChanged(); }));
   const talks = (on: boolean) => hold("speaks", on ? "on" : "off", () => send({ settings: { speaks: on } }).then((st) => { setState({ speaks: on ? st.speaks ?? null : null }); voiceChanged(); }));
   const keyRow = (id: "openai" | "anthropic", label: string) => (
-    <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
+    <Link id={target?.kind === "model-key" && target.provider === id ? "setup-model-key" : undefined} icon="key-round" label={label + " API key"} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>
       {open === id && (
         <form className="link-form" onSubmit={(e) => { e.preventDefault(); if (key.trim()) hold("key", id, () => send({ keys: { [id]: key.trim() } })); }}>
           <input className="well" type="password" autoComplete="off" autoFocus placeholder={`${label} key`} value={key} onChange={(e) => setKey(e.target.value)} />
@@ -194,9 +201,9 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
           action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? shared ? "Self-host" : "Set up" : status.cloudUpdate ? "Update" : undefined} busy={holding("cloud")} onAction={connect}>
           {setup.status === "running" && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}
           {(cloud || shared) && (
-            <div className="link-pick">
-              <span>Cloud helpers use</span>
-              <Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "OpenAI" }] as const} value={shown("cloudAgent", (status.cloudAgent ?? "claude") as "claude" | "codex")} busy={holding("cloudAgent")} onPick={thinks} />
+            <div className="link-pick" data-wrap>
+              <span>Cloud helpers · {chosen ? chosen.access === "key" ? "Shared API key" : chosen.id === "chatgpt" ? "Codex CLI sign-in per computer" : "Claude Code sign-in or shared token" : "Automatic"}</span>
+              <Seg options={CLOUD_CHOICES} value={shown("cloudAgent", chosen?.id ?? "")} busy={holding("cloudAgent")} onPick={thinks} />
             </div>
           )}
         </Link>

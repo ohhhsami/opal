@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Helper terminal</title>
+<div id="root" data-egg-mode="light"></div>
+<script type="module">
+  import { createElement as h, StrictMode } from "react";
+  import { createRoot } from "react-dom/client";
+  import "@egg/blocks/styles.css";
+  import "../../src/app.css";
+  import { Terminal } from "../../src/views/Terminal.tsx";
+
+  const root = createRoot(document.querySelector("#root"));
+  window.show = (hatchling, machine, startSignIn) => root.render(h(StrictMode, null,
+    h(Terminal, { key: hatchling, hatchling, name: "Pip", machine, startSignIn })));
+</script>

@@ -25,8 +25,8 @@ describe("who does what, set before Voice", () => {
     const keyed = { ...base, model: "console" as const, anthropic: true, claude: { installed: true, signIn: null } };
     expect(off(keyed, "think")).toMatchObject({ console: null, claude: "Not signed in" });
     expect(off({ ...base, openai: true }, "think")).toMatchObject({ console: null });
-    expect(role({ ...base, model: "console", openai: true }, "cloud")).toMatchObject({ value: "chatgpt", note: "Key for all" });
-    expect(role(keyed, "cloud")).toMatchObject({ value: "claude" });
+    expect(role({ ...base, model: "console", openai: true }, "cloud")).toMatchObject({ value: "openai", note: "Key for all" });
+    expect(role(keyed, "cloud")).toMatchObject({ value: "anthropic" });
   });
 
   it("moves to the other maker at a limit only when it is signed in and allowed", () => {
@@ -41,8 +41,11 @@ describe("who does what, set before Voice", () => {
 
   it("runs the cloud computer on the chosen maker unless set", () => {
     expect(role(base, "cloud")).toMatchObject({ value: "claude", note: "One token for all" });
-    expect(role({ ...base, model: "chatgpt" }, "cloud")).toMatchObject({ value: "chatgpt", note: "Signs in on each" });
+    expect(role({ ...base, model: "chatgpt" }, "cloud")).toMatchObject({ value: "chatgpt", note: "Codex CLI sign-in per computer" });
     expect(role(base, "cloud", { cloudAgent: "codex" })?.value).toBe("chatgpt");
+    const both = { ...base, model: "chatgpt" as const, openai: true };
+    expect(role(both, "cloud")?.value).toBe("chatgpt");
+    expect(role(both, "cloud", { cloudAgent: "codex", cloudAccess: "key" })?.value).toBe("openai");
   });
 
   it("reports image support on ChatGPT Pro independently of voice and the thinking model", () => {

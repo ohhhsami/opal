@@ -157,7 +157,7 @@ Details that matter:
 ## Models and keys
 
 - **Nothing about the cloud is done in a terminal.** Settings has a Set up button: Opal signs the owner in to Cloudflare in the browser, deploys the worker, and connects itself. Once connected, the same row offers Update when the worker is another build ("Updating the worker"). Model keys are the ones in Settings. Opal sends them to the worker whenever they change and when it starts. `pnpm cloud:deploy` does the same for anyone who prefers a terminal.
-- **Any provider Opal supports.** A cloud assistant thinks with an agent that runs in its machine: Claude for an Anthropic key, OpenAI's agent for an OpenAI key. Settings chooses which; with one key, it is that one. Adding a provider is a row in the worker's provider table, a branch in `egg-run`, and a parser for that agent's output.
+- **Any provider Opal supports.** A cloud assistant thinks with an agent that runs in its machine: Claude for an Anthropic key, OpenAI's agent for an OpenAI key. Settings chooses the provider and distinguishes a subscription from a shared API key ([28-cloud-sign-in.md](28-cloud-sign-in.md), E8, E16). Adding a provider is a row in the worker's provider table, a branch in `egg-run`, and a parser for that agent's output.
 - Keys are kept in the worker, sealed with the vault key, in a store of their own that no assistant can list. The machine never holds one: every model call leaves through the worker, which adds the key and counts the tokens against the assistant's budget, the same way for every provider.
 - A copy of Opal sends only the keys it holds. It never removes one another copy sent.
 - A run by key is metered: the cost is real and per run. A run by sign-in uses the owner's own subscription, as local runs do.

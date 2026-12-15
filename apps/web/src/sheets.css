@@ -76,6 +76,7 @@
 .link-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px 12px 64px; font-size: 13px; color: var(--egg-ink-2); }
 /* A chat channel: the pairing code to send from the phone, and the collections its cloud half may see. */
 .link-code { font-family: var(--egg-font-mono, ui-monospace, monospace); font-size: 22px; font-weight: 600; letter-spacing: 0.22em; color: var(--egg-ink); user-select: all; }
+.link-pick[data-wrap] > .seg { max-width: 100%; flex-wrap: wrap; }
 .link-pick[data-wrap] { flex-direction: column; align-items: flex-start; gap: 8px; }
 /* Inside a row's own well, which is already set in: no second indent, and the buttons at the far end. */
 .link-pick[data-flush] { padding: 0 0 2px; }

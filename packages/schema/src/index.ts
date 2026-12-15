@@ -32,6 +32,7 @@ export * from "./personal-websites.ts";
 export * from "./connections.ts";
 export * from "./links.ts";
 export * from "./cloud.ts";
+export * from "./cloud-model.ts";
 export * from "./model-quota.ts";
 export * from "./views.ts";
 export * from "./text.ts";

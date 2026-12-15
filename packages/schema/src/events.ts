@@ -248,7 +248,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** The Settings control an owner can open from an optional setup guide. */
-export type SetupTarget = { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
+export type SetupTarget = { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
 export type SetupGuide = { target: SetupTarget; steps: string[] };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
 export type Bubble = { setupGuide?: SetupGuide; requestedReply?: boolean; personalOriginal?: import("./personal.ts").ItemRef; personalView?: import("./personal.ts").PersonalPlace; receipt?: import("./voice-cues.ts").SavedVoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").PlayedVoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
@@ -314,8 +314,8 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "messages"; messages: OutMessage[] }
   /** Who is in a phone booth now, whole each time: writing through a channel, or being written to. */
   | { type: "calls"; calls: ChannelCall[] }
-  /** The cloud run could not start without a model credential; open that machine's sign-in. */
-  | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent }
+  /** The cloud run could not start without a model credential; open the named CLI login or API key field. */
+  | { type: "cloud-auth-needed"; hatchling: string; agent: CloudAgent; access?: "subscription" | "key"; message?: string }
   /** A routine waits for an app the owner has not signed in to: show them that hatchling's routines, where Connect is. */
   | { type: "connect-app"; hatchling: string; source: string; app: string; name: string }
   /** Which hatchlings' computers in the cloud are at work now. */

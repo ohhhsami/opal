@@ -134,11 +134,13 @@ export class HatchlingAgent extends Agent<Env> {
     const agent = body.data.agent ?? null;
     // Each provider has its own model names. With none given, Claude uses the worker's default and the others their own.
     const chosen = model ?? hatchling.model ?? (agent === "codex" ? "" : this.env.EGG_MODEL);
+    const access = request.headers.get("x-egg-model-access");
+    if (access !== null && (access !== "subscription" && access !== "key" || !agent)) return fail(400, "invalid model access");
     if (hatchling.id !== this.#core.id) return fail(400, "the helper id does not match the path");
     if (hatchling.runs !== "cloud+local") return fail(400, "this helper has no cloud half");
     const first = this.#identity() === null;
     const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
-    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, budget: body.data.budget === true } satisfies Identity);
+    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, access: access ?? undefined, budget: body.data.budget === true } satisfies Identity);
     await this.#plan();
     this.#watch(hatchling);
     if (first) this.#log("note", `Provisioned: ${hatchling.job}`);

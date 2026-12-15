@@ -1,6 +1,6 @@
 // Where the owner's ChatGPT subscription is signed in. Unlike Claude's, it has no token that serves every
 // computer: it is one sign-in on this Mac, and one on each cloud hatchling's machine (plan/28-cloud-sign-in.md).
-export type ChatgptWhere = { mac: boolean; cloud: { id: string; name: string; signedIn: boolean }[] };
+export type ChatgptWhere = { mac: boolean; cloud: { id: string; name: string; signedIn: boolean | null }[] };
 
 /** The row's one line. */
 export function chatgptState(where: ChatgptWhere): string {

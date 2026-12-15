@@ -1,6 +1,7 @@
 // The daemon's state: at most one open egg, and the setup that leads to it.
 import type { DecisionInput } from "@egg/schema";
 import { decisionKeys, decisionStatus } from "./judges/provider.ts";
+import { cloudModel } from "./cloud/model-access.ts";
 import { CloudBuild } from "./cloud/build.ts";
 import { CloudSetup } from "./cloud/setup.ts";
 import { existsSync, readdirSync } from "node:fs";
@@ -62,6 +63,7 @@ export class App {
     const keys = loadKeys();
     const settings = loadSettings();
     const decision = decisionStatus(keys);
+    const model = cloudModel(settings, keys);
     const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
     const chatgpt = (await codexSignIn()) === "chatgpt";
     // Whether the ChatGPT sign-in opens live voice is asked in the background, and told once known.
@@ -79,7 +81,8 @@ export class App {
       keys: { voice: !!keys.openai || (chatgpt && canTryCodexLive()), judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt },
       // What cloud hatchlings think with, and how setting the cloud up is going.
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
-      cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
+      cloudAgent: model?.agent ?? settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
+      cloudAccess: model?.access,
       cloudSetup: this.cloudSetup.state,
       // True once the worker has said it is another build than the one this copy carries.
       cloudUpdate: this.cloudBuild.update === true,

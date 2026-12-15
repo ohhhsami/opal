@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocket } from "ws";
@@ -39,6 +39,52 @@ describe("model keys go from the app to the cloud", () => {
 });
 
 describe("what a cloud hatchling thinks with", () => {
+  it("opens the main agent first and reports only credential names confirmed by the worker", async () => {
+    const { s } = await world({ claudeToken: "local-only" }, { agent: "codex", cloudAgent: "claude" });
+    try {
+      const call = vi.spyOn(s.cloud, "call").mockResolvedValueOnce({ providers: ["openai", "claude-token", "other"], build: "v1" });
+      expect(await s.cloud.terminalAccess()).toEqual({ main: "codex", shared: ["openai", "claude-token"] });
+      expect(call).toHaveBeenCalledWith("GET", "/keys");
+      call.mockRejectedValueOnce(new Error("offline"));
+      expect(await s.cloud.terminalAccess()).toEqual({ main: "codex", shared: null });
+    } finally { await s.stop(); }
+  });
+
+  it.each([[undefined, "codex"], ["claude", "claude"]] as const)("asks for the chosen sign-in when the cloud choice is %s", async (cloudAgent, expected) => {
+    const { s, egg } = await world({}, { agent: "codex", cloudAgent });
+    try {
+      vi.spyOn(s.cloud, "state").mockResolvedValue({ machine: { thinksWith: { agent: "claude", by: "nothing" } } } as never);
+      expect(await s.cloud.runNow(cloudHatchling as never)).toMatchObject({ error: "needs-sign-in" });
+      expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "cloud-auth-needed", hatchling: "h_prices", agent: expected }));
+    } finally { await s.stop(); }
+  });
+
+  it("asks a new helper for its own ChatGPT login even with a key for voice", async () => {
+    const { s, egg } = await world({ openai: "voice-key" }, { agent: "codex", byKey: false });
+    const state = { machine: { signedIn: [], thinksWith: { agent: "codex", by: "key" } } };
+    try {
+      const call = vi.spyOn(s.cloud, "call").mockResolvedValueOnce({ created: true, state });
+      await s.cloud.provision(cloudHatchling as never);
+      expect(call.mock.calls[0]?.[3]).toMatchObject({ "x-egg-model-access": "subscription" });
+      const message = "Sign in to ChatGPT (Codex CLI) on Pip’s cloud computer.";
+      expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "notice", text: message }));
+      vi.spyOn(s.cloud, "state").mockResolvedValue(state as never);
+      expect(await s.cloud.helperState("h_prices")).toMatchObject({ modelNeeded: { agent: "codex", access: "subscription" } });
+      expect(await s.errands.send(cloudHatchling as never, "Get prices")).toBe(message);
+      expect(call.mock.calls.some(([, path]) => path.includes("/run"))).toBe(false);
+    } finally { await s.stop(); }
+  });
+
+  it("opens model keys when a paid API is selected and only the CLI is signed in", async () => {
+    const { s, egg } = await world({}, { agent: "codex", cloudAgent: "codex", cloudAccess: "key" });
+    try {
+      vi.spyOn(s.cloud, "state").mockResolvedValue({ machine: { signedIn: ["codex"], thinksWith: { agent: "codex", by: "sign-in" } } } as never);
+      expect(await s.cloud.runNow(cloudHatchling as never)).toMatchObject({ error: "needs-api-key" });
+      expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "cloud-auth-needed", agent: "codex", access: "key",
+        message: "Add an OpenAI API key in Settings → Helpers for Pip’s cloud computer." }));
+    } finally { await s.stop(); }
+  });
+
   it("is the owner's choice, sent as it is; with no choice nothing is sent and the cloud half picks", async () => {
     expect((await world({ openai: "sk-o" })).s.cloud.agent).toBeUndefined();
     expect((await world({ anthropic: "sk-a", openai: "sk-o" }, { cloudAgent: "codex" })).s.cloud.agent).toBe("codex");

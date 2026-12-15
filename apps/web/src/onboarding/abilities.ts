@@ -1,6 +1,7 @@
 // Who does what, decided before setup moves on (plan/48-onboarding.md): thinking, a limit, the cloud computer,
 // image generation and voice. Choices follow this Mac's sign-ins, and rows without choices report a status (E16).
 // Codex checks images and live voice independently of each other and of the saved OpenAI key.
+import { CLOUD_CHOICES } from "../cloud-model.ts";
 import type { GlyphName } from "./glyphs.ts";
 import type { ModelChoice, SetupState } from "./state.ts";
 
@@ -40,20 +41,22 @@ export const liveOpen = (s: SetupState): boolean => s.openai || !!s.chatgpt.live
 const otherOf = (m: ModelChoice): ModelChoice => (m === "chatgpt" ? "claude" : "chatgpt");
 const NAME: Record<ModelChoice, string> = { claude: "Claude", chatgpt: "ChatGPT", console: "API" };
 
-export function rolesOf(s: SetupState, o: { otherBrain?: boolean; cloudAgent?: "claude" | "codex" | null }): Role[] {
+export function rolesOf(s: SetupState, o: { otherBrain?: boolean; cloudAgent?: "claude" | "codex" | null; cloudAccess?: "key" | "subscription" }): Role[] {
   const plan = s.model === "claude" ? s.claude.signIn?.plan : s.model === "chatgpt" ? s.chatgpt.plan : null;
   const small = !!plan && SMALL[s.model].includes(plan);
   const other = otherOf(s.model), otherOff = whyNot(s, other);
   /** By key, an OpenAI key alone thinks with Codex (plan/05-agent-runtime.md). */
   const codex = s.model === "chatgpt" || (s.model === "console" && s.openai && !s.anthropic);
-  const cloud = o.cloudAgent ? (o.cloudAgent === "codex" ? "chatgpt" : "claude") : codex ? "chatgpt" : "claude";
+  const agent = o.cloudAgent ?? (codex ? "codex" : "claude");
+  const access = o.cloudAccess ?? (s.model === "console" && (agent === "codex" ? s.openai : s.anthropic) ? "key" : "subscription");
+  const cloud = CLOUD_CHOICES.find(c => c.agent === agent && c.access === access)!;
   const roles: Role[] = [
     { id: "think", glyph: "spark", label: "Thinking", value: s.model, note: planOf(s), ...(small ? { warn: "Small limits" } : {}),
       choices: (["claude", "chatgpt", "console"] as const).map((m) => ({ id: m, label: NAME[m], off: whyNot(s, m) })) },
     { id: "limit", glyph: "back", label: "At a limit", value: o.otherBrain !== false && !otherOff ? "other" : "wait",
       choices: [{ id: "other", label: NAME[other], off: otherOff }, { id: "wait", label: "Wait" }] },
-    { id: "cloud", glyph: "cloud", label: "Cloud", value: cloud, note: cloud === "claude" ? "One token for all" : s.openai ? "Key for all" : "Signs in on each",
-      choices: [{ id: "claude", label: "Claude" }, { id: "chatgpt", label: "ChatGPT" }] },
+    { id: "cloud", glyph: "cloud", label: "Cloud", value: cloud.id, note: access === "key" ? "Key for all" : cloud.id === "claude" ? "One token for all" : "Codex CLI sign-in per computer",
+      choices: CLOUD_CHOICES.filter(c => c.access === "subscription" || s[c.id]) },
     { id: "pictures", glyph: "apps", label: "Image generation", value: s.openai || (s.chatgpt.signedIn && s.chatgpt.images) ? "Available" : "Unavailable", choices: [] },
     { id: "voice", glyph: "wave", label: "Voice", value: liveOpen(s) ? s.ears : "local",
       choices: [{ id: "local", label: "On this Mac" }, { id: "live", label: "Live", ...(liveOpen(s) ? {} : { off: KEY }) }] },

@@ -106,7 +106,7 @@ export function routes(r: Router, app: App): void {
       const cloud = app.services?.cloud;
       if (!cloud?.connected) return [];
       // Opal's half for the phone has no terminal to sign in from, so only hatchlings made with a cloud half are listed.
-      return Promise.all(cloud.halves().filter((h) => egg().definition.hatchlings[h.id]?.runs === "cloud+local").map(async (h) => ({ id: h.id, name: h.name ?? h.id, signedIn: (await cloud.state(h.id).catch(() => null))?.machine?.signedIn ?? [] })));
+      return Promise.all(cloud.halves().filter((h) => egg().definition.hatchlings[h.id]?.runs === "cloud+local").map(async (h) => ({ id: h.id, name: h.name ?? h.id, signedIn: (await cloud.state(h.id).catch(() => null))?.machine?.signedIn ?? null })));
     },
   });
 
@@ -454,6 +454,7 @@ export function routes(r: Router, app: App): void {
     if (!existsSync(path) || !statSync(path).isFile()) throw new HttpError(404, "No such file");
     const type = siteType(path);
     if (type.startsWith("text/html")) {
+  r.get("/api/cloud/terminal", () => s().cloud.terminalAccess());
       const page = Buffer.from(withEmbedBridge(readFileSync(path, "utf8")));
       c.res.writeHead(200, { "content-type": type, "content-length": page.length, "cache-control": "no-cache", "x-content-type-options": "nosniff" });
       c.res.end(page);
@@ -473,7 +474,8 @@ export function routes(r: Router, app: App): void {
       return;
     }
     if (what === "library") return helperLibrary(s(), hatchling);
-    if (!["state", "activity", "approvals"].includes(what)) throw new HttpError(404, "Unknown");
+    if (what === "state") return s().cloud.helperState(hatchling);
+    if (!["activity", "approvals"].includes(what)) throw new HttpError(404, "Unknown");
     return s().cloud.call("GET", `/h/${hatchling}/${what}${what === "activity" ? `?after=${Number(c.query.get("after") ?? 0)}` : ""}`);
   });
   r.post("/api/cloud/:hatchling/:what", async (c) => {

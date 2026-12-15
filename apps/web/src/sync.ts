@@ -1,7 +1,7 @@
 import { canvasCreationsChanged, invalidate as refreshPersonal } from "./personal/store.ts";
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
+import { AGENT_PROVIDER, assistantName, modelAccessPrompt, isDialogue, type Approval, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { flushSync } from "react-dom";
 import { ApiError, get, post } from "./api.ts";
@@ -132,11 +132,17 @@ function onEvent(ev: StreamEvent): void {
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
     case "messages": setState({ messages: ev.messages }); break;
     case "calls": setState({ calls: ev.calls }); break;
-    case "cloud-auth-needed":
-      setState({ cloudAuth: { hatchling: ev.hatchling, agent: ev.agent } });
-      go({ overlay: "hatchling", subject: ev.hatchling });
-      toast(`${ev.agent === "codex" ? "ChatGPT" : "Claude"} sign-in needed. Finish it, then retry.`);
+    case "cloud-auth-needed": {
+      const access = ev.access ?? "subscription";
+      if (access === "key") {
+        go({ overlay: "settings", setupTarget: { kind: "model-key", provider: AGENT_PROVIDER[ev.agent] } });
+      } else {
+        setState({ cloudAuth: { hatchling: ev.hatchling, agent: ev.agent } });
+        go({ overlay: "hatchling", subject: ev.hatchling });
+      }
+      toast(ev.message ?? modelAccessPrompt(assistantName(getState().definition.hatchlings[ev.hatchling]), { agent: ev.agent, access }));
       break;
+    }
     // A routine waits for an app nobody signed in to: its hatchling's routines open, where Connect is.
     case "connect-app":
       go({ overlay: "hatchling", subject: ev.hatchling });

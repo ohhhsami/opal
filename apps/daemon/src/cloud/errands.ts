@@ -76,7 +76,7 @@ export class Errands {
         throw error;
       });
       if (!begun.run) {
-        const why = begun.error === "needs-sign-in" ? "Your computer needs you to sign in." : `Your computer could not start. ${begun.error ?? "Try again."}`;
+        const why = begun.error === "needs-sign-in" || begun.error === "needs-api-key" ? this.s.cloud.accessMessage(h) : `Your computer could not start. ${begun.error ?? "Try again."}`;
         this.s.egg.db.transaction(() => {
           if (e.operation && begun.error?.startsWith("Delivery is unknown")) this.s.egg.db.setMeta("handoff:" + e.operation, why);
           if (e.growthPath) this.s.growth.finished(h.id, e.growthPath, why);
@@ -144,7 +144,7 @@ export class Errands {
         const artifact = e.expected === "file" && executed && !refused ? await verifiedFile(this.s, e.run, e.localRun ? this.s.runs.get(e.localRun)?.request ?? e.task : e.task, e.hatchling) : undefined;
         const missing = e.expected === "file" && !artifact || e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
         const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
-        const needsSignIn = outcome.includes("Nothing to think with.");
+        const needsModelAccess = outcome.includes("Nothing to think with.") || outcome.startsWith("error: Model access needed.");
         // A part Opal could not keep never hides the answer itself: the words still arrive, with what was lost.
         const said = run?.answer?.trim();
         const answerOnly = !e.expected || e.expected === "answer";
@@ -152,19 +152,15 @@ export class Errands {
         const answer = !h ? "The helper was removed before its answer arrived."
           : kept ? `${said}\n\nOne part of this could not be kept in Opal. ${plainNote(refused!.note)}`
           : refused ? `My computer finished, but Opal could not keep its result. ${plainNote(refused.note)}`
-          : needsSignIn ? "My computer needs you to sign in before it can finish."
+          : needsModelAccess ? this.s.cloud.accessMessage(h)
           : outcome && !outcome.startsWith("done") ? `My computer could not finish. ${outcome}`
           : missing ? `Opal received no ${expectedName} for this task.`
           : run?.answer?.trim() || (receipts.some(r => r.outcome === "applied") ? "Opal received the result." : "My computer finished without returning an answer.");
-        if (needsSignIn && h) {
-          const state = await this.s.cloud.state(h.id).catch(() => null);
-          const agent = state?.machine?.thinksWith?.agent ?? this.s.cloud.agent ?? "claude";
-          this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, agent });
-        }
+        if (needsModelAccess && h) this.s.cloud.requestModelAccess(h);
         const applied = receipts.some(r => r.outcome === "applied");
         const delivered = !!h && (kept || !refused && !missing && outcome.startsWith("done") && (!!said || applied));
-        // Signing the computer in is the owner's to do: the page asks for it, and the helper has nothing to add.
-        const left = !!h && !e.growthPath && !needsSignIn && await leaves(this.s, e, answer, delivered, applied);
+        // Connecting the model is the owner's to do: the page asks for it, and the helper has nothing to add.
+        const left = !!h && !e.growthPath && !needsModelAccess && await leaves(this.s, e, answer, delivered, applied);
         const complete = delivered && !left;
         this.s.egg.db.transaction(() => {
           this.post(e, answer, artifact, !!e.localRun && this.s.runs.requests.carries(e.localRun));

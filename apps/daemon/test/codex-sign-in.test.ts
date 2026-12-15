@@ -21,6 +21,7 @@ describe("the ChatGPT subscription on this Mac", () => {
   it("reads what Codex says about its sign-in", () => {
     expect(readStatus(0, "Logged in using ChatGPT")).toBe("chatgpt");
     expect(readStatus(0, "Logged in using an API key - sk-proj-***")).toBe("key");
+    expect(readStatus(0, "Use ChatGPT for subscriptions\nLogged in using an API key")).toBe("key");
     expect(readStatus(1, "Not logged in")).toBeNull();
   });
 

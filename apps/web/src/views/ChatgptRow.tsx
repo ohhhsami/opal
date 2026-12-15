@@ -27,22 +27,24 @@ export function ChatgptRow({ mac, open, onOpen, onStatus }: { mac: boolean; open
   const busy = !!session?.running;
   return (
     <Link icon="sparkles" label="ChatGPT subscription" state={chatgptState({ mac, cloud })} ok={mac || cloud.some((h) => h.signedIn) ? true : null}
-      action={open ? undefined : mac ? "Change" : "Sign in"} onAction={() => { onOpen(true); if (!mac) start("in"); }}>
+      action={open ? undefined : "Manage"} onAction={() => onOpen(true)}>
       {open && (
         <div className="link-term" ref={well}>
           {session && <TerminalView url={`/api/chatgpt/terminal?do=${session.what}`} session={`chatgpt:${session.what}:${session.n}`} small onEnded={ended} />}
           {cloud.length > 0 && (
             <div className="link-pick" data-wrap data-flush>
-              <span>In the cloud</span>
+              <span>ChatGPT · Codex CLI on each cloud computer</span>
               <span className="link-chips">
-                {cloud.map((h) => h.signedIn
-                  ? <span key={h.id} className="chip" data-on data-static>{h.name}</span>
-                  : <button type="button" key={h.id} className="chip" aria-label={`Sign ${h.name} in`} onClick={() => signIn(h.id)}>{h.name}</button>)}
+                {cloud.map((h) => h.signedIn === null
+                  ? <button type="button" key={h.id} className="chip" onClick={look}>{h.name} · Check again</button>
+                  : h.signedIn
+                  ? <span key={h.id} className="chip" data-on data-static>{h.name} · Signed in</span>
+                  : <button type="button" key={h.id} className="chip" aria-label={`Sign in to ChatGPT on ${h.name}’s cloud computer`} onClick={() => signIn(h.id)}>{h.name} · Sign in</button>)}
               </span>
             </div>
           )}
           <div className="link-form" data-end>
-            {!busy && mac && <button type="button" className="egg-button" onClick={() => start("out")}>Sign out</button>}
+            {!busy && mac && <button type="button" className="egg-button" onClick={() => start("out")}>Sign out on this Mac</button>}
             {!busy && !mac && <button type="button" className="egg-button" data-tone="accent" onClick={() => start("in")}>Sign in on this Mac</button>}
             <button type="button" className="egg-button" onClick={shut}>{busy ? "Cancel" : "Done"}</button>
           </div>

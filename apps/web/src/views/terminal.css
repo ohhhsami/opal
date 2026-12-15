@@ -3,14 +3,16 @@
 .terminal-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--egg-3); height: var(--egg-row); font-size: var(--egg-text-s); }
 .terminal-bar .screen-mode { display: inline-flex; gap: var(--egg-3); }
 .terminal-bar .screen-mode button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--egg-ink-3); font-weight: 500; }
-.terminal-bar .screen-mode button[aria-pressed="true"] { color: var(--egg-ink); }
+.terminal-bar .screen-mode button[aria-pressed="true"] { color: var(--egg-ink); font-weight: 600; }
+.terminal-bar .screen-mode button[data-ready] svg { color: var(--egg-tone-green); }
 .terminal-bar .screen-dot { all: unset; width: 8px; height: 8px; border-radius: 50%; background: var(--egg-tone-neutral); transition: background var(--egg-fast) var(--egg-ease); }
 .terminal-bar .screen-dot[data-status="connecting"] { background: var(--egg-tone-amber); }
 .terminal-bar .screen-dot[data-status="live"] { background: var(--egg-tone-green); }
 .terminal-bar .screen-dot:enabled { cursor: pointer; }
 .terminal-bar .screen-mode button:focus-visible, .terminal-bar .screen-dot:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; border-radius: var(--egg-radius-s); }
 .terminal-bar .screen-dot:focus-visible { border-radius: 50%; }
-.terminal-bar .screen-mode button[data-signed] { color: var(--egg-tone-green); }
+.terminal-access { display: flex; flex-direction: column; align-items: flex-start; gap: var(--egg-2); padding: var(--egg-3); border-radius: var(--egg-radius); background: var(--egg-surface-2); font-size: var(--egg-text-s); }
+.terminal-method { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--egg-2); width: 100%; }
 .terminal-frame { position: relative; height: min(56vh, 520px); min-height: 260px; overflow: hidden; border-radius: var(--egg-radius); background: var(--egg-surface-2); box-shadow: inset 0 0 0 1px var(--egg-line); }
 /* The app tightens its letter spacing a little. A terminal measures its own cells, and must not inherit that. */
 .terminal-frame[data-small] { height: 264px; min-height: 0; }

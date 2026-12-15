@@ -50,6 +50,7 @@ export type Settings = {
   worldModel?: WorldModel | null;
   /** What cloud hatchlings think with. Unset means whichever provider has a key. */
   cloudAgent?: "claude" | "codex";
+  cloudAccess?: "subscription" | "key";
   /** What hears the user: the hosted voice, or a detector and a transcriber on this computer that speak nothing. */
   ears: "live" | "local";
   /** Do the local ears answer aloud. `speakVoice` is which of the speaking model's voices. */

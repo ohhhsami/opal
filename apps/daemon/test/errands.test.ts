@@ -39,7 +39,7 @@ describe("the local half gives its cloud half work", () => {
     const launch = vi.spyOn(s.cloud, "runNow").mockResolvedValueOnce({ run: null, error: "needs-sign-in" });
     try {
       s.growth.grow(helper, path);
-      await vi.waitFor(() => expect(idea()).toMatchObject({ status: "suggested", issue: expect.stringContaining("sign in") }));
+      await vi.waitFor(() => expect(idea()).toMatchObject({ status: "suggested", issue: expect.stringContaining("Sign in to Claude (Claude Code CLI) on Pip’s cloud computer") }));
       s.growth.grow(helper, path);
       expect(s.growth.grow(helper, path)).toBe(false);
       await vi.waitFor(() => expect(calls.filter(c => c.path.endsWith("/run"))).toHaveLength(1));

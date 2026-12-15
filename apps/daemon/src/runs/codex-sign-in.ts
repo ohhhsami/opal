@@ -30,7 +30,7 @@ export function bundledCodex(): string[] | null {
 }
 
 /** What `codex login status` said. It ends with 0 when signed in, and names ChatGPT when that is how. */
-export const readStatus = (code: number, text: string): CodexSignIn => (code !== 0 ? null : /chatgpt/i.test(text) ? "chatgpt" : "key");
+export const readStatus = (code: number, text: string): CodexSignIn => (code !== 0 ? null : /logged in (?:using|with) chatgpt\b/i.test(text) ? "chatgpt" : "key");
 
 /** Codex said, in so many words, that it is not signed in: it ran, ended with an error, and said so. */
 export const saysSignedOut = (code: number | string | null | undefined, text: string): boolean => typeof code === "number" && code !== 0 && /not logged in|not signed in/i.test(text);

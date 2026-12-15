@@ -1,6 +1,6 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { newId, otherCards, type CloudAgent, type LoginShown, type People, type SourceApp } from "@egg/schema";
+import { assistantName, modelAccessPrompt, newId, otherCards, type CloudAgent, type LoginShown, type People, type SourceApp } from "@egg/schema";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -139,9 +139,9 @@ export class RunLoop {
     if (getRun(sql, id)?.status !== "starting") return;
     // open: browser and web search. listed: browser, on the allowed hosts only. offline: neither.
     const reach = hatchling.scope.internet === true ? "open" : browser ? "listed" : "offline";
-    await findSignIns(this.#core);
+    if (this.#core.identity().access !== "key") await findSignIns(this.#core);
     const { agent, by } = await decideThinking(this.#core);
-    if (by === "nothing") throw new Error("Nothing to think with. Add a Claude subscription token or a model key in Settings, or sign in from this machine's terminal");
+    if (by === "nothing") throw new Error("Model access needed. " + modelAccessPrompt(assistantName(hatchling), { agent, access: this.#core.identity().access ?? "subscription" }));
     setMeta(sql, "run.agent", agent);
     setMeta(sql, "run.auth", { id, by });
     // Each provider has its own model names, so a model chosen for one agent is not handed to the other.

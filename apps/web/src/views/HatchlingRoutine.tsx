@@ -89,7 +89,7 @@ export function Work({ p }: { p: Profile }) {
 
 /** For a hatchling with no computer of its own: give it one, or sign in to Opal (the shared cloud) first. */
 export function NoComputer({ id, p, changed }: { id: string; p: Profile; changed: () => void }) {
-  if (p.computer === "sign-in") return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void signIn().then(changed)}><Icon name="user" size={13} />Sign in for a computer</button></div>;
+  if (p.computer === "sign-in") return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void signIn().then(changed)}><Icon name="user" size={13} />Sign in to Opal for a computer</button></div>;
   if (p.computer === "no-cloud") return <div className="routine-line"><span className="egg-ink-2">No cloud connected</span><button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={13} />Connect</button></div>;
   return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void post(`/api/hatchlings/${id}/computer`).then(changed).catch((e: Error) => toast(e.message))}><Icon name="monitor" size={13} />Give it a computer</button></div>;
 }
