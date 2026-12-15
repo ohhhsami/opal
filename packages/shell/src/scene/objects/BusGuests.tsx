@@ -1,15 +1,12 @@
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { useRef, type RefObject } from "react";
 import { Mesh, Vector3, type Group, type Material } from "three/webgpu";
-import { BUS, ridersFor } from "../../engine/arrival.ts";
 import type { Engine } from "../../engine/engine.ts";
 import type { Materials } from "./materials.ts";
-import { FIGURES } from "./pets/figures/index.ts";
 import { makePet } from "./pets/pet.ts";
 
-const FIGURE_IDS = Object.keys(FIGURES);
-
-function makeGuest(species: string, mats: Materials, phase: number) {
+export type Guest = ReturnType<typeof makeGuest>;
+export function makeGuest(species: string, mats: Materials, phase: number) {
   const pet = makePet(species, 1, mats, phase);
   const parts: { mesh: Mesh; original: Material; faded: Material; shadow: boolean }[] = [];
   const copies = new Map<Material, Material>();
@@ -47,35 +44,21 @@ function makeGuest(species: string, mats: Materials, phase: number) {
 }
 
 /** The first bus's visiting figures exist only in the scene. */
-export function BusGuests({ engine, mats }: { engine: Engine; mats: Materials }) {
+export function BusGuests({ engine, some }: { engine: Engine; some: RefObject<Guest[]> }) {
   const group = useRef<Group>(null);
-  const visit = useRef<{ key: string | undefined; guests: ReturnType<typeof makeGuest>[] }>({ key: undefined, guests: [] });
   const projected = useRef(new Vector3());
-  useEffect(() => () => { for (const guest of visit.current.guests) guest.dispose(); }, []);
 
   useFrame(({ clock }) => {
     const parent = group.current;
     if (!parent) return;
     const here = engine.arrivals.guests();
-    const current = visit.current;
-    if (current.key !== here?.key) {
-      for (const guest of current.guests) guest.dispose();
-      current.guests = [];
-      current.key = here?.key;
-    }
     parent.visible = engine.level === "room" && !!here;
     if (!here || !parent.visible) return;
-    const i = current.guests.length;
-    if (i < here.frames.length) {
-      const seats = BUS.windows.length + 1;
-      const index = ridersFor(here.key, seats + i + 1, FIGURE_IDS.length).at(-1)!;
-      const guest = makeGuest(FIGURE_IDS[index]!, mats, i * 1.7);
-      parent.add(guest.pet.group);
-      current.guests.push(guest);
-    }
-    for (const [k, guest] of current.guests.entries()) {
-      const f = here.frames[k]!;
+    for (const [k, guest] of some.current.entries()) {
       const body = guest.pet.group;
+      if (body.parent !== parent) parent.add(body);
+      const f = here.frames[k];
+      if (!f) { body.visible = false; continue; }
       const edge = Math.abs(projected.current.set(f.x, f.y + 0.3, f.z).project(engine.camera).x);
       const edgeOpacity = f.landed ? Math.max(0, Math.min(1, (1.05 - edge) / 0.3)) : 1;
       const opacity = Math.min(f.opacity, edgeOpacity);

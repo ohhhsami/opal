@@ -11,11 +11,22 @@ type Running = Visit & { t0: number; who: (string | null)[]; off: number; shot: 
 
 export class Arrivals {
   private visits: Running[] = [];
+  /** The spatial room sets these while it prepares the bus and its first cast. */
+  busReady = true;
+  firstBusReady = true;
   /** The time everything was last moved to, so the bus and its riders are drawn at one and the same moment. */
   private now = 0;
 
   get busy(): boolean {
     return this.visits.length > 0;
+  }
+
+  get waitingForAssets(): boolean {
+    return this.busy && (!this.busReady || this.waitingForFirstCast);
+  }
+
+  get waitingForFirstCast(): boolean {
+    return !this.firstBusReady && !!this.visits[0]?.shot;
   }
 
   /**
@@ -41,8 +52,8 @@ export class Arrivals {
   private advance(now: number): void {
     const maxStep = 0.1;
     const first = this.visits[0];
-    if (first?.shot && now > this.now + maxStep) {
-      const lost = now - this.now - maxStep;
+    if (first && (this.waitingForAssets || first.shot)) {
+      const lost = this.waitingForAssets ? Math.max(0, now - first.t0) : Math.max(0, now - this.now - maxStep);
       for (const v of this.visits) v.t0 += lost;
     }
     this.now = now;
@@ -80,7 +91,7 @@ export class Arrivals {
   /** Only the first group gets a close-up. Travelling away gives the camera back for good. */
   firstBus() {
     const v = this.visits[0];
-    if (!v?.shot) return null;
+    if (!v?.shot || this.waitingForAssets) return null;
     return { visit: v, seconds: this.now - v.t0 };
   }
 
@@ -90,10 +101,10 @@ export class Arrivals {
   }
 
   /** The bus that is here now, if one is. */
-  bus(): { key: string; frame: BusFrame } | null {
+  bus(): { key: string; firstBus: boolean; frame: BusFrame } | null {
     const v = this.visits[0];
-    if (!v || this.now < v.t0) return null;
-    return { key: v.key, frame: busAt(this.now - v.t0, v) };
+    if (!v || this.now < v.t0 || this.waitingForAssets) return null;
+    return { key: v.key, firstBus: !!v.firstBus, frame: busAt(this.now - v.t0, v) };
   }
 
   guests(): { key: string; frames: GuestFrame[] } | null {

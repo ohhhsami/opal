@@ -97,6 +97,21 @@ describe("the first helper", () => {
     expect(e.arrivalOf("pip")!.aboard).toBe(1);
   });
 
+  it("holds the bus and its riders offscreen until the renderer is ready", () => {
+    const e = room();
+    e.arrivals.firstBusReady = false;
+    e.startMoment(arrival, 0);
+    e.update(4000);
+    expect(e.arrivals.waitingForAssets).toBe(true);
+    expect(e.arrivals.bus()).toBeNull();
+    expect(e.arrivalOf("pip")?.grow).toBe(0);
+    expect(e.snapshot.firstBus).toBeFalsy();
+    e.arrivals.firstBusReady = true;
+    e.update(4016);
+    expect(e.arrivals.firstBus()?.seconds).toBeCloseTo(0.016);
+    expect(e.snapshot.firstBus).toBe(true);
+  });
+
   it("releases the rider and the camera if reduced motion is switched on mid-ride", () => {
     const e = room();
     e.startMoment(arrival, 0);

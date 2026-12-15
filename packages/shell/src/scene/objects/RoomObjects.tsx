@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Group, Mesh } from "three/webgpu";
+import type { Group, Mesh, WebGPURenderer } from "three/webgpu";
 import type { Engine, SceneSnapshot } from "../../engine/engine.ts";
 import { iconFor } from "../../icons.ts";
 import type { RoomObject } from "../../types.ts";
@@ -95,8 +95,10 @@ function Placed({ object, engine, mats }: { object: RoomObject; engine: Engine; 
  * Everything at room level: the egg at first, then the helpers and the pen, bean bags and board they live among.
  * With no helper the room is bare: the furniture pops up with the first one.
  */
-export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnapshot }) {
+export function RoomObjects({ engine, snap, renderer }: { engine: Engine; snap: SceneSnapshot; renderer: WebGPURenderer }) {
   const mats = useMemo(makeMaterials, []);
+  const occupied = snap.objects.some(o => o.kind === "hatchling" && !o.orb);
+  const [prepareCast] = useState(() => !occupied || engine.arrivals.waitingForFirstCast);
   useEffect(() => () => mats.dispose(), [mats]);
   useEffect(() => {
     mats.setAccent(snap.accent);
@@ -104,7 +106,8 @@ export function RoomObjects({ engine, snap }: { engine: Engine; snap: SceneSnaps
   }, [mats, snap.accent, snap.dark]);
   return (
     <>
-      {snap.objects.some((o) => o.kind === "hatchling" && !o.orb) ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} /><Trails engine={engine} snap={snap} /><Arrival engine={engine} mats={mats} /></> : null}
+      <Arrival engine={engine} mats={mats} renderer={renderer} prepareCast={prepareCast} />
+      {occupied ? <><Furniture engine={engine} snap={snap} mats={mats} /><WorkSparks engine={engine} snap={snap} mats={mats} /><Trails engine={engine} snap={snap} /></> : null}
       {snap.objects.map((o) => (o.kind === "hatchling" ? <Roamer key={o.id} object={o} engine={engine} mats={mats} /> : <Placed key={o.id} object={o} engine={engine} mats={mats} />))}
     </>
   );

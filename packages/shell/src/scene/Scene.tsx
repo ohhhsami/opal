@@ -21,7 +21,7 @@ export function Scene({ engine, handle }: { engine: Engine; handle: SceneHandle 
       <Studio solarTint={snap.solarTint} engine={engine} dark={snap.dark} accent={snap.accent} />
       {snap.dark && snap.level === "room" && <StudioLamps reach={snap.reach} />}
       <Motes engine={engine} handle={handle} dark={snap.dark} accent={snap.accent} />
-      <RoomObjects engine={engine} snap={snap} />
+      <RoomObjects engine={engine} snap={snap} renderer={handle.renderer} />
       {snap.panels.map((p) => (
         <Slab key={p.id} entry={p} engine={engine} handle={handle} dark={snap.dark} accent={snap.accent} />
       ))}

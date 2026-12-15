@@ -15,7 +15,12 @@ type Props = { solarTint: number; covered?:boolean; path: ShellPath; drive: Driv
  * CSS 3D: panels sit in a layer over the canvas and follow the same camera with CSS transforms.
  */
 export default function SpatialRoom({ path, covered, solarTint, drive, onFail, children }: Props) {
-  const engine = useMemo(() => new Engine(path, prefersReducedMotion()), [path]);
+  const engine = useMemo(() => {
+    const room = new Engine(path, prefersReducedMotion());
+    room.arrivals.busReady = false;
+    room.arrivals.firstBusReady = false;
+    return room;
+  }, [path]);
   useLayoutEffect(()=>{engine.covered=!!covered;},[engine,covered]);
   useDrive(engine, drive);
   useLayoutEffect(() => engine.setSolarTint(solarTint), [engine, solarTint]);
