@@ -21,7 +21,8 @@ The owner, 2026-12-15 (E8, E15, E16). Signing in to Opal opens every cloud featu
 
 - Opal ships the shared worker address. `networkUrl` or `EGG_NETWORK_URL` can override it. Platform callbacks use `/c/<id>/channel/…`, `/c/<id>/source/…` and `/c/<id>/connect/…`. Calls use the copy's own OpenAI and Telnyx credentials. Voice notes use the host's Workers AI binding.
 - The worker makes routine URLs through `GET /hooks/:id/:watch`. It signs the full helper object name and trigger. A callback for another copy cannot use the signature.
-- The host sets `EGG_SHARED_DOMAIN` to a dedicated domain, routes its mail and HTTPS wildcard to the worker, and enables email sending. Mail uses `opal-<id>@<domain>`. Private links use `https://<id>.<domain>` so a Mac cannot serve content on the account origin. Both stay unavailable without host configuration.
+- The shared worker uses `EGG_SHARED_DOMAIN=opal.land` in Cloudflare. Wrangler preserves the host setting with `keep_vars` so personal deployments stay separate (E8). The host routes wildcard HTTPS and catch-all mail to the worker and enables email sending.
+- Mail uses `opal-<id>@<domain>`. Private links use `https://<id>.<domain>` so a Mac cannot serve content on the account origin. Both stay unavailable without host configuration.
 
 ## Hosting limits
 

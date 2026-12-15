@@ -44,6 +44,9 @@
   // Hears a voice note and says a reply as one (plan/23-channels.md, "Voice notes"). The owner's own account: no key.
   "ai": { "binding": "AI" },
   "r2_buckets": [{ "binding": "WORKSPACES", "bucket_name": "egg-workspaces" }],
+  // The shared worker sets EGG_SHARED_DOMAIN=opal.land in Cloudflare. Keep that host's
+  // setting across deploys without assigning its mail and private links to personal workers.
+  "keep_vars": true,
   "vars": {
     "EGG_MODEL": "claude-opus-5-5",
     // The voice on a phone call (plan/40-calls.md). The one setting to change to try another GPT-Live model over SIP.
