@@ -6,8 +6,24 @@ import { describe, expect, it } from "vitest";
 import { App } from "../src/app.ts";
 import { readTree } from "../src/definition/files.ts";
 import { Git } from "../src/definition/git.ts";
+import { Egg } from "../src/egg.ts";
 import { prepareScratch } from "../src/make/scratch.ts";
 import { newEgg } from "./fixture.ts";
+
+it("keeps the workspace ID on reopen and gives a same-name workspace its own ID", async () => {
+  const original = await newEgg();
+  const { dir, id, name } = original;
+  await original.close();
+  const reopened = await Egg.open(dir);
+  const fresh = await newEgg();
+  try {
+    expect(reopened.id).toBe(id);
+    expect(fresh.name).toBe(name);
+    expect(fresh.id).not.toBe(id);
+  } finally {
+    await Promise.all([reopened.close(), fresh.close()]);
+  }
+});
 
 describe("a hatchling's working folder", () => {
   it("is made again when git no longer knows it, as after the egg's folder was moved", async () => {

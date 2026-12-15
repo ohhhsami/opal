@@ -11,7 +11,7 @@ import { Main } from "./views/Main.tsx";
 /** Setup, with its scene, is fetched only when it is shown. */
 const Onboarding = lazy(() => import("./onboarding/Onboarding.tsx"));
 
-export type Status = { /** Setup is still under way (plan/48-onboarding.md). */ onboarding?: boolean; worldModel?: { endpoint: string; model: string } | null; decision: DecisionStatus; egg: string | null; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; limits?: { scope: string; until: string }[]; otherBrain?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean; computer?: { on: boolean; version: string | null; failed: string | null; allowed: { accessibility: boolean; screen: boolean } | null } };
+export type Status = { /** Setup is still under way (plan/48-onboarding.md). */ onboarding?: boolean; worldModel?: { endpoint: string; model: string } | null; decision: DecisionStatus; egg: string | null; workspaceId?: string; trouble?: string; staging?: boolean; agent: { name: string; ok: boolean; detail: string }; keys: { voice: boolean; judge: boolean; cloud: boolean; openai?: boolean; anthropic?: boolean; claudeToken?: boolean; chatgpt?: boolean }; models: Record<string, string | null>; thinker?: string | null; ears?: "live" | "local"; speaks?: { model: string; voice: string } | null; cloudAgent?: "claude" | "codex" | null; budget?: boolean; limits?: { scope: string; until: string }[]; otherBrain?: boolean; heartbeat?: boolean; polish?: boolean; cloudSetup?: { status: "idle" | "running" | "done" | "failed"; step: string; detail: string }; cloudUpdate?: boolean; computer?: { on: boolean; version: string | null; failed: string | null; allowed: { accessibility: boolean; screen: boolean } | null } };
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -54,5 +54,5 @@ export function App() {
   // A picture of one page, for the polish pass: that page alone, nothing else started.
   const shot = shotOf();
   if (shot) return <Shot id={shot} dark={dark} />;
-  return <EggProvider dark={dark}><Main status={status} dark={dark} solarTint={tint} onStatus={setStatus} /></EggProvider>;
+  return <EggProvider dark={dark}><Main key={status.workspaceId} status={status} dark={dark} solarTint={tint} onStatus={setStatus} /></EggProvider>;
 }

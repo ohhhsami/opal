@@ -68,6 +68,7 @@ export class App {
     if (chatgpt && !keys.openai) void codexLive();
     return {
       egg: this.services?.egg.name ?? null,
+      workspaceId: this.services?.egg.id,
       ...(this.trouble && !this.services ? { trouble: this.trouble } : {}),
       staging: !IN_USE,
       // Setup is still under way: the page stays in it, workspace or not.

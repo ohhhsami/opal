@@ -1,4 +1,5 @@
 // One egg: its folder, database, definition repo and event stream, opened together.
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DataCtx } from "./data/context.ts";
@@ -13,6 +14,7 @@ import { Stream } from "./stream.ts";
 
 export class Egg {
   readonly dir: string;
+  readonly id: string;
   readonly db: Db;
   readonly stream: Stream;
   readonly git: Git;
@@ -24,6 +26,13 @@ export class Egg {
     this.dir = dir;
     for (const sub of ["definition", "data", "files", "runs"]) mkdirSync(join(dir, sub), { recursive: true });
     this.db = new Db(join(dir, "data", "egg.sqlite"));
+    this.id = this.db.transaction(() => {
+      const saved = this.db.meta("workspace-id");
+      if (saved) return saved;
+      const id = randomUUID();
+      this.db.setMeta("workspace-id", id);
+      return id;
+    });
     this.stream = new Stream(this.db);
     this.git = new Git(join(dir, "definition"));
     this.store = new DefinitionStore(join(dir, "definition"), this.git, this.db, this.stream);

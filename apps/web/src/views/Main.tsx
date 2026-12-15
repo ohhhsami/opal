@@ -261,7 +261,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   // The chats page: the conversation as a page of its own, the line kept below it (Chats.tsx).
   const chats = nav.overlay === "chats" && nav.chat;
   const speaking = useVoiceSpeaking();
-  const { presenting: firstArrival, playing: firstBus, ...bus } = useBus(status.egg ?? definition.egg.name, objects, speaking);
+  const { presenting: firstArrival, playing: firstBus, ...bus } = useBus(status.workspaceId ?? status.egg ?? definition.egg.name, objects, speaking);
   const swipable = !firstArrival && !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
   const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
