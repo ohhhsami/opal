@@ -192,6 +192,10 @@ export class HatchlingAgent extends Agent<Env> {
     return this.#identity() ? payCall(this.#core, (action, detail) => this.askApproval(action, detail), body) : { ok: false, error: "not provisioned" };
   }
 
+  async revokeLogin(run: string): Promise<void> {
+    if (activeRun(this.#sql)?.id === run) await this.#loop.stop("Website sign-in removed");
+  }
+
   /** A run signing in to a site with the session the owner saved: plan/47-logins.md. */
   async login(body: LoginAsk): Promise<LoginAnswer> {
     return this.#identity() ? loginCall(this.#core, { ask: (action, detail) => this.askApproval(action, detail) }, body) : { ok: false, error: "not provisioned" };

@@ -35,11 +35,11 @@ describe("Codex", () => {
   });
 
   it("runs in full access, with web search only for the whole web, keeping the owner's own config", () => {
-    expect(codexEnv({ web: true })).toEqual({ INITIAL_AGENT_MODE: "agent-full-access", CODEX_CONFIG: '{"web_search":"live"}' });
-    expect(JSON.parse(codexEnv({ web: ["example.com"] }).CODEX_CONFIG!)).toEqual({ web_search: "disabled" });
+    expect(codexEnv({ web: true })).toEqual({ INITIAL_AGENT_MODE: "agent-full-access", CODEX_CONFIG: '{"features":{"apps":false},"web_search":"live"}' });
+    expect(JSON.parse(codexEnv({ web: ["example.com"] }).CODEX_CONFIG!)).toEqual({ features: { apps: false }, web_search: "disabled" });
     const before = process.env.CODEX_CONFIG;
-    process.env.CODEX_CONFIG = '{"model":"x","web_search":"live"}';
-    try { expect(JSON.parse(codexEnv({}).CODEX_CONFIG!)).toEqual({ model: "x", web_search: "disabled" }); }
+    process.env.CODEX_CONFIG = '{"model":"x","features":{"apps":true,"other":true},"web_search":"live"}';
+    try { expect(JSON.parse(codexEnv({}).CODEX_CONFIG!)).toEqual({ model: "x", features: { apps: false, other: true }, web_search: "disabled" }); }
     finally { if (before === undefined) delete process.env.CODEX_CONFIG; else process.env.CODEX_CONFIG = before; }
   });
 

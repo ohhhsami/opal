@@ -1,4 +1,4 @@
-import type { Approval, Card, Proposal, Suggestion } from "@egg/schema";
+import type { Approval, Card, OwnerRequest, Proposal, Suggestion } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { waitingFor, waitingOwner } from "../src/waiting.ts";
 
@@ -74,5 +74,53 @@ describe("what gets a toast that stays", () => {
     const s = { proposals: [proposal("pr_1"), proposal("pr_2", "declined")], cards: [choice, note], dismissed: ["pr_1", "card_1"], nav: { ...away, chat: true, stage: "open" as const } };
     expect(waitingFor(s)).toEqual([]);
     expect(waitingFor(s, Date.now(), true).map((w) => w.key)).toEqual(["pr_1", "card_1"]);
+  });
+});
+
+describe("what a helper needs from the owner", () => {
+  const task: OwnerRequest = { id: "rq_1", at: "", hatchling: "h_notes", title: "File receipts", text: "File receipts",
+    run: "run_1", topic: null, status: "waiting", note: "Waiting for you", goal: false, tries: 1, options: [], said: "Which folder?" };
+  const s = { requests: [task], proposals: [], cards: [], dismissed: [], nav: away };
+  it("keeps the question in the bell while Work is open, until answered", () => {
+    const open = { ...s, watching: task.id };
+    expect(keys(open)).toEqual([]);
+    const all = waitingFor(open, Date.now(), true);
+    expect(all).toMatchObject([{ kind: "work", action: "Answer", detail: "Which folder?" }]);
+    expect(waitingOwner(all[0])).toBe(task.hatchling);
+    expect(keys({ ...s, requests: [{ ...task, status: "working" }] })).toEqual([]);
+  });
+  it("keeps other conversations actionable, deduplicates their cards and waits for setup before offering a retry", () => {
+    const blocked = { ...task, status: "open" as const, note: "Model access needed" };
+    const setup = { id: "login", title: "Sign in", steps: [], hatchling: task.hatchling,
+      target: { kind: "helper-model", hatchling: task.hatchling, agent: "codex", access: "subscription" } as const };
+    const state = { ...s, requests: [], otherDecisions: [blocked], otherQuestions: [choice] };
+    expect(keys({ ...state, setups: [setup] })).toEqual(["card_1", "login"]);
+    expect(waitingFor({ ...state, cards: [choice] })).toMatchObject([{ kind: "choice" }, { kind: "work", detail: "Retry after model setup" }]);
+    expect(keys({ ...state, otherDecisions: [], nav: { ...away, stage: "open" } })).toEqual(["card_1"]);
+    expect(keys({ ...state, otherDecisions: [{ ...blocked, retryAt: 20 }] })).toEqual(["card_1"]);
+  });
+  it("keeps failed builds and each pending preview reachable, excluding untouched ideas", () => {
+    const growth = { h_notes: { subject: "h_notes", subjectKind: "hatchling", paths: [
+      { id: "a", status: "suggested", title: "Organise notes" },
+      { id: "b", status: "suggested", title: "Tag receipts", issue: "Build failed" },
+    ] } } as never;
+    const creatureDrafts = ["one", "two"].map(id => ({ id, doc: { name: id } })) as never;
+    const state = { ...s, requests: [], growth, creatureDrafts };
+    expect(keys(state)).toEqual(["growth:h_notes:b"]);
+    expect(waitingFor(state, Date.now(), true).map(w => w.key)).toEqual(["growth:h_notes:b", "draft:one", "draft:two"]);
+  });
+  it("shows choices and stopped attempts once and leaves automatic retries alone", () => {
+    const goal = { ...task, goal: true, note: "Pick another way", options: ["By month", "By shop"] };
+    const stuck = { ...task, id: "rq_2", status: "open" as const, goal: true, note: "Same result three times" };
+    expect(waitingFor({ ...s, requests: [goal, stuck, { ...stuck, retryAt: Date.now() }] }).map(w => w.kind === "work" && w.action)).toEqual(["Choose goal", "Review"]);
+    expect(keys({ ...s, proposals: [{ ...proposal("p"), run: task.run }] })).toEqual(["p"]);
+  });
+  it("keeps required questions findable without duplicating canvas cards or optional follow-ups", () => {
+    const question = { askId: "ask_1", card: choice.id!, question: "Which?", options: ["A", "B"] };
+    const requests = [{ ...task, questions: [question] }];
+    expect(waitingFor({ ...s, requests })).toMatchObject([{ kind: "work", detail: "Which?" }]);
+    expect(keys({ ...s, requests, cards: [choice] })).toEqual(["card_1"]);
+    expect(keys({ ...s, requests, answered: ["card_1"] })).toEqual([]);
+    expect(keys({ ...s, requests: [{ ...task, questions: [{ ...question, optional: true }] }] })).toEqual([]);
   });
 });

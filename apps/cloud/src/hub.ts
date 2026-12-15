@@ -342,8 +342,14 @@ export class Hub extends DurableObject<Env> {
   logins(): LoginsState { return this.#logins.state(); }
   login(site: string): LoginShown | null { return this.#logins.find(site); }
   loginPut(site: string, input: LoginPut): Promise<LoginsState | { error: string }> { return this.#logins.put(site, input); }
-  loginRemove(site: string): LoginsState { return this.#logins.remove(site); }
-  loginOpen(site: string): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> { return this.#logins.open(site); }
+  loginRemove(site: string): Promise<LoginsState> {
+    const mine = this.#copyId();
+    return this.#logins.revoke(site, async (helper, run) => {
+      if (mine === undefined) throw new Error("Could not verify the helper account");
+      await this.env.HATCHLING.getByName(helperObject(mine, helper)).revokeLogin(run);
+    });
+  }
+  loginOpen(site: string, user: { helper: string; run: string; version?: string }): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> { return this.#logins.open(site, user); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }

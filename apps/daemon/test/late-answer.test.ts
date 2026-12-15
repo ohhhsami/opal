@@ -29,11 +29,29 @@ describe("a question answered after a restart", () => {
     stage.onLate = (l) => late.push(l);
     const askId = (choice(stage)!.content as { askId: string }).askId;
     expect(stage.answer(askId, "Leave it")).toBe(true);
-    expect(late).toEqual([{ by: "h_first", question: "Delete the routine?", answer: "Leave it", run: "run_x" }]);
+    expect(late).toEqual([{ thread: stage.thread, by: "h_first", question: "Delete the routine?", answer: "Leave it", run: "run_x" }]);
     expect(choice(stage)).toBeUndefined();
     expect(egg.db.meta(`ask:${askId}`)).toBeUndefined();
     // Once: a second press finds nothing to answer.
     expect(stage.answer(askId, "Leave it")).toBe(false);
+  });
+
+  it("keeps a cloud question beyond the canvas limit and sends an answer back to its original thread", async () => {
+    const egg = await newEgg();
+    const stage = new Stage(egg);
+    const thread = stage.thread;
+    const asked = stage.ask("Which shop?", ["A", "B"], "h_first", undefined, "cloud-question:27");
+    const card = choice(stage)!;
+    for (let n = 0; n < 61; n++) stage.card({ kind: "note", content: { text: String(n) } });
+    expect(stage.snapshot().otherQuestions).toEqual([card]);
+    stage.newThread();
+    expect(stage.snapshot().cards).toEqual([]);
+    expect(stage.snapshot().otherQuestions).toEqual([card]);
+    expect(stage.answer(card.content.askId!, "B")).toBe(true);
+    expect(await asked).toBe("B");
+    expect(stage.history(thread).at(-1)?.text).toBe("B");
+    expect(stage.history(stage.thread)).toEqual([]);
+    expect(stage.snapshot().otherQuestions).toEqual([]);
   });
 
   it("forgets the run when the question is answered in time", async () => {

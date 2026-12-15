@@ -4,6 +4,8 @@ import { PersonalWorkspace } from "./personal/service.ts";
 import { NightMemory } from "./memory/night.ts";
 import type { Bubble, BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
+import { setupReply } from "./runs/setup-reply.ts";
+import { reconcileHelperSetups } from "./runs/setup-queue.ts";
 import { InStep } from "./cloud/in-step.ts";
 import { WorkingComputers } from "./cloud/working.ts";
 import { LocalHalf } from "./cloud/local-half.ts";
@@ -135,22 +137,22 @@ export class Services {
       await this.runs.start({ hatchling, request: task, origin: "chat", source: "approval", busy: "beside", extra: took });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     // A question answered after a restart: nobody waits on it, so its hatchling gets the answer as a turn.
-    this.stage.onLate = ({ by, question, answer, run }) => void (async () => {
+    this.stage.onLate = ({ by, question, answer, run, thread }) => void (async () => {
       const h = this.egg.definition.hatchlings[by];
       if (!h) return;
       const cloudQuestion = /^cloud-question:(\d+)$/.exec(run ?? "");
       if (cloudQuestion) {
-        this.stage.bubble("user", answer, { source: "approval" });
+        this.stage.bubble("user", answer, { source: "approval", thread });
         await this.cloud.answerQuestion(h, Number(cloudQuestion[1]), question, answer);
         return;
       }
       // What it was doing when it asked is picked up again, with the answer.
       const asked = run ? this.runs.requests.ofRun(run) : undefined;
       if (asked && this.runs.requests.answered(asked, answer) && this.carryOn(asked, answer, question)) return;
-      this.stage.bubble("user", answer, { source: "approval" });
+      this.stage.bubble("user", answer, { source: "approval", thread });
       const told = `The user answered "${question}" with: ${answer}`;
       if (h.runs === "cloud+local") { await this.cloud.runNow(h, told); return; }
-      await this.runs.start({ hatchling: by, request: answer, origin: "chat", source: "approval", busy: "beside", extra: `You asked the user: "${question}". This is their answer, given after you had stopped waiting for it. Go on from there.` });
+      await this.runs.start({ hatchling: by, request: answer, thread, origin: "chat", source: "approval", busy: "beside", extra: `You asked the user: "${question}". This is their answer, given after you had stopped waiting for it. Go on from there.` });
     })().catch((e: Error) => this.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
     this.proposals = new Proposals(this);
     this.bus = new Bus(this);
@@ -245,6 +247,7 @@ export class Services {
     if (this.cloud.own) return;
     this.heartbeat.apps.clear();
     this.cloud.clearApprovals();
+    reconcileHelperSetups(this, true);
     void this.logins.finish(false).catch(() => undefined);
     this.phone.moved();
   }
@@ -257,6 +260,7 @@ export class Services {
     if (previous.networkAccount?.id !== this.keys.networkAccount?.id) this.accountChanged();
     if (previousReach !== this.reach.mark) this.heartbeat.apps.clear();
     if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) {
+      reconcileHelperSetups(this, true);
       // Chat apps and apps live somewhere else now (cloud/reach.ts). What the shared worker kept for this copy goes.
       this.phone.people.reset();
       this.phone.moved();
@@ -294,6 +298,10 @@ export class Services {
     if (!quiet && !attachments.length && this.stage.echo(text, talk, voiceTurn)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
+    if (!quiet && !goal && !attachments.length && !retryTurn && setupReply(this, thread, text)) {
+      this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
+      return;
+    }
     const railDecision = !goal && !attachments.length && !retryTurn && viewReply(this, thread, text, voiceTurn);
     if (railDecision) {
       const railAnswer = await railDecision;

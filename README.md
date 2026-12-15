@@ -60,6 +60,12 @@ Click **Skip** to leave the rest for later, or **Next** if you completed everyth
   <a href="docs/images/connections.jpg"><img width="49%" src="docs/images/connections.jpg" alt="Connections with Opal sign-in, chat, apps, card and Skip"></a>
 </p>
 
+If an app is missing, say **OK** to Opal’s setup question or open the guide in the bell. Finish connecting in **Apps**. A paused task continues after verification. **Not now** leaves it for later. A saved canvas card can remain after disconnection. Helpers may ask separately to use an account. Each purchase needs its own wallet approval.
+
+If a cloud helper needs model access, open **Waiting for you** at the top right on your Mac. Choose **Sign in** for that helper’s computer or **Add API key** for the selected provider. The card stays until the computer confirms access. Work waiting to start then continues automatically. Choose **Retry setup** if the computer could not finish setup.
+
+The bell keeps questions across chats. It also opens stalled tasks in **Work**, failed builds in **Growth** and creature previews awaiting your decision. Opening a card leaves the decision to you.
+
 ### 4. Your name
 
 Enter what Opal should call you. Pick a colour and appearance if you like, then click **Begin**. Opal opens your first workspace, **Home**.

@@ -4,7 +4,7 @@
 // The card goes in by what the checkout's markup says, then by the words a person reads beside each box, and where
 // neither finds a box, into the box the run has clicked (--into): that works on any page a person could type in.
 // What is typed is read back, and the worker keeps which parts are in, so one yes carries the card through all of it.
-import { payAction, round, type Approval } from "@egg/schema";
+import { levelOf, payAction, round, type Approval } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
 import type { Ask } from "./inside-apps.ts";
@@ -70,6 +70,9 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
   if (!run || run.status !== "running") return { ok: false, error: "No run is going. Paying belongs to a run." };
   const hub = core.hub();
   const { hatchling } = core.identity();
+  const allowed = () => levelOf(core.identity().hatchling, "pay") !== "never" && activeRun(core.sql)?.id === run.id;
+  const blocked = { ok: false, error: "This helper cannot pay in this run. Check its access in Helpers." } as const;
+  if (!allowed()) return blocked;
   const flag = text(body.into, 10);
   const into = flag ? INTO[flag] : null;
   if (into === undefined) return { ok: false, error: USAGE };
@@ -85,13 +88,16 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
       const action = payAction(amount, currency, shop, chosen.label);
       // A yes whose card is not all in yet still holds for the same payment in this run: the owner is not asked twice.
       const held = standingYes(core.sql, run.id, action) ?? lastYes(core.sql, run.id, action);
-      const state = held ? (await hub.payment(core.id, held))?.state : null;
+      const prior = held ? await hub.payment(core.id, held) : null;
+      const state = prior && prior.shop === shop && prior.what === what && prior.currency === currency &&
+        prior.amount === amount && prior.card === chosen.label ? prior.state : null;
       const fill = held ? getMeta<Fill>(core.sql, fillKey(held)) : null;
       const wanted = fill ? (into === "name" ? !fill.parts.includes("name") : left(fill.parts, fill.codeAtCheckout).length > 0) : false;
       if (held && (state === "asked" || (state === "filled" && fill && fill.parts.length > 0 && wanted && !spentUp(fill)))) return await payCall(core, ask, { approval: held, into: flag });
       // The owner is asked only when the card can be typed: a yes to a page with no box for it would be wasted.
       const seen = await core.machine.run([...program, "--check"]);
       if (seen.code === NOTHING_TYPED) return { ok: false, error: `${firstLine(seen.err || seen.out) || NO_BOX}\nThe owner was not asked.${into ? "" : ` ${OPEN_FORM}`}` };
+      if (!allowed()) return blocked;
       const card = ask(action, what || shop);
       if ("error" in card) return { ok: false, error: card.error };
       await hub.paymentAsk({ hatchling: core.id, by: hatchling.name ?? null, approval: card.id, card: chosen.id, shop, what, amount, currency });
@@ -105,6 +111,11 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
       await hub.paymentSettle(core.id, id, card.status === "deny" ? "denied" : "expired");
       return { ok: false, error: card.status === "deny" ? `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}` : "expired" };
     }
+    if (!allowed()) return blocked;
+    if ((body.shop != null && text(body.shop, 60) !== payment.shop) || (body.what != null && text(body.what, 300) !== payment.what) ||
+        (body.currency != null && text(body.currency, 3).toUpperCase() !== payment.currency) ||
+        (body.amount != null && (typeof body.amount !== "number" || round(body.amount) !== payment.amount)))
+      return { ok: false, error: "The purchase changed. Ask again." };
     const was = getMeta<Fill>(core.sql, fillKey(id)) ?? { parts: [], tries: 0, calls: 0 };
     // Some of the card is in the page: the rest goes in on the same yes. Otherwise the yes is used here, once.
     const more = was.parts.length > 0;

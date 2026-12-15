@@ -4,6 +4,7 @@
 import { newId, type Card, type ChannelName, type OwnerRequest, type RequestStatus } from "@egg/schema";
 import type { Judge } from "../judges/index.ts";
 import type { Services } from "../services.ts";
+import { WAITING_APP } from "./setup-work.ts";
 import { changedAssignment } from "./request-consent.ts";
 import { asksByWords } from "./effort.ts";
 import type { StartInput } from "./runner.ts";
@@ -99,11 +100,20 @@ export class Requests {
   ranIn(run: string, thread: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ? AND thread = ?", run, thread); }
 
   get(id: string): OwnerRequest | undefined { const r = this.db.get<Record<string, unknown>>("SELECT * FROM requests WHERE id = ?", id); return r && this.row(r); }
+  /** Work stays in its own conversation. The bell can reach every owner decision (E9, E18). */
+  forPage() {
+    const requests = this.inView();
+    const elsewhere = this.db.all<Record<string, unknown>>(`SELECT * FROM requests WHERE thread != ? AND thread NOT LIKE 'w.%'
+      AND status IN ('waiting','open') AND retry_at IS NULL ORDER BY at`, this.s.stage.thread);
+    const otherDecisions = elsewhere.map(raw => this.row(raw)).filter(r =>
+      !r.pendingStep && this.s.egg.definition.hatchlings[r.hatchling] && this.moves.pending(r) === "owner");
+    return { requests, otherDecisions };
+  }
+
   /** The conversation it was asked in: a thread, or a talk. */
   threadOf(id: string): string | undefined { return this.db.get<{ thread: string }>("SELECT thread FROM requests WHERE id = ?", id)?.thread; }
 
-  /** Tells the page what is not done in front of it. */
-  tell(thread = this.s.stage.thread): void { if (thread === this.s.stage.thread || thread.startsWith("w.")) this.s.egg.stream.emit({ type: "requests", requests: this.inView() }); }
+  tell(_thread?: string): void { this.s.egg.stream.emit({ type: "requests", ...this.forPage() }); }
 
   /** `by`: who moved it, the owner or a hatchling. By default the hatchling it is with; a drop is always the owner's. */
   private set(id: string, status: RequestStatus, note: string | null, run?: string | null, retryAt: number | null = null, by?: string): void {
@@ -199,6 +209,13 @@ export class Requests {
   /** Whether a run carries anything the owner asked. */
   carries(run: string): boolean { return !!this.db.get("SELECT 1 AS x FROM requests WHERE run = ?", run); }
 
+  waitForSetup(id: string, run: string): boolean {
+    const r = this.get(id);
+    if (r?.run !== run || r.status !== "working" || r.pendingStep) return false;
+    this.set(id, "waiting", WAITING_APP);
+    return true;
+  }
+
   /** The run asked the owner to let a helper join to do it: what it carried waits for that answer. */
   waitOn(run: string, note: string): string | null {
     const mine = this.db.all<{ id: string }>("SELECT id FROM requests WHERE run = ? AND status = 'working'", run);
@@ -213,6 +230,13 @@ export class Requests {
       this.set(r.id, status, note);
       this.s.steps.reconcile();
     }
+  }
+
+  /** After repeated cloud attempts, the owner can answer from Work as well as the conversation (E9). */
+  askDirection(id: string, question: string): void {
+    if (this.get(id)?.status !== "open") return;
+    this.db.run("UPDATE requests SET said=?, options=NULL, next_step=NULL WHERE id=?", question, id);
+    this.set(id, "waiting", NOTE.you);
   }
 
   /** It is open again, with why. */

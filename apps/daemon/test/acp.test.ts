@@ -135,7 +135,7 @@ describe("the ACP driver", () => {
     expect(r.bad).toMatchObject({ text: "Error: boom", isError: true });
 
     // Structured file access remains scoped; the owner's local CLI choice allows shell commands.
-    expect(r).toMatchObject({ insideAnswer: "yes", insideWrite: "ok", outsideAnswer: "no", shellAnswer: "yes", disguisedAnswer: "yes", readBack: '{"made":"inside"}' });
+    expect(r).toMatchObject({ insideAnswer: "yes", insideWrite: "ok", outsideAnswer: "no", shellAnswer: "yes", disguisedAnswer: "yes", privateApp: "no", readBack: '{"made":"inside"}' });
     expect(r.outsideWrite).toMatch(/^refused/);
     expect(r.gitWrite).toMatch(/^refused/);
     expect(r.readOutside).toMatch(/^refused/);

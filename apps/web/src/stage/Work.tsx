@@ -38,8 +38,10 @@ function useOpen() {
   const items = useItems();
   const watching = useStore((s) => s.watching);
   const requests = useStore((s) => s.requests);
+  const other = useStore(s => s.otherDecisions.find(r => r.id === s.watching));
   // What was asked and is not done stays in view until it is done or dropped, whether or not anything works on it.
   const left = requests.filter((r) => r.status !== "working" || !items.some((w) => w.run === r.run));
+  if (other && !left.some(r => r.id === other.id)) left.push(other);
   const steps = new Map(left.filter(r => r.pendingStep).map(r => {
     const step = r.pendingStep!;
     const child = left.find(q => q.id === step.id);

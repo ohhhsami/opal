@@ -77,6 +77,8 @@ export type State = {
   watching: string | null;
   /** What the owner asked in this conversation that is not done yet. */
   requests: OwnerRequest[];
+  otherDecisions: OwnerRequest[];
+  otherQuestions: Card[];
   /** Hatchlings without the floor that have something for the owner (stage/floor.ts). */
   raised: Record<string, Raised>;
   /** What each hatchling is doing right now, for its cursor. */
@@ -128,7 +130,7 @@ export function hideWork(hidden: boolean): void {
 }
 
 let state: State = {
-  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, showing: [], live: {}, liveVoice: {}, proposals: [], setups: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], answered: [], bell: asksWaiting(), workHidden: workWasHidden(),
+  ready: false, definition: emptyDefinition(), commit: null, thread: null, threads: [], bubbles: [], talks: [], talkBubbles: {}, cards: [], ink: [], items: [], arrangement: null, pending: [], adopted: {}, showing: [], live: {}, liveVoice: {}, proposals: [], setups: [], pins: [], nudges: [], approvals: {}, messages: [], calls: [], cloudAuth: null, computers: [], creatureDrafts: [], boardLines: 0, growth: {}, activity: {}, running: {}, runsOf: {}, work: {}, watching: null, requests: [], otherDecisions: [], otherQuestions: [], raised: {}, acts: {}, doing: {}, drafts: [], mini: null, toasts: [], dismissed: [], answered: [], bell: asksWaiting(), workHidden: workWasHidden(),
   moment: null, arrivals: [], focus: null, nav: { room: true, page: null, record: null, stage: "closed", chat: false, overlay: null, subject: null, to: null, talk: null }, voice: false, ears: "live", hear: "", speaks: null, cloud: false, hands: false, handsLive: HANDS_OFF,
 };
 const listeners = new Set<() => void>();

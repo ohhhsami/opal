@@ -97,7 +97,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
   const egg = rt.definition.egg;
   const hands = useStore((s) => s.hands);
   const target = useStore(s => s.nav.setupTarget);
-  const toPage = target?.kind === "heartbeat" || target?.kind === "polish" || target?.kind === "computer" || target?.kind === "model-key" ? "helpers" : "general";
+  const toPage = target?.kind === "model-usage" || target?.kind === "heartbeat" || target?.kind === "polish" || target?.kind === "computer" || target?.kind === "model-key" ? "helpers" : "general";
   const [page, setPage] = useState<Page>(target ? toPage : lastPage);
   useEffect(() => {
     if (target) setPage(toPage);

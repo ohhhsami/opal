@@ -138,12 +138,11 @@ describe("a helper is woken when its computer answers", () => {
       expect(driver.drives.length).toBe(2 + MOST_WAKES);
       expect(s.stage.history(thread).at(-1)?.text).toBe(`I tried this ${MOST_WAKES} times and it is still not done. Tell me how you want me to go on.`);
       expect(listed(s)).toEqual([]);
-      expect(mine(s)).toMatchObject({ status: "open" });
+      expect(mine(s)).toMatchObject({ status: "waiting", note: "Waiting for you", said: s.stage.history(thread).at(-1)?.text });
 
-      // The owner says to keep at it: the helper has its turn again.
-      expect(s.keepAt(mine(s)!.id)).toBe(true);
+      expect(s.answer(mine(s)!.id, "Try once more.")).toBe(true);
       await until(() => driver.drives.length === 3 + MOST_WAKES);
-      s.stage.bubble("user", "Try once more.", { thread });
+      expect(driver.drives.at(-1)?.prompt).toContain("Try once more.");
       await tool(driver.drives.at(-1)!, "computer", { task: "Buy the grey desk lamp from the other shop." });
       driver.drives.at(-1)!.finish("Trying the other shop.");
       await idle(s, "h_buy");

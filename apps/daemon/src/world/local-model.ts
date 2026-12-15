@@ -24,7 +24,7 @@ export function worldBrain(talk: string | undefined, settings: WorldModel | null
       INITIAL_AGENT_MODE: codexEnv(o).INITIAL_AGENT_MODE!,
       MODEL_PROVIDER: "opal_local",
       CODEX_CONFIG: JSON.stringify({
-        model, model_provider: "opal_local", web_search: "disabled",
+        model, model_provider: "opal_local", web_search: "disabled", features: { apps: false },
         model_providers: { opal_local: { name: "World model", base_url: endpoint, wire_api: "responses", requires_openai_auth: false } },
       }),
     }),

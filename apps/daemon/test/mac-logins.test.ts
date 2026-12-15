@@ -95,6 +95,7 @@ describe("signing in on the Mac", () => {
     expect(c.closed).toBe(1);
     expect(puts).toHaveLength(1);
     expect(puts[0]!.path).toBe("/logins/shop.example");
+    expect(puts[0]!.body).not.toHaveProperty("renewing");
     expect(puts[0]!.body.domains).toEqual(["shop.example"]);
     expect(puts[0]!.body.session.cookies.map((x) => x.name)).toEqual(["sid"]);
     expect(puts[0]!.body.session.origins).toEqual([{ origin: "https://www.shop.example", localStorage: [{ name: "token", value: "t-www.shop.example" }] }]);
@@ -150,6 +151,7 @@ describe("renewing", () => {
     expect(await m.renew("shop.example")).toBe(true);
     expect(c.launched.at(-1)).toEqual({ url: "https://shop.example", headless: true });
     expect(puts[0]!.body.domains).toEqual(["shop.example"]);
+    expect(puts[0]!.body).toMatchObject({ renewing: "2026-12-06T10:00:00.000Z" });
     await m.renewAll();
     expect(puts).toHaveLength(2);
     expect(meta.get("logins:renewed")).toBeTruthy();

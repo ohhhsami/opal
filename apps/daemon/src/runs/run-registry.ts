@@ -96,6 +96,16 @@ export class RunRegistry {
   }
 
   /** Resolves once a run in flight has ended, its build landed or not. At once for a run already over. */
+  protected async waitForSlot(hatchling: string, waitMs: number): Promise<boolean> {
+    const until = Date.now() + waitMs;
+    for (let list = this.of(hatchling); list.length; list = this.of(hatchling)) {
+      const left = until - Date.now();
+      if (left <= 0) return false;
+      await Promise.race([...list.map((a) => a.done.catch(() => undefined)), new Promise((r) => setTimeout(r, left))]);
+    }
+    return true;
+  }
+
   async ended(id: string): Promise<void> { await this.active.get(id)?.done.catch(() => undefined); }
   inFlight(id: string): boolean { return this.active.has(id); }
   /** Whether any run in flight belongs to a conversation, whichever hatchling has it. */

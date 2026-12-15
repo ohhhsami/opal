@@ -1,11 +1,12 @@
+import { modelSetup, helperIssue } from "../runs/setup-queue.ts";
 import { fileDelivery } from "../personal/filing.ts";
-import { accessForPrompt, cloudModel, missingModel } from "./model-access.ts";
+import { accessForPrompt, checkAccess, cloudModel, missingModel } from "./model-access.ts";
 import { assistantName, withoutAppTriggers, modelAccessPrompt, MODEL_CREDENTIALS, SESSION_HEADER, cloudAuto, expectedResult } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type CloudModel, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,15 +80,17 @@ export class LocalHalf {
     return modelAccessPrompt(assistantName(h), accessForPrompt(this.s.settings, this.s.keys));
   }
 
-  async helperState(id: string) {
+  async helperState(id: string): Promise<CloudState & { modelNeeded?: CloudModel }> {
+    const mark = this.s.reach.mark;
     const state = await this.state(id);
-    const choice = cloudModel(this.s.settings, this.s.keys);
-    return state.machine && missingModel(state.machine, choice)
-      ? { ...state, modelNeeded: accessForPrompt(this.s.settings, this.s.keys) } : state;
+    const modelNeeded = checkAccess(this.s, id, state.machine, mark);
+    return modelNeeded ? { ...state, modelNeeded } : state;
   }
 
   requestModelAccess(h: Hatchling): void {
-    this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, ...accessForPrompt(this.s.settings, this.s.keys), message: this.accessMessage(h) });
+    const need = accessForPrompt(this.s.settings, this.s.keys);
+    modelSetup(this.s, h.id, need);
+    this.s.egg.stream.emit({ type: "cloud-auth-needed", hatchling: h.id, ...need, message: this.accessMessage(h) });
   }
 
   /** What settings hold that a cloud hatchling can think with, by the name the worker knows it by. */
@@ -187,8 +190,9 @@ export class LocalHalf {
    * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
-  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string, scope?: string): Promise<{ run: string | null; error?: string }> {
-    const state = await this.state(h.id).catch(() => null);
+  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string, scope?: string, wanted?: () => boolean): Promise<{ run: string | null; error?: string }> {
+    const state = await this.helperState(h.id).catch(() => null);
+    if (wanted && !wanted()) return { run: null, error: "Request or account changed." };
     const thinker = state?.machine?.thinksWith;
     const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
     const choice = h.kind === "first" ? undefined : cloudModel(this.s.settings, this.s.keys);
@@ -197,6 +201,7 @@ export class LocalHalf {
       return { run: null, error: accessForPrompt(this.s.settings, this.s.keys).access === "key" ? "needs-api-key" : "needs-sign-in" };
     }
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
+    if (wanted && !wanted()) return { run: null, error: "Request or account changed." };
     const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation, scope }).catch(error => {
       if (error instanceof Error && /^Cloud (400|401|403|404|409|422|429):/.test(error.message)) return { run: null, error: error.message };
       if (operation && !state?.operationReceipts) return { run:null, error:"Delivery is unknown on this worker. Check its activity before retrying." };
@@ -207,15 +212,28 @@ export class LocalHalf {
   }
 
   async provision(h: Hatchling): Promise<void> {
+    const mark = this.s.reach.mark;
+    try {
+      await this.configure(h);
+      if (this.s.reach.mark === mark) helperIssue(this.s, h.id, "helper-computer");
+    } catch (error) {
+      if (this.s.reach.mark === mark) helperIssue(this.s, h.id, "helper-computer", {
+        title: "Computer setup failed", target: { kind: "retry-computer", hatchling: h.id },
+      });
+      throw error;
+    }
+  }
+
+  private async configure(h: Hatchling): Promise<void> {
     // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
     const choice = h.kind === "first" ? undefined : cloudModel(this.s.settings, this.s.keys);
     const agent = choice?.agent ?? this.agent;
-    const result = await this.call<{ created?: boolean; state?: CloudState }>("POST", `/h/${h.id}/provision`,
+    const mark = this.s.reach.mark;
+    const result = await this.call<{ state?: CloudState }>("POST", `/h/${h.id}/provision`,
       { hatchling: withoutAppTriggers(h), egg: this.s.egg.name, ...(budgetOn(this.s.settings) ? { budget: true } : {}), ...(agent ? { agent } : {}) },
       { "x-egg-timezone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(choice ? { "x-egg-model-access": choice.access } : {}) });
+    checkAccess(this.s, h.id, result?.state?.machine, mark);
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
-    if (h.kind !== "first" && result?.created && result.state?.machine && missingModel(result.state.machine, choice))
-      this.s.egg.stream.emit({ type: "notice", text: this.accessMessage(h) });
   }
 
   state(h: string): Promise<CloudState> { return this.call("GET", `/h/${h}/state`); }
@@ -230,8 +248,8 @@ export class LocalHalf {
    * single count of tokens, with no model and no split, so it has no price here. Answers with the state it read.
    */
   private async spent(h: Hatchling): Promise<CloudState["status"]> {
-    const { budget, status, machine, lastRun } = await this.state(h.id);
-    this.s.working.saw(h.id, status, lastRun);
+    const { budget, status, machine, lastRun } = await this.helperState(h.id);
+    this.s.working.saw(h.id, status, lastRun, machine?.thinksWith);
     const now = new Date();
     const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const k = this.s.keys;

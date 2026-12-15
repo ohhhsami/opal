@@ -7,7 +7,7 @@ import { appCall, type AppAnswer, type AppAsk, type Ask, YES_COVERS_MS } from ".
 import { relay, TOOLS, VERSIONS, WAIT_MS, type RelayDeps } from "../src/relay.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
-import { memoryDb } from "./db.ts";
+import { memoryDb, pip } from "./db.ts";
 
 const NOW = new Date("2026-12-09T10:00:00Z");
 const card = (status: Approval["status"]): Approval => ({ id: "ap_1", run: "run_1", action: "Tracker: Create issue", detail: "", status, at: NOW.toISOString() } as Approval);
@@ -85,7 +85,7 @@ describe("a yes to use an app", () => {
   function world() {
     const sql = memoryDb();
     const hub = { appAction: async () => LIST, appRun: async () => ({ ok: true, data: "issues" }), appsSignedIn: async () => [] };
-    const core = { id: "h_1", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined } as unknown as Core;
+    const core = { identity: () => ({ hatchling: pip }), id: "h_1", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined } as unknown as Core;
     const run = (id: string, scope: string | null, at: Date) => {
       sql.exec(`UPDATE runs SET status = 'done' WHERE status != 'done'`);
       startRun(sql, { id, trigger: "conversation", task: "Triage", base_commit: null, scope }, at);

@@ -25,6 +25,12 @@ export class Reach {
   /** Changes when the place does, so a slow answer from the old place is dropped. */
   get mark(): string { const k = this.s.keys; return this.own ? `${k.cloudUrl}\n${k.cloudToken}` : `${this.shared}\n${k.copyKey ?? ""}\n${k.networkAccount?.id ?? ""}`; }
 
+  /** A shared account stays the same when its first call creates the local copy key. */
+  get setupMark(): string {
+    if (this.own || (!this.computers && this.begun)) return this.mark;
+    return JSON.stringify([this.shared, this.s.keys.networkAccount?.id]);
+  }
+
   private keep(keys: Keys): void { this.s.keys = { ...this.s.keys, ...keys }; this.save(keys); }
   /** Helpers' computers on the shared worker: there is one, and the owner is signed in to Opal there. */
   get computers(): boolean { return !this.own && !!this.shared && !!this.s.keys.networkToken && !!this.s.keys.networkAccount; }

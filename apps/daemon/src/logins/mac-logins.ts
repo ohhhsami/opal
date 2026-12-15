@@ -48,8 +48,8 @@ export class MacLogins {
     return run;
   }
 
-  private put(site: string, snap: Snap): Promise<LoginsState> {
-    return this.s.cloud.call<LoginsState>("PUT", `/logins/${encodeURIComponent(site)}`, snap);
+  private put(site: string, snap: Snap, renewing?: string): Promise<LoginsState> {
+    return this.s.cloud.call<LoginsState>("PUT", `/logins/${encodeURIComponent(site)}`, renewing ? { ...snap, renewing } : snap);
   }
 
   async view(): Promise<LoginsView> {
@@ -117,7 +117,7 @@ export class MacLogins {
         if (!page || await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
         const got = await snap(chrome, site, login.domains);
         if (!got.session.cookies.length || profile !== this.profile) return false;
-        await this.put(site, got);
+        await this.put(site, got, login.at);
         return true;
       } finally {
         await chrome.close();

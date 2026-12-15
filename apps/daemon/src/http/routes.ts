@@ -47,6 +47,7 @@ import { cloudRoutes } from "../cloud/routes.ts";
 import { called } from "../you.ts";
 import { Greeting } from "../hatchlings/greeting.ts";
 import type { Services } from "../services.ts";
+import { setupReply } from "../runs/setup-reply.ts";
 import { waitingSetups } from "../runs/setup-queue.ts";
 import { answerCloud, answerRoutes } from "./answers.ts";
 import { HttpError, type Router } from "./router.ts";
@@ -122,7 +123,7 @@ export function routes(r: Router, app: App): void {
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
-      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), setups: waitingSetups(s()), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.inView(),
+      stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), setups: waitingSetups(s()), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), ...s().runs.requests.forPage(),
       cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai || canTryCodexLive(), ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
     };
   });
@@ -235,7 +236,7 @@ export function routes(r: Router, app: App): void {
   });
   r.post("/api/stop", async (c) => ({ stopped: await s().runs.stop(String((await c.body()).hatchling ?? "h_first"), "own", true) }));
   // What the owner asked that is not done yet: in view, picked up again, or dropped by them.
-  r.get("/api/requests", () => ({ requests: s().runs.requests.inView() }));
+  r.get("/api/requests", () => s().runs.requests.forPage());
   r.post("/api/requests/:id/drop", (c) => ({ dropped: s().runs.requests.drop(c.params.id!) }));
   r.post("/api/requests/:id/again", (c) => { const id = c.params.id!; if (s().runs.requests.get(id)) s().runs.requests.moves.add(id, "owner", { action: "again" }); return { started: s().carryOn(id) }; });
   // Every request in the column of whoever it waits on, with its moves (plan/56-task-board.md).
@@ -244,7 +245,11 @@ export function routes(r: Router, app: App): void {
   r.post("/api/requests/:id/answer", async (c) => { const b = await c.body<{ text?: string }>(); return { started: typeof b.text === "string" && s().answer(c.params.id!, b.text.slice(0, 4000)) }; });
   r.post("/api/requests/:id/goal", async (c) => { const b = await c.body<{ text?: string }>(); return { started: s().keepAt(c.params.id!, typeof b.text === "string" ? b.text.slice(0, 4000) : undefined) }; });
   r.post("/api/answer", async (c) => { const b = await c.body<{ askId: string; option: string | string[] }>(); return { ok: s().stage.answer(b.askId, b.option) }; });
-  r.post("/api/bubbles", async (c) => { const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>(); return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling }); });
+  r.post("/api/bubbles", async (c) => {
+    const b = await c.body<{ who: "user" | "hatchling"; text: string; hatchling?: string }>();
+    if (b.who === "user") setupReply(s(), s().stage.thread, b.text);
+    return s().stage.bubble(b.who, b.text, { hatchling: b.hatchling });
+  });
   r.post("/api/cards", async (c) => { const b = await c.body<{ card: unknown; arrangement?: never }>(); return s().stage.card(b.card, b.arrangement); });
   r.delete("/api/cards/:id", (c) => s().stage.removeCard(c.params.id!));
   r.post("/api/cards/clear", () => s().stage.clearCards());

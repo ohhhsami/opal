@@ -2,6 +2,7 @@
 // proposed, it is sent the egg again shortly after the egg changes, and a hatchling that is let go, or undone,
 // has its computer stopped and its clock paused. Its computer and workspace stay, so an undo brings it back whole.
 import { type Hatchling, type Proposal, routinesOf, scopeAllows, withoutAppTriggers, withRoutines } from "@egg/schema";
+import { reconcileHelperSetups } from "../runs/setup-queue.ts";
 import type { Services } from "../services.ts";
 
 const SETTLE_MS = 60_000;
@@ -54,6 +55,7 @@ export class InStep {
    * in the cloud. One that comes back is set up again as it is.
    */
   async reconcile(): Promise<void> {
+    reconcileHelperSetups(this.s);
     if (!this.s.cloud.connected) return;
     const known = this.known();
     const now = Object.fromEntries(Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local").map((h) => [h.id, h]));

@@ -188,15 +188,18 @@ export class Connections {
 
   async action(id: string): Promise<SourceAction | null> {
     const m = CONNECTION_ACTION.exec(id);
-    if (!m || !this.has(m[1]!)) return null;
-    return (await this.#list(m[1]!)).find((a) => a.action === id) ?? null;
+    const row = m && this.#row(m[1]!);
+    if (!row || row.state !== "on") return null;
+    const found = (await this.#list(row.slug)).find(a => a.action === id);
+    return found && this.#row(row.slug)?.at === row.at ? { ...found, stamp: row.at } : null;
   }
 
   async run(action: SourceAction, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
     const m = CONNECTION_ACTION.exec(action.action);
     const row = m ? this.#row(m[1]!) : null;
     if (!m || !row) return { ok: false, data: `Direct actions for ${action.appName} are unavailable. Check for a saved website sign-in.` };
-    if (readApp && (readApp !== row.slug || row.state !== "on" || row.at !== stamp || !action.reads)) {
+    if (row.state !== "on" || (action.stamp && action.stamp !== row.at) ||
+        (readApp && (readApp !== row.slug || row.at !== stamp || !action.reads))) {
       return { ok: false, data: "The app connection has changed" };
     }
     const reply = await this.#call(row, "tools/call", { name: m[2]!, arguments: args });
@@ -239,25 +242,30 @@ export class Connections {
       if (!renewed) return { ok: false, unauthorized: true, challenge: null };
       kept = renewed;
     }
+    const current = () => this.#row(row.slug)?.at === row.at;
+    if (!current()) return { ok: false, error: "The app connection has changed" };
     let reply = await this.#mcp.request({ url: row.url, headers: headersOf(kept), era: row.era }, method, params);
     if (!reply.ok && "unauthorized" in reply && kept.kind === "oauth") {
       const renewed = await this.#refresh(row, kept);
-      if (!renewed) return reply;
+      if (!renewed || !current()) return reply;
       this.#mcp.forget(row.url);
       reply = await this.#mcp.request({ url: row.url, headers: headersOf(renewed), era: row.era }, method, params);
     }
+    if (!current()) return { ok: false, error: "The app connection has changed" };
     if (!reply.ok && "unauthorized" in reply) this.#mark(row.slug, "again");
     if (reply.ok && reply.era !== row.era) this.#d.sql.exec(`UPDATE connections SET era = ? WHERE slug = ?`, reply.era, row.slug);
     return reply;
   }
 
   async #refresh(row: Row, kept: Kept & { kind: "oauth" }): Promise<(Kept & { kind: "oauth" }) | null> {
+    if (this.#row(row.slug)?.at !== row.at) return null;
     if (!kept.tokens.refresh) { this.#mark(row.slug, "again"); return null; }
     const tokens = await tokenRequest(this.#d.fetcher, kept.tokenUrl, kept.client, kept.resource, { grant_type: "refresh_token", refresh_token: kept.tokens.refresh }, this.#d.now().getTime());
+    if (this.#row(row.slug)?.at !== row.at) return null;
     if ("error" in tokens) { this.#mark(row.slug, "again"); return null; }
     const next = { ...kept, tokens };
     const sealed = await this.#d.seal(sealName(row.slug), JSON.stringify(next));
-    this.#d.sql.exec(`UPDATE connections SET iv = ?, ct = ?, state = 'on' WHERE slug = ?`, sealed.iv, sealed.ct, row.slug);
+    this.#d.sql.exec(`UPDATE connections SET iv = ?, ct = ?, state = 'on' WHERE slug = ? AND at = ?`, sealed.iv, sealed.ct, row.slug, row.at);
     return next;
   }
 

@@ -38,6 +38,14 @@ export function cloudSaid(e: Error): HttpError {
 export function answerRoutes(r: Router, s: () => Services): void {
   r.get("/api/setup/requests", () => ({ setups: waitingSetups(s()) }));
   r.post("/api/setup/requests/refresh", () => refreshSetups(s()));
+  r.post("/api/setup/requests/:id/retry", async c => {
+    const owner = s();
+    const card = waitingSetups(owner).find(p => p.id === c.params.id);
+    const h = card && owner.egg.definition.hatchlings[card.hatchling];
+    if (!h || h.runs !== "cloud+local" || card?.target.kind !== "retry-computer") throw new HttpError(404, GONE);
+    await owner.cloud.provision(h).catch((error: Error) => { throw cloudSaid(error); });
+    return { ok: true };
+  });
   r.delete("/api/setup/requests/:id", c => skipSetup(s(), c.params.id!));
   r.post("/api/proposals/:id", async (c) => {
     const b = await c.body<{ accept: boolean; comment?: string; always?: boolean }>();

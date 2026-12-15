@@ -85,6 +85,16 @@ describe("Opal in the owner's apps", () => {
     } finally { await d.close(); }
   });
 
+  it("does not let any model grant itself access or approve payments through the app tool", async () => {
+    const { d, tool } = await daemon();
+    try {
+      expect(await tool("chat")!.handler({ method: "POST", path: "/api/settings", body: { settings: { delegateOnly: false } } })).toContain("Only the owner");
+      for (const path of ["/api/cloud/h_shop/approve", "/api/cloud/h_shop/%61pprove", "/api/hatchlings/h_shop/charter", "/api/wallet", "/api/logins/browser/save", "/api/connections", "/api/setup/requests/x"]) {
+        expect(await tool("chat")!.handler({ method: "POST", path })).toContain("Only the owner");
+      }
+    } finally { await d.close(); }
+  });
+
   it("hands app work to a helper by default, and can do it itself when delegating is off", async () => {
     const { s, d, tool } = await daemon();
     try {

@@ -49,7 +49,9 @@ export function wake(s: Services, e: Answered): "wait" | "done" {
   const was = JSON.parse(s.egg.db.meta(key) ?? "null") as { n: number; after: number } | null;
   const n = was && was.after === after ? was.n : 0;
   if (n >= MOST_WAKES) {
-    s.stage.bubble("hatchling", `I tried this ${MOST_WAKES} times and it is still not done. Tell me how you want me to go on.`, { source: "task", hatchling: h.id, talk, thread: where, here });
+    const question = `I tried this ${MOST_WAKES} times and it is still not done. Tell me how you want me to go on.`;
+    if (r) s.runs.requests.askDirection(r.id, question);
+    s.stage.bubble("hatchling", question, { source: "task", hatchling: h.id, talk, thread: where, here });
     return "done";
   }
   s.egg.db.setMeta(key, JSON.stringify({ n: n + 1, after }));

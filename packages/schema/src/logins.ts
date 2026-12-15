@@ -48,7 +48,7 @@ export const LoginSession = z.object({
 });
 export type LoginSession = z.infer<typeof LoginSession>;
 /** The Mac saving a site's session. */
-export const LoginPut = z.strictObject({ domains: z.array(z.string().max(253)).min(1).max(4), session: LoginSession });
+export const LoginPut = z.strictObject({ renewing: z.string().max(40).optional(), domains: z.array(z.string().max(253)).min(1).max(4), session: LoginSession });
 export type LoginPut = z.infer<typeof LoginPut>;
 
 /** What may be shown of a login: never the session. `at`: when it was last saved. */

@@ -27,6 +27,9 @@ if [ "$agent" = codex ]; then
     echo 'sandbox_mode = "danger-full-access"'
     # Web search runs at the model provider, outside the allow list, so only an open hatchling gets it.
     [ "$3" = open ] && echo 'web_search = "live"' || echo 'web_search = "disabled"'
+    # Keep Opal's apps MCP server. A model login must not supply separate connectors.
+    echo '[features]'
+    echo 'apps = false'
     echo '[model_providers.egg]'
     if [ "$pays" = sign-in ]; then
       echo 'name = "ChatGPT through Opal"'

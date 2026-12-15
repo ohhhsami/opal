@@ -41,7 +41,7 @@ import { appTool } from "./app-tool.ts";
 import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = { id: string; pausedForSetup?: boolean; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
@@ -56,7 +56,7 @@ const TRIGGERS = `{kind:"time",every:"hourly"|"daily HH:MM"|"weekdays HH:MM"|"we
 
 const FAMILIES = ["text", "field", "collection", "summary", "record", "input", "layout", "navigation", "sheet", "presentation", "media", "hatchling", "feedback"] as const;
 
-export function eggTools(s: Services, run: RunContext): EggTool[] {
+export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = []): EggTool[] {
   const { egg } = s;
   const h = run.hatchling;
   const nameOf = (id: string) => s.talks.name(id);
@@ -67,7 +67,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
   const ownerChat = run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds;
   const setup = ownerChat && !run.part ? setupOffers(s, run) : null;
-  const tools: EggTool[] = [
+  const available: EggTool[] = [
     results.reader, decisionTool(s, run.id),
     ...(setup ? [setup.tool] : []),
     ...personalTools(s, run).map(tool => results.page(tool)),
@@ -218,7 +218,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
           return "The owner's original request already covers this action. Carry it out within that scope.";
         }
         // The question is up before the run is said to wait, so whoever watches the work sees what it asks.
-        const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id, a.several === true);
+        const asked = s.stage.ask(String(a.question), a.options as string[], h.id, undefined, run.id, a.several === true, run.talk ?? run.thread);
         s.runs.setStatus(run.id, "waiting");
         const answer = await asked;
         if (answer) changedAssignment(egg.db, run.id);
@@ -415,7 +415,12 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     appTool(s, run),
     // Past what a brief lists with jobs, the others are found by job (plan/06-hatchlings-and-bus.md).
     ...(others.length > INLINE_ROSTER ? [helpersTool(() => egg.definition, h, nameOf)] : []),
+    ...localTools,
   ];
+  // After an access request the task is paused. Only the owner's verified setup may resume it.
+  const tools = !setup ? available : available.map<EggTool>(tool => ({
+    ...tool, handler: async (...args) => run.pausedForSetup ? "Waiting for Apps. End this turn." : tool.handler(...args),
+  }));
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.
   const delegates = h.kind === "first" && !!s.settings.delegateOnly && !run.make && !run.builds;
   if (run.builds) return tools.filter(t => !NOT_WHEN_MAKING.has(t.name) && t.name !== "computer");

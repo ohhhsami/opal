@@ -3,6 +3,7 @@ import { CHART_KINDS } from "./charts.ts";
 import { z } from "zod";
 import { QuerySpec, type EggRecord } from "./query.ts";
 import { View } from "./page.ts";
+import type { CloudModel } from "./cloud-model.ts";
 import type { Approval, CloudAgent } from "./cloud.ts";
 import type { Pin } from "./pins.ts";
 import type { Suggestion } from "./suggestions.ts";
@@ -248,7 +249,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** The Settings control an owner can open from an optional setup guide. */
-export type SetupTarget = { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
+export type SetupTarget = { kind: "retry-access" } | { kind: "retry-computer"; hatchling: string } | { kind: "model-usage" } | ({ kind: "helper-model"; hatchling: string } & CloudModel) | { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
 export type SetupGuide = { target: SetupTarget; steps: string[] };
 /** A setup card opens the owner's controls. It never grants access itself. */
 export type SetupRequest = SetupGuide & { id: string; hatchling: string; title: string };
@@ -308,7 +309,7 @@ export type StreamEvent = { seq: number; at: string } & (
   /** Every piece of work a hatchling has in flight, whole each time. Empty when it has none. */
   | { type: "work"; hatchling: string; work: WorkItem[] }
   /** What the owner asked for in this conversation that is not done yet, whole each time. */
-  | { type: "requests"; requests: OwnerRequest[] }
+  | { type: "requests"; requests: OwnerRequest[]; otherDecisions?: OwnerRequest[] }
   | { type: "proposal"; proposal: Proposal }
   /** What one hatchling's cloud computer is waiting on the owner for, whole each time. Empty when nothing is. */
   | { type: "approvals"; hatchling: string; approvals: Approval[] }
@@ -332,8 +333,10 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "world-posts" }
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
-  /** What the heartbeat raised that is still open, whole each time. */
+  /** What the owner still needs to set up, including helper model access. */
+  | { type: "setup.open"; id: string; thread: string }
   | { type: "setups"; setups: SetupRequest[] }
+  /** What the heartbeat raised that is still open, whole each time. */
   | { type: "nudges"; nudges: Suggestion[] }
   /** A creature a hatchling has written and the owner has not kept yet, on the turntable (plan/37-creatures.md). */
   | { type: "creature.draft"; draft: CreatureDraft }

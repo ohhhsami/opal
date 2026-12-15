@@ -1,10 +1,11 @@
 import { canvasCreationsChanged, invalidate as refreshPersonal } from "./personal/store.ts";
 // Live data. The daemon's numbered event stream feeds a TanStack DB collection, so views are live queries
 // with optimistic updates and no hand-written refetching. After a reconnect the stream resumes where it left off.
-import { AGENT_PROVIDER, assistantName, modelAccessPrompt, isDialogue, type Approval, type SetupRequest, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
+import { assistantName, modelAccessPrompt, isDialogue, type Approval, type SetupRequest, type ChannelCall, type OutMessage, type EggRecord, type GrowthRecord, newId, type Op, type Pin, type Proposal, type Suggestion, type Run, type RunEvent, type StreamEvent, type Bubble, type Card, type InkStroke, type BoardItem, type TalkInfo, type DailyHandoff, type ThreadInfo, type OwnerRequest, type WorkItem, type CreatureDraft } from "@egg/schema";
 import { createCollection } from "@tanstack/db";
 import { flushSync } from "react-dom";
 import { ApiError, get, post } from "./api.ts";
+import { openSetup } from "./views/open-setup.ts";
 import { throughPrivateLink } from "./LinkBar.tsx";
 import { buildOf } from "./build.ts";
 import { getState, go, type PendingCard, setState, toast } from "./state.ts";
@@ -130,18 +131,20 @@ function onEvent(ev: StreamEvent): void {
     case "growth": void refreshGrowth(); break;
     // Something waiting for a yes or no shows as a toast that stays (views/Waiting.tsx), wherever the owner is.
     case "proposal": setState((s) => ({ proposals: [...s.proposals.filter((p) => p.id !== ev.proposal.id), ...(ev.proposal.status === "waiting" ? [ev.proposal] : [])] })); break;
+    case "setup.open": {
+      const s = getState();
+      const target = s.setups.find(p => p.id === ev.id)?.target;
+      if (!throughPrivateLink && target && (s.nav.talk ?? (s.nav.to ? "w." + s.nav.to : s.thread)) === ev.thread) openSetup(target);
+      break;
+    }
     case "setups": if (!throughPrivateLink) setState({ setups: ev.setups }); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
     case "messages": setState({ messages: ev.messages }); break;
     case "calls": setState({ calls: ev.calls }); break;
     case "cloud-auth-needed": {
       const access = ev.access ?? "subscription";
-      if (access === "key") {
-        go({ overlay: "settings", setupTarget: { kind: "model-key", provider: AGENT_PROVIDER[ev.agent] } });
-      } else {
-        setState({ cloudAuth: { hatchling: ev.hatchling, agent: ev.agent } });
-        go({ overlay: "hatchling", subject: ev.hatchling });
-      }
+      if (throughPrivateLink) break;
+      openSetup({ kind: "helper-model", hatchling: ev.hatchling, agent: ev.agent, access });
       toast(ev.message ?? modelAccessPrompt(assistantName(getState().definition.hatchlings[ev.hatchling]), { agent: ev.agent, access }));
       break;
     }
@@ -171,6 +174,10 @@ function onEvent(ev: StreamEvent): void {
       setState((s) => ({ ...(ev.bubble.talk ? { talkBubbles: s.talkBubbles[ev.bubble.talk] ? { ...s.talkBubbles, [ev.bubble.talk]: recentBubbles([...s.talkBubbles[ev.bubble.talk]!.filter(b => b.id !== ev.bubble.id), ev.bubble]) } : s.talkBubbles } : { bubbles: recentBubbles([...s.bubbles.filter(b => b.id !== ev.bubble.id), ev.bubble]) }), live: clearLive ? { ...s.live, [clearLive]: "" } : s.live })); break;
     }
     case "card": {
+      if (ev.card.kind === "choice" && ev.deliveryThread && ev.deliveryThread !== getState().thread) {
+        setState(s => ({ otherQuestions: [...s.otherQuestions.filter(c => c.id !== ev.card.id), ev.card] }));
+        break;
+      }
       // The card takes the place its placeholder was holding, so nothing jumps when it arrives.
       const held = ev.card.by && !getState().cards.some((c) => c.id === ev.card.id) ? getState().pending.find((p) => p.hatchling === ev.card.by) : undefined;
       if (held) adopt(held.id, ev.card.id);
@@ -191,9 +198,10 @@ function onEvent(ev: StreamEvent): void {
       break;
     }
     case "talks": void get<{ talks: TalkInfo[] }>("/api/talks").then((r) => setState({ talks: r.talks })).catch(() => undefined); break;
-    case "thread": void get<{ requests: OwnerRequest[] }>("/api/requests").then((r) => setState({ requests: r.requests })).catch(() => undefined); window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
+    case "thread": void get<{ requests: OwnerRequest[]; otherDecisions?: OwnerRequest[] }>("/api/requests").then(r => setState({ requests: r.requests, otherDecisions: r.otherDecisions ?? [] })).catch(() => undefined); window.dispatchEvent(new Event("egg:thread")); void loadStage().finally(() => window.dispatchEvent(new Event("egg:thread-loaded"))); break;
     case "card.remove": shown(ev.id); setState((s) => ({
       cards: s.cards.filter(c => c.id !== ev.id),
+      otherQuestions: s.otherQuestions.filter(c => c.id !== ev.id),
       requests: s.requests.map(r => r.questions?.some(q => q.card === ev.id) ? { ...r, questions: r.questions.filter(q => q.card !== ev.id) } : r).filter(r => r.status !== "done" || r.questions?.length),
     })); break;
     case "ink": setState((s) => ({ ink: [...s.ink.filter((k) => k.id !== ev.stroke.id), ev.stroke] })); break;
@@ -202,7 +210,7 @@ function onEvent(ev: StreamEvent): void {
     case "ink.remove": { const gone = new Set(ev.ids); setState((s) => ({ ink: s.ink.filter((k) => !gone.has(k.id)) })); break; }
     case "activity": setState((s) => ({ activity: { ...s.activity, [ev.hatchling]: ev.line } })); break;
     case "work": workChanged(ev.hatchling, ev.work); break;
-    case "requests": setState({ requests: ev.requests }); break;
+    case "requests": setState({ requests: ev.requests, otherDecisions: ev.otherDecisions ?? [] }); break;
     case "run": {
       noteRun(ev.run, ev.event);
       const here = getState();
@@ -297,12 +305,12 @@ function said(hatchling: string, text: string, whole = false): void {
   else if (id && id !== before.card) follow(id);
 }
 
-type StageNow = { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bubbles: Bubble[]; cards: Card[]; ink?: InkStroke[]; items?: BoardItem[] };
+type StageNow = { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; talks?: TalkInfo[]; bubbles: Bubble[]; cards: Card[]; otherQuestions?: Card[]; ink?: InkStroke[]; items?: BoardItem[] };
 
 /** Loads the conversation the daemon says is current: after a switch, a new one, or a removal. */
 export async function loadStage(): Promise<void> {
   const now = await get<StageNow>("/api/stage");
-  setState({ thread: now.thread, handoff: now.handoff, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {}, showing: getState().showing.filter((x) => now.cards.some((c) => c.id === x.id)) });
+  setState({ thread: now.thread, handoff: now.handoff, threads: now.threads, talks: now.talks ?? [], bubbles: now.bubbles, cards: now.cards, otherQuestions: now.otherQuestions ?? [], ink: now.ink ?? [], items: now.items ?? [], arrangement: null, live: {}, liveVoice: {}, pending: [], adopted: {}, showing: getState().showing.filter((x) => now.cards.some((c) => c.id === x.id)) });
 }
 
 /** A page left open across a release would go on running the old code. It loads itself again when the build is new. */
@@ -312,7 +320,7 @@ async function freshen(): Promise<void> {
   if (mine && build && mine !== build) location.reload();
 }
 
-type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; setups?: SetupRequest[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; requests?: OwnerRequest[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[]; nudges?: Suggestion[] };
+type Snapshot = { definition: never; commit: string | null; records: EggRecord[]; seq: number; stage: StageNow; proposals: Proposal[]; setups?: SetupRequest[]; approvals?: Record<string, Approval[]>; growth: GrowthRecord[]; running: { id: string; hatchling: string; status: Run["status"] }[]; work?: Record<string, WorkItem[]>; requests?: OwnerRequest[]; otherDecisions?: OwnerRequest[]; cloud: boolean; voice: boolean; ears?: "live" | "local"; hear?: string; speaks?: { model: string; voice: string } | null; pins?: Pin[]; nudges?: Suggestion[] };
 let source: EventSource | null = null;
 let opens = 0;
 
@@ -322,10 +330,10 @@ export async function connect(): Promise<void> {
   refreshPersonal();
   applySnapshot(snap.records);
   setState({
-    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, handoff: snap.stage.handoff, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, setups: throughPrivateLink ? [] : snap.setups ?? [], pins: snap.pins ?? [], nudges: snap.nudges ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
+    ready: true, definition: snap.definition, commit: snap.commit, thread: snap.stage.thread, handoff: snap.stage.handoff, threads: snap.stage.threads, talks: snap.stage.talks ?? [], bubbles: snap.stage.bubbles, cards: snap.stage.cards, otherQuestions: snap.stage.otherQuestions ?? [], ink: snap.stage.ink ?? [], items: snap.stage.items ?? [], proposals: snap.proposals, setups: throughPrivateLink ? [] : snap.setups ?? [], pins: snap.pins ?? [], nudges: snap.nudges ?? [], approvals: snap.approvals ?? {}, voice: snap.voice, ears: snap.ears ?? "live", hear: snap.hear ?? "", speaks: snap.speaks ?? null, cloud: snap.cloud,
     growth: Object.fromEntries(snap.growth.map((g) => [g.subject, g])), running: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, busiest(snap.running.filter((r) => r.hatchling === h).map((r) => r.status)) ?? "running"])),
     runsOf: Object.fromEntries([...new Set(snap.running.map((r) => r.hatchling))].map((h) => [h, Object.fromEntries(snap.running.filter((r) => r.hatchling === h).map((r) => [r.id, r.status]))])),
-    work: snap.work ?? {}, requests: snap.requests ?? [],
+    work: snap.work ?? {}, requests: snap.requests ?? [], otherDecisions: snap.otherDecisions ?? [],
   });
   // Messages to other people that wait for a yes live in the cloud, beside the channels.
   if (snap.cloud) void get<{ waiting: OutMessage[] }>("/api/people").then((p) => setState({ messages: p.waiting })).catch(() => undefined);

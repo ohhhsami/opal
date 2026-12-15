@@ -169,3 +169,26 @@ it("opens the sixth approval from Chats and leaves connection to the owner", asy
     expect(await tab.getByRole("alertdialog").count()).toBe(5);
   }, "test/fixtures/setup-bell.html");
 });
+
+it("opens the right helper sign-in and brings back a hidden task to answer it", async ({ skip }) => {
+  await withApps(skip, async (tab, url) => {
+    const answers: unknown[] = [];
+    await tab.route("**/api/**", route => {
+      if (route.request().url().endsWith("/api/requests/rq_1/answer")) answers.push(route.request().postDataJSON());
+      return route.fulfill({ json: { started: true } });
+    });
+    await tab.goto(url + "?helpers", { timeout: 30000 });
+    const bell = tab.getByRole("button", { name: "Waiting for you" });
+    await bell.click();
+    const login = tab.getByRole("alertdialog", { name: "ChatGPT sign-in needed" });
+    await login.getByText("Pip").waitFor();
+    expect(await login.getByText("Not now").count()).toBe(0);
+    await login.getByRole("button", { name: "Sign in" }).click();
+    await tab.getByText("h_prices codex").waitFor();
+    await bell.click();
+    await tab.getByRole("alertdialog", { name: "Find a lamp" }).getByRole("button", { name: "Answer" }).click();
+    await tab.getByRole("textbox", { name: "Your answer" }).fill("Shop B");
+    await tab.getByRole("button", { name: "Send answer" }).click();
+    await expect.poll(() => answers).toEqual([{ text: "Shop B" }]);
+  }, "test/fixtures/setup-bell.html");
+});

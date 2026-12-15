@@ -3,7 +3,7 @@
 import type { CatalogEntry, ConnectionAdded, ConnectionShown, LoginsView } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { del, get, post, put } from "../api.ts";
-import { toast } from "../state.ts";
+import { getState, toast } from "../state.ts";
 import { PERSONAL_APPS } from "./personal-apps.ts";
 import { usePublishing } from "./published/store.ts";
 
@@ -25,6 +25,12 @@ export function useApps(inPage = false) {
   const [waiting, setWaiting] = useState(0);
   const look = useRef<() => void>(() => undefined);
   const loginRead = useRef(0);
+  const confirmed = own?.connections.filter(c => c.state === "on").map(c => [c.slug, c.at]);
+  const connected = JSON.stringify(confirmed);
+  useEffect(() => {
+    if (connected && connected !== "[]" && getState().setups.some(c => c.target.kind === "app"))
+      void post("/api/setup/requests/refresh").catch(() => undefined);
+  }, [connected]);
   look.current = () => {
     void get<Connections>("/api/connections").then(setOwn).catch(() => undefined);
     // A poll from before confirmation must not bring the sign-in prompt back.

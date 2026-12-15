@@ -14,7 +14,7 @@ export async function openDrawer(o: Drawer): Promise<Thread> {
   try {
     const { thread } = await rpc.request<{ thread: { id: string } }>("thread/start", {
       ephemeral: true, cwd: o.cwd, sandbox: "read-only", approvalPolicy: "never",
-      developerInstructions: o.drawer, dynamicTools: o.tools.map(dynamicTool), config: { model_reasoning_effort: "low" },
+      developerInstructions: o.drawer, dynamicTools: o.tools.map(dynamicTool), config: { model_reasoning_effort: "low", features: { apps: false, shell_tool: false } },
     });
     return { rpc, threadId: thread.id };
   } catch (e) {

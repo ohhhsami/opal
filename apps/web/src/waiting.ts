@@ -1,5 +1,5 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
-import { heartbeatAppUrl, type Approval, type Card, type OutMessage, type Proposal, type SetupRequest, type Suggestion } from "@egg/schema";
+import { heartbeatAppUrl, type Approval, type Card, type OutMessage, type OwnerRequest, type Proposal, type SetupRequest, type Suggestion } from "@egg/schema";
 import { ApiError, del, post } from "./api.ts";
 import { getState, type Nav, type State, setState, toast } from "./state.ts";
 
@@ -7,6 +7,8 @@ import { getState, type Nav, type State, setState, toast } from "./state.ts";
 export type Waiting = { key: string; because?: Suggestion } & (
   | { kind: "proposal"; proposal: Proposal }
   | { kind: "setup"; setup: SetupRequest }
+  | { kind: "work"; request: OwnerRequest; action: string; detail: string }
+  | { kind: "review"; title: string; detail: string; action: string; hatchling: string; target: { growth: string } | { draft: string } }
   | { kind: "choice"; card: Card }
   | { kind: "approval"; hatchling: string; approval: Approval }
   | { kind: "message"; message: OutMessage }
@@ -16,6 +18,8 @@ export type Waiting = { key: string; because?: Suggestion } & (
 export function waitingOwner(w: Waiting): string | undefined {
   switch (w.kind) {
     case "setup": return w.setup.hatchling;
+    case "work": return w.request.hatchling;
+    case "review": return w.hatchling;
     case "proposal": return w.proposal.hatchling;
     case "approval": return w.hatchling;
     case "message": return w.message.hatchling;
@@ -25,8 +29,35 @@ export function waitingOwner(w: Waiting): string | undefined {
 }
 
 type WaitingState = Pick<State, "proposals" | "cards" | "dismissed">
-  & Partial<Pick<State, "setups" | "approvals" | "messages" | "nudges" | "answered">>
-  & { nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> & Partial<Pick<Nav, "overlay">> };
+  & Partial<Pick<State, "requests" | "otherDecisions" | "otherQuestions" | "growth" | "creatureDrafts" | "definition" | "watching" | "setups" | "approvals" | "messages" | "nudges" | "answered">>
+  & { nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> & Partial<Pick<Nav, "overlay" | "subject">> };
+
+const workKey = (r: OwnerRequest) => `work:${r.id}:${r.run ?? ""}`;
+
+/** Only work with an owner decision. The helper, its parent and any existing card share one prompt (E6). */
+function workDecision(r: OwnerRequest, s: WaitingState): Waiting | undefined {
+  if (s.definition && r.hatchling !== "h_first" && !s.definition.hatchlings[r.hatchling]) return;
+  if (r.pendingStep || r.retryAt !== undefined || (r.status !== "waiting" && r.status !== "open")) return;
+  if (r.run && s.proposals.some(p => p.status === "waiting" && p.run === r.run)) return;
+  const card = (action: string, detail: string): Waiting => ({
+    kind: "work", key: workKey(r), request: r, action, detail,
+  });
+  if (r.questions?.length) {
+    const missing = r.questions.find(q => !q.optional && !s.answered?.includes(q.card)
+      && !s.cards.some(c => c.kind === "choice" && (c.id === q.card || c.content.askId === q.askId)));
+    if (missing) return card("Answer", missing.question);
+    return;
+  }
+  if (r.status === "waiting" && r.note === "Waiting for you") return card("Answer", r.said || r.note);
+  if (r.options.length) return card("Choose goal", "Pick another way");
+  if (r.completionCheck === "unconfirmed") return card("Review", "Completion unconfirmed");
+  if (r.status !== "open" || r.note === "carried" || r.completionCheck === "pending" || r.completionCheck === "checking") return;
+  if (r.note === "Model access needed") {
+    if (s.setups?.some(p => p.target.kind === "helper-model" && p.hatchling === r.hatchling)) return;
+    return card("Review", "Retry after model setup");
+  }
+  return card("Review", r.note || "Try again?");
+}
 
 /** How many proposals the open thread lists itself. */
 export const THREAD_SHOWS = 3;
@@ -41,6 +72,8 @@ const ANSWERED = "egg.waiting.answered";
  * `all` is what the bell collects: everything that waits, put away or not, seen elsewhere or not.
  */
 export function waitingFor(s: WaitingState, now = Date.now(), all = false): Waiting[] {
+  const elsewhere = s.otherQuestions?.filter(q => !s.cards.some(c => c.id === q.id)) ?? [];
+  if (elsewhere.length) s = { ...s, cards: [...s.cards, ...elsewhere] };
   const gone = new Set(all ? [] : s.dismissed);
   const answered = new Set(s.answered ?? []);
   const thread = !all && s.nav.chat && !s.nav.talk && !s.nav.to;
@@ -51,10 +84,33 @@ export function waitingFor(s: WaitingState, now = Date.now(), all = false): Wait
   // A message to someone goes nowhere until the owner says so: it always shows.
   for (const m of s.messages ?? []) if (m.status === "waiting" && Date.parse(m.expiresAt) > now) out.push({ key: m.id, kind: "message", message: m });
   for (const p of proposals) if (!listed.has(p.id)) out.push({ key: p.id, kind: "proposal", proposal: p });
-  if (all || s.nav.stage !== "open") for (const c of s.cards) if (c.kind === "choice" && c.content.question && !answered.has(c.id)) out.push({ key: c.id, kind: "choice", card: c });
+  for (const c of s.cards) if ((all || s.nav.stage !== "open" || elsewhere.includes(c)) && c.kind === "choice" && c.content.question && !answered.has(c.id)) out.push({ key: c.id, kind: "choice", card: c });
   // The owner is already at the setup controls. Keep the bell, without covering them (E6).
   if (all || (s.nav.overlay !== "apps" && s.nav.overlay !== "settings")) {
-    for (const setup of s.setups ?? []) out.push({ key: setup.id, kind: "setup", setup });
+    for (const setup of s.setups ?? []) {
+      if (!all && setup.target.kind === "helper-model" && s.nav.overlay === "hatchling" && s.nav.subject === setup.hatchling) continue;
+      out.push({ key: setup.id, kind: "setup", setup });
+    }
+  }
+  for (const r of [...s.requests ?? [], ...s.otherDecisions ?? []]) {
+    if (!all && s.watching === r.id) continue;
+    const work = workDecision(r, s);
+    if (work) out.push(work);
+  }
+  // Only a build already attempted needs a decision. New ideas stay in Growth (E13).
+  for (const g of Object.values(s.growth ?? {})) {
+    if (!all && s.nav.overlay === "growth" && s.nav.subject === g.subject) continue;
+    for (const p of g.paths) {
+      if (p.status !== "suggested" || !p.issue) continue;
+      if (s.setups?.some(x => x.hatchling === g.subject && x.target.kind === "helper-model")) continue;
+      out.push({ key: "growth:" + g.subject + ":" + p.id, kind: "review", target: { growth: g.subject },
+        hatchling: g.subjectKind === "hatchling" ? g.subject : "h_first", title: p.title, detail: p.issue, action: "Open Growth" });
+    }
+  }
+  // The turntable only shows one draft. Each can be brought to the front without keeping it.
+  if (all) for (const draft of s.creatureDrafts ?? []) {
+    out.push({ key: "draft:" + draft.id, kind: "review", target: { draft: draft.id }, hatchling: draft.hatchling ?? "h_first",
+      title: draft.doc.name || "New creature", detail: "Keep this look?", action: "Preview" });
   }
   // A nudge for the owner's own answer carries what it is about, with that thing's answers, and takes its toast's place.
   // One about something no longer waiting is not shown: there is nothing left to answer.
@@ -80,7 +136,7 @@ export function waitingFor(s: WaitingState, now = Date.now(), all = false): Wait
 /** What was put away, or said to be answered, is remembered across a reload, for as long as the thing still waits. */
 export function loadDismissed(): void {
   const s = getState();
-  const still = new Set([...s.proposals.map((p) => p.id), ...s.setups.map(p => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id), ...s.nudges.map((n) => n.id)]);
+  const still = new Set(waitingFor(s, Date.now(), true).map(w => w.key));
   const kept = (key: string) => { try { return JSON.parse(globalThis.localStorage?.getItem(key) ?? "[]") as string[]; } catch { return []; } };
   // What was answered is kept whole: it is only ever the last 60, and a cloud's list may not have arrived yet.
   setState({ dismissed: kept(KEY).filter((k) => still.has(k)), answered: kept(ANSWERED) });

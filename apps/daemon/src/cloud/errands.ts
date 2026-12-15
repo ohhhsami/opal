@@ -1,3 +1,4 @@
+import { accountStamp } from "../runs/setup-work.ts";
 import { createHash } from "node:crypto";
 import { newId, type BubbleAttachment, type CloudRun, type Hatchling } from "@egg/schema";
 import { expectsMarkdown } from "@egg/schema";
@@ -8,7 +9,7 @@ import type { Services } from "../services.ts";
 
 export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; dispatching?: boolean; held?: boolean; overdue?: boolean; answer?: string; answeredAt?: number };
+type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; original?: string; account?: string; waitingModel?: string; dispatching?: boolean; held?: boolean; overdue?: boolean; answer?: string; answeredAt?: number };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -34,11 +35,12 @@ export class Errands {
     const ownerAsk = localRun ? this.s.runs.get(localRun)?.request : undefined;
     if (expectsMarkdown(task) || ownerAsk && expectsMarkdown(ownerAsk)) expected = "file";
     const parent = localRun && (this.s.runs.requests.ofRun(localRun) ?? localRun);
-    const operation = parent ? "run_" + createHash("sha256").update(JSON.stringify([parent,h.id,task,expected])).digest("hex").slice(0,32) : newId("run");
+    const original = parent ? "run_" + createHash("sha256").update(JSON.stringify([parent,h.id,task,expected])).digest("hex").slice(0,32) : newId("run");
+    const operation = this.s.egg.db.meta("auth-retry:" + original) ?? original;
     const prior = this.s.egg.db.meta("handoff:" + operation);
     if (prior) return prior;
     if (this.list().some(e => e.operation === operation)) return "Already accepted by your computer. The result comes back into this conversation.";
-    const e: Errand = { hatchling: h.id, run: operation, operation, dispatching: true, task, talk, thread, localRun, expected, at: new Date().toISOString() };
+    const e: Errand = { hatchling: h.id, run: operation, operation, original, account: accountStamp(this.s), dispatching: true, task, talk, thread, localRun, expected, at: new Date().toISOString() };
     this.s.egg.db.transaction(() => {
       this.save([...this.list(), e]);
       if (localRun) this.s.runs.requests.waitOn(localRun, "Waiting for your computer");
@@ -64,28 +66,36 @@ export class Errands {
   }
 
   private sending = new Set<string>();
-  private async dispatch(h: Hatchling, e: Errand): Promise<string | null> {
+  private async dispatch(h: Hatchling, e: Errand, wanted?: () => boolean): Promise<string | null> {
     if (this.sending.has(e.run)) return null;
     this.sending.add(e.run);
     try {
       const task = e.growthPath ? e.task : framed(e.task, e.expected ?? "answer");
-      const begun = await this.s.cloud.runNow(h, task, "conversation", e.operation, e.localRun ? e.talk ?? e.thread : undefined).catch(error => {
+      const begun = await this.s.cloud.runNow(h, task, "conversation", e.operation, e.localRun ? e.talk ?? e.thread : undefined, wanted).catch(error => {
         // A rejected digest never reached dispatch. Waiting on the same credentials would leave the idea working forever.
         if (e.growthPath && error instanceof Error && /^Cloud (401|403|404):/.test(error.message))
           return { run: null, error: "Reconnect the helper’s cloud computer and try again." };
         throw error;
       });
       if (!begun.run) {
-        const why = begun.error === "needs-sign-in" || begun.error === "needs-api-key" ? this.s.cloud.accessMessage(h) : `Your computer could not start. ${begun.error ?? "Try again."}`;
+        const needsAccess = begun.error === "needs-sign-in" || begun.error === "needs-api-key";
+        // A preflight refusal happened before dispatch. Keep this exact operation queued (E8, E9).
+        // A failure *after* dispatch still needs an explicit retry because delivery may be uncertain.
+        const request = e.localRun && this.s.runs.requests.ofRun(e.localRun);
+        if (needsAccess && request && this.s.runs.requests.get(request)?.note === "Waiting for your computer") {
+          this.save(this.list().map(row => row.operation === e.operation ? { ...row, waitingModel: request } : row));
+          return "Waiting for this computer's model sign-in. The setup card is in the bell. This task will resume automatically. Do not ask for another login.";
+        }
+        const why = needsAccess ? this.s.cloud.accessMessage(h) : `Your computer could not start. ${begun.error ?? "Try again."}`;
         this.s.egg.db.transaction(() => {
           if (e.operation && begun.error?.startsWith("Delivery is unknown")) this.s.egg.db.setMeta("handoff:" + e.operation, why);
           if (e.growthPath) this.s.growth.finished(h.id, e.growthPath, why);
-          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", why);
+          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", needsAccess ? "Model access needed" : why, needsAccess ? why : undefined);
           this.save(this.list().filter(row => row.operation !== e.operation));
         });
         return why;
       }
-      this.save(this.list().map(row => row.operation === e.operation ? { ...row, run: begun.run!, dispatching: false } : row));
+      this.save(this.list().map(row => row.operation === e.operation ? { ...row, run: begun.run!, dispatching: false, waitingModel: undefined } : row));
       return null;
     } catch {
       return "Queued for your computer. Delivery will resume with the same request ID.";
@@ -110,6 +120,25 @@ export class Errands {
         const h = this.s.egg.definition.hatchlings[e.hatchling];
         // Its answer is in: it stays listed until the helper has had its turn with it (wake.ts).
         if (e.answer !== undefined) { if (wake(this.s, e) === "done") this.save(this.list().filter((x) => x.run !== e.run)); continue; }
+        if (e.waitingModel) {
+          const current = () => {
+            const r = this.s.runs.requests.get(e.waitingModel!);
+            const parent = this.s.steps.get(e.waitingModel!)?.parent;
+            return this.s.egg.definition.hatchlings[e.hatchling] === h && h?.runs === "cloud+local" && r?.status === "waiting" && r.run === e.localRun &&
+              r.note === "Waiting for your computer" && (!parent || this.s.runs.requests.get(parent)?.status !== "dropped") &&
+              e.account === accountStamp(this.s) && this.s.runs.get(e.localRun!)?.status !== "stopped";
+          };
+          if (!current()) {
+            this.save(this.list().filter(row => row.operation !== e.operation));
+            this.s.runs.requests.cloudResult(e.localRun!, "open", "Check access before continuing");
+            continue;
+          }
+          const state = await this.s.cloud.helperState(e.hatchling).catch(() => null);
+          if (!state?.machine || "modelNeeded" in state || (!state.machine.signedIn?.length &&
+              (!state.machine.thinksWith || state.machine.thinksWith.by === "nothing")) || !current()) continue;
+          await this.dispatch(h!, e, current);
+          continue;
+        }
         if (e.dispatching && h) { await this.dispatch(h, e); continue; }
         let run = h ? await this.read(e) : null;
         if (h && run?.status !== "done") {
@@ -164,9 +193,11 @@ export class Errands {
         const complete = delivered && !left;
         this.s.egg.db.transaction(() => {
           this.post(e, answer, artifact, !!e.localRun && this.s.runs.requests.carries(e.localRun));
-          if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
+          // The worker rejected this before the agent started. A later explicit retry must not replay that refusal.
+          if (e.operation && needsModelAccess) this.s.egg.db.setMeta("auth-retry:" + (e.original ?? e.operation), newId("run"));
+          else if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
           if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, delivered ? undefined : answer);
-          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, complete ? "done" : "open", complete ? null : delivered ? "Still to do" : answer.slice(0, 280), answer, artifact?.id);
+          if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, complete ? "done" : "open", complete ? null : needsModelAccess ? "Model access needed" : delivered ? "Still to do" : answer.slice(0, 280), answer, artifact?.id);
           this.save(left ? this.list().map((x) => x.run === e.run ? { ...x, answer, answeredAt: Date.now() } : x) : this.list().filter((x) => x.run !== e.run));
         });
         if (left && wake(this.s, { ...e, answer, answeredAt: Date.now() }) === "done") this.save(this.list().filter((x) => x.run !== e.run));
@@ -188,7 +219,7 @@ export class Errands {
       // Only an older worker lacks this route. Retry transient failures to read the full answer.
       if (!(error instanceof Error && error.message.startsWith("Cloud 404:"))) return null;
     }
-    const last = (await this.s.cloud.state(e.hatchling).catch(() => null))?.lastRun;
+    const last = (await this.s.cloud.helperState(e.hatchling).catch(() => null))?.lastRun;
     if (last?.id !== e.run) return null;
     const answer = last.outcome.startsWith("done: ") ? `My computer returned this preview:\n\n${last.outcome.slice(6)}` : null;
     return { id: e.run, status: "done", outcome: last.outcome, answer, endedAt: null };

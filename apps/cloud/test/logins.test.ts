@@ -60,6 +60,19 @@ describe("the store", () => {
     expect(l.remove("shop.example").logins).toEqual([]);
   });
 
+  it("a background renewal cannot restore a removed login or replace a newer one", async () => {
+    const { l, later } = logins();
+    const snap = { domains: ["shop.example"], session: SESSION };
+    await l.put("shop.example", snap);
+    const renewing = l.find("shop.example")!.at;
+    l.remove("shop.example");
+    expect(await l.put("shop.example", { ...snap, renewing })).toHaveProperty("error");
+    expect(l.find("shop.example")).toBeNull();
+    later();
+    await l.put("shop.example", snap);
+    expect(await l.put("shop.example", { ...snap, renewing })).toHaveProperty("error");
+  });
+
   it("refuses what is not a sign-in, and replaces a site saved again", async () => {
     const { l, later } = logins();
     expect(await l.put("192.168.1.1", { domains: ["x.example"], session: SESSION })).toEqual({ error: "Not a site" });
@@ -95,7 +108,7 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
   };
   const machine: { command: string[]; stdin?: string }[] = [];
   const core = {
-    id: "h_shop", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
+    id: "h_shop", identity: () => ({ hatchling: pip }), sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
     machine: {
       running: true,
       run: async (command: string[], o: { stdin?: string }) => {
@@ -109,7 +122,7 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
   const cards: Approval[] = [];
   const ask = (action: string, detail: string) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, NOW); cards.push(c); return c; };
   const call = (body: Record<string, unknown>) => loginCall(core, { ask, wait: async () => undefined }, body);
-  return { sql, core, cards, machine, nudges, call };
+  return { sql, core, cards, machine, nudges, call, l, later };
 }
 
 describe("signing in from a run", () => {
@@ -125,6 +138,32 @@ describe("signing in from a run", () => {
     expect(s.machine[0]!.command.join(" ")).not.toContain("v-sid");
     expect(JSON.parse(s.machine[0]!.stdin!)).toMatchObject({ site: "shop.example", session: { cookies: [{ name: "sid" }, { name: "cart" }] } });
     expect(await s.call({ site: "shop.example", approval: id })).toEqual({ ok: false, error: "That login was used already. Ask again for another." });
+  });
+
+  it("revokes the saved session and stops only the latest run that received it", async () => {
+    const { l } = await signingIn();
+    const site = "shop.example";
+    await l.open(site, { helper: "h_shop", run: "old" });
+    await l.open(site, { helper: "h_shop", run: "new" });
+    const stopped: string[] = [];
+    await l.revoke(site, async (helper, run) => { stopped.push(helper + "/" + run); });
+    expect(stopped).toEqual(["h_shop/new"]);
+    expect(await l.open(site)).toMatchObject({ error: expect.stringContaining("No login") });
+  });
+
+  it("requires new approval if the saved account changes before opening", async () => {
+    const s = await signingIn();
+    const site = "shop.example";
+    await s.call({ site });
+    const id = s.cards[0]!.id;
+    decide(s.sql, id, "once", NOW);
+    s.l.remove(site);
+    s.later();
+    await s.l.put(site, { domains: [site], session: SESSION });
+    expect(await s.call({ site, approval: id })).toMatchObject({ ok: false, error: expect.stringContaining("changed") });
+    expect(await s.call({ site, renew: true })).toMatchObject({ ok: false });
+    expect(s.machine).toHaveLength(0);
+    expect(await s.call({ site })).toMatchObject({ ask: { status: "waiting" } });
   });
 
   it("refuses a deny, and a yes raised for another site", async () => {

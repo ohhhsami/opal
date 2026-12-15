@@ -6,6 +6,8 @@ import { CloudSetup } from "../src/cloud/setup.ts";
 import { attachTokenTerminal, bundledClaude } from "../src/cloud/token-terminal.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { Services } from "../src/services.ts";
+import { waitingSetups } from "../src/runs/setup-queue.ts";
+import { letGo } from "../src/hatchlings/profile.ts";
 import { newEgg } from "./fixture.ts";
 
 const base = { egg: "Test", agent: "fake" as const, models: { voice: "", drawer: "", thinker: null, helper: null, judge: "" }, sandbox: false };
@@ -64,22 +66,73 @@ describe("what a cloud hatchling thinks with", () => {
     const state = { machine: { signedIn: [], thinksWith: { agent: "codex", by: "key" } } };
     try {
       const call = vi.spyOn(s.cloud, "call").mockResolvedValueOnce({ created: true, state });
-      await s.cloud.provision(cloudHatchling as never);
+      await s.bus.arrive(cloudHatchling, true);
       expect(call.mock.calls[0]?.[3]).toMatchObject({ "x-egg-model-access": "subscription" });
       const message = "Sign in to ChatGPT (Codex CLI) on Pip’s cloud computer.";
-      expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "notice", text: message }));
-      vi.spyOn(s.cloud, "state").mockResolvedValue(state as never);
+      const cards = waitingSetups(s);
+      expect(cards).toMatchObject([{ title: "ChatGPT sign-in needed", hatchling: "h_prices",
+        target: { kind: "helper-model", hatchling: "h_prices", agent: "codex", access: "subscription" } }]);
+      expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "setups", setups: cards }));
+      expect(egg.stream.since(0).some(e => e.type === "cloud-auth-needed")).toBe(false);
+      const read = vi.spyOn(s.cloud, "state").mockResolvedValue(state as never);
       expect(await s.cloud.helperState("h_prices")).toMatchObject({ modelNeeded: { agent: "codex", access: "subscription" } });
       expect(await s.errands.send(cloudHatchling as never, "Get prices")).toBe(message);
       expect(call.mock.calls.some(([, path]) => path.includes("/run"))).toBe(false);
+      expect(waitingSetups(s)).toEqual(cards);
+      expect(egg.stream.since(0).filter(e => e.type === "setups")).toHaveLength(1);
+      read.mockRejectedValueOnce(new Error("offline"));
+      await expect(s.cloud.helperState("h_prices")).rejects.toThrow("offline");
+      expect(waitingSetups(s)).toEqual(cards);
+      read.mockResolvedValue({ machine: { signedIn: ["codex"] } } as never);
+      await s.cloud.helperState("h_prices");
+      expect(waitingSetups(s)).toEqual([]);
+    } finally { await s.stop(); }
+  });
+
+  it("rechecks existing computers and drops a removed helper even if a late read reports missing access", async () => {
+    const { s } = await world({}, { agent: "claude", byKey: false });
+    try {
+      const state = { machine: { signedIn: [], thinksWith: { agent: "claude", by: "nothing" } } };
+      vi.spyOn(s.cloud, "call").mockResolvedValue({ created: false, state });
+      const h = await s.bus.arrive(cloudHatchling, true);
+      expect(waitingSetups(s)).toMatchObject([{ title: "Claude sign-in needed", hatchling: h.id }]);
+      await letGo(s, h);
+      await s.inStep.reconcile();
+      expect(waitingSetups(s)).toEqual([]);
+      vi.spyOn(s.cloud, "state").mockResolvedValue(state as never);
+      await s.cloud.helperState(h.id);
+      expect(waitingSetups(s)).toEqual([]);
+    } finally { await s.stop(); }
+  });
+
+  it("keeps failed setup until the helper’s computer is configured", async () => {
+    const { s } = await world({});
+    try {
+      vi.spyOn(s.cloud, "call").mockRejectedValueOnce(new Error("offline"));
+      const h = await s.bus.arrive(cloudHatchling, true);
+      expect(waitingSetups(s)).toMatchObject([{ target: { kind: "retry-computer", hatchling: h.id } }]);
+      await s.cloud.provision(h);
+      expect(waitingSetups(s)).toEqual([]);
+    } finally { await s.stop(); }
+  });
+
+  it("offers one connection when multiple cloud helpers lack a cloud account", async () => {
+    const { s } = await world({ cloudUrl: "" });
+    try {
+      await s.bus.arrive(cloudHatchling, true);
+      await s.bus.arrive({ ...cloudHatchling, id: "h_two", name: "Wren" }, true);
+      await s.inStep.reconcile();
+      expect(waitingSetups(s)).toMatchObject([{ target: { kind: "cloud" } }]);
     } finally { await s.stop(); }
   });
 
   it("opens model keys when a paid API is selected and only the CLI is signed in", async () => {
     const { s, egg } = await world({}, { agent: "codex", cloudAgent: "codex", cloudAccess: "key" });
     try {
+      await s.bus.arrive(cloudHatchling, true);
       vi.spyOn(s.cloud, "state").mockResolvedValue({ machine: { signedIn: ["codex"], thinksWith: { agent: "codex", by: "sign-in" } } } as never);
       expect(await s.cloud.runNow(cloudHatchling as never)).toMatchObject({ error: "needs-api-key" });
+      expect(waitingSetups(s)).toMatchObject([{ title: "OpenAI API key needed", target: { kind: "helper-model", hatchling: "h_prices", agent: "codex", access: "key" } }]);
       expect(egg.stream.since(0)).toContainEqual(expect.objectContaining({ type: "cloud-auth-needed", agent: "codex", access: "key",
         message: "Add an OpenAI API key in Settings → Helpers for Pip’s cloud computer." }));
     } finally { await s.stop(); }

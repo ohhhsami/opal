@@ -5,7 +5,7 @@ import type { Services } from "../src/services.ts";
 
 function world(state: () => Promise<{ status: string }>) {
   const told: unknown[] = [];
-  const s = { egg: { definition: { hatchlings: { h_prices: { id: "h_prices", job: "Watch prices" } } }, stream: { emit: (e: unknown) => told.push(e) } }, cloud: { state } } as unknown as Services;
+  const s = { egg: { definition: { hatchlings: { h_prices: { id: "h_prices", job: "Watch prices" } } }, stream: { emit: (e: unknown) => told.push(e) } }, cloud: { helperState: state } } as unknown as Services;
   return { working: new WorkingComputers(s), told };
 }
 

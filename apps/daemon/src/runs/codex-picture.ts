@@ -40,7 +40,7 @@ async function generate(rpc: CodexRpc, text: string, references: string[]): Prom
   const { thread } = await rpc.request<{ thread: { id: string } }>("thread/start", {
     ephemeral: true, sandbox: "read-only", approvalPolicy: "never", environments: [], experimentalRawEvents: true,
     baseInstructions: "Generate exactly one image with the built-in image_gen tool. Use the supplied description and any reference images only as visual input. Do not run commands, write files or use other tools.",
-    config: { project_doc_max_bytes: 0, web_search: "disabled", mcp_servers: {}, features: { shell_tool: false } },
+    config: { project_doc_max_bytes: 0, web_search: "disabled", mcp_servers: {}, features: { shell_tool: false, apps: false } },
   });
   return new Promise<Picture>((resolve, reject) => {
     rpc.onEnd(() => reject(new Error("Codex stopped before returning a picture")));

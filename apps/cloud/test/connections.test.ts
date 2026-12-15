@@ -237,6 +237,16 @@ describe("using a connected app", () => {
     expect(await o.c.action("other.create_issue")).toBeNull();
   });
 
+  it("refuses an earlier action after an account reconnect", async () => {
+    const o = connections();
+    await o.signIn();
+    const create = (await o.c.action("tracker.create_issue"))!;
+    o.c.remove("tracker");
+    o.later(60_000);
+    await o.signIn();
+    expect(await o.c.run(create, { title: "Boxes" })).toMatchObject({ ok: false, data: "The app connection has changed" });
+  });
+
   it("renews a token that ran out, and asks for a sign-in again when it cannot", async () => {
     const o = connections();
     await o.signIn();

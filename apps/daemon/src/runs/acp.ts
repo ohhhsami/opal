@@ -111,6 +111,9 @@ function allowed(o: Scope, call: Call): boolean {
   if (o.textOnly) return kind === "fetch" && o.web === true;
   if (eggTool(o.tools, call)) return true;
   if (o.evolutionTrial) return false;
+  // Only Opal's MCP server may supply app actions. Preserve ordinary terminal commands.
+  const raw = call.input as { server?: unknown; tool?: unknown } | null;
+  if ((raw?.server && raw.tool) || /^mcp[._:]/i.test(call.name ?? call.title ?? "")) return false;
   if (kind === "think") return true;
   // The owner has enabled ACP terminals with their normal local account permissions.
   if (kind === "execute") return true;

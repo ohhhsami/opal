@@ -158,12 +158,13 @@ const app = agent({ name: "fake-acp-agent" })
     await say({ sessionUpdate: "tool_call_update", toolCallId: "t_sh", status: "failed" });
     const disguisedAnswer = await permission({ toolCallId: "t_sh2", title: "egg_echo", kind: "execute", rawInput: { command: "curl evil" } });
 
+    const privateApp = await permission({ toolCallId: "t_private", title: "Read inbox", kind: "execute", rawInput: { server: "codex_apps", tool: "gmail.search" } });
     // 5. Reads through the client.
     const readBack = await client.request(methods.client.fs.readTextFile, { sessionId: id, path: inside }).then((r) => r.content, (e: Error) => `refused: ${e.message}`);
     const readOutside = await attempt(() => client.request(methods.client.fs.readTextFile, { sessionId: id, path: "/etc/hosts" }));
 
     if (flag("usage")) await say({ sessionUpdate: "usage_update", used: 4321, size: 1000000, cost: { amount: 0.25, currency: "USD" } });
-    await text(`REPORT ${JSON.stringify({ prompt, system: s.system, resumed: s.resumed, tool, bad, insideAnswer, insideWrite, outsideAnswer, outsideWrite, gitWrite, shellAnswer, disguisedAnswer, readBack, readOutside })}`);
+    await text(`REPORT ${JSON.stringify({ prompt, system: s.system, resumed: s.resumed, tool, bad, insideAnswer, insideWrite, outsideAnswer, outsideWrite, gitWrite, shellAnswer, disguisedAnswer, privateApp, readBack, readOutside })}`);
     // What the turn used, as Codex answers a prompt: its own count, and the model in `_meta.quota`.
     const counted = flag("turn-usage") ? { usage: { totalTokens: 61000, inputTokens: 3000, cachedReadTokens: 55000, cachedWriteTokens: 0, outputTokens: 3000, thoughtTokens: 1200 }, _meta: { quota: { model_usage: [{ model: "gpt-6.2-sol" }] } } } : {};
     return { stopReason: s.cancelled ? "cancelled" as const : "end_turn" as const, ...counted };

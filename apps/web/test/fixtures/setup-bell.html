@@ -11,6 +11,7 @@
   import "../../src/views/chats.css";
   import "../../src/stage/work.css";
   import { AppsPage } from "../../src/views/AppsPage.tsx";
+  import { WorkRow } from "../../src/stage/Work.tsx";
   import { Waiting, WaitingBell } from "../../src/views/Waiting.tsx";
   import { getState, setState, useStore } from "../../src/state.ts";
 
@@ -18,13 +19,26 @@
     id: "b_" + name, title: "Connect " + name + "?", hatchling: "h_first",
     target: { kind: "app", name }, steps: ["Select " + name + " and choose Connect."],
   }));
-  setState({ setups });
+  const helpers = location.search === "?helpers";
+  if (helpers) {
+    const hatchling = "h_prices";
+    const definition = getState().definition;
+    setState({
+      definition: { ...definition, hatchlings: { ...definition.hatchlings, [hatchling]: { id: hatchling, name: "Pip" } } },
+      nav: { ...getState().nav, overlay: "chats" }, workHidden: true,
+      setups: [{ id: "card_model", hatchling, title: "ChatGPT sign-in needed", steps: [],
+        target: { kind: "helper-model", hatchling, agent: "codex", access: "subscription" } }],
+      otherDecisions: [{ id: "rq_1", title: "Find a lamp", hatchling, run: "run_1", status: "waiting",
+        note: "Waiting for you", said: "Which shop?", text: "Find a lamp", options: [] }],
+    });
+  } else setState({ setups });
   function Fixture() {
     const nav = useStore(s => s.nav);
-    return h("div", { className: "app", "data-chats": !nav.overlay || undefined },
+    return h("div", { className: "app", "data-chats": (helpers ? nav.overlay === "chats" : !nav.overlay) || undefined },
       h(WaitingBell),
+      nav.overlay === "hatchling" && h("output", null, nav.subject + " " + getState().cloudAuth?.agent),
       nav.overlay === "apps" && h(AppsPage, { searchFor: nav.setupTarget?.name }),
-      h("div", { className: "side-column" }, h(Waiting)));
+      h("div", { className: "side-column" }, h(Waiting), helpers && h(WorkRow)));
   }
   createRoot(document.querySelector("#root")).render(h(RuntimeProvider, { value: { definition: getState().definition } }, h(Fixture)));
 </script>

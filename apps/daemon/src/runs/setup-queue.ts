@@ -1,15 +1,18 @@
 // Setup can outlive a thread. Keep the original request so the bell can follow it from a prerequisite
 // (e.g. sign in to Opal) to the actual app, without ever connecting on the owner's behalf (E9).
-import { personalWebsite, siteOf, type SetupRequest } from "@egg/schema";
+import { API_KEY, newId, personalWebsite, siteOf, type CloudModel, type SetupRequest } from "@egg/schema";
 import type { Services } from "../services.ts";
+import { currentWork, releaseWork, resumeAfterSetup, type SetupWork } from "./setup-work.ts";
 import { short, type Resolution } from "./setup-app.ts";
 
 export const setupKinds = ["app", "site", "channel", "heartbeat", "cloud", "polish", "computer"] as const;
 export type SetupKind = typeof setupKinds[number];
-type Pending = { kind: SetupKind; name: string; card: SetupRequest };
+type HelperIssue = "helper-model" | "helper-computer" | "helper-quota";
+type Pending = { kind: SetupKind | HelperIssue; name: string; card: SetupRequest; forComputers?: boolean; work?: SetupWork };
 const KEY = "setup:pending";
 
-function key(kind: SetupKind, name: string) {
+function key(kind: Pending["kind"], name: string) {
+  if (kind.startsWith("helper-")) return kind + ":" + name;
   if (kind === "app" || kind === "site") {
     const site = personalWebsite(name)?.site ?? (kind === "site" && siteOf(name));
     if (site) return "site:" + site;
@@ -41,36 +44,98 @@ function save(s: Services, list: Pending[]) {
   s.egg.stream.emit({ type: "setups", setups: list.map(p => p.card) });
 }
 
-export function enqueueSetup(s: Services, kind: SetupKind, name: string, card: SetupRequest) {
+export function setupId(s: Services, kind: SetupKind, name: string) {
+  return pending(s).find(p => key(p.kind, p.name) === key(kind, name))?.card.id;
+}
+
+export function activeSetup(s: Services, kind: SetupKind, name: string) {
+  return pending(s).find(p => p.work && currentWork(s, p.work) && key(p.kind, p.name) === key(kind, name));
+}
+
+export function enqueueSetup(s: Services, kind: SetupKind, name: string, card: SetupRequest, work?: SetupWork) {
   const rest = pending(s).filter(p => p.card.id !== card.id && key(p.kind, p.name) !== key(kind, name));
-  save(s, [{ kind, name, card }, ...rest]);
+  save(s, [{ kind, name, card, work }, ...rest]);
+}
+
+/** One alert per issue and computer. Polling keeps the same id and toast dismissal (E6, E9). */
+export function helperIssue(s: Services, hatchling: string, kind: HelperIssue, issue?: Pick<SetupRequest, "title" | "target">) {
+  if (hatchling === "h_first" || !s.cloud.connected || s.egg.definition.hatchlings[hatchling]?.runs !== "cloud+local") return;
+  const list = pending(s);
+  const previous = list.find(p => p.kind === kind && p.name === hatchling);
+  if (!issue) {
+    if (previous) save(s, list.filter(p => p !== previous));
+    return;
+  }
+  if (previous?.card.title === issue.title && JSON.stringify(previous.card.target) === JSON.stringify(issue.target)) return;
+  const card: SetupRequest = { id: newId("card"), hatchling, steps: [], ...issue };
+  save(s, [{ kind, name: hatchling, card }, ...list.filter(p => p !== previous)]);
+}
+
+export function modelSetup(s: Services, hatchling: string, need: CloudModel | null) {
+  if (!need) return helperIssue(s, hatchling, "helper-model");
+  const title = need.access === "key" ? API_KEY[need.agent] + " needed" : (need.agent === "codex" ? "ChatGPT" : "Claude") + " sign-in needed";
+  helperIssue(s, hatchling, "helper-model", { title, target: { kind: "helper-model", hatchling, ...need } });
+}
+
+/** Forget alerts for computers that left this workspace or account. One cloud connection serves every helper. */
+export function reconcileHelperSetups(s: Services, reset = false) {
+  const helpers = Object.values(s.egg.definition.hatchlings).filter(h => h.kind !== "first" && h.runs === "cloud+local");
+  if (!s.egg.db.meta(KEY) && !helpers.length) return;
+  const list = pending(s);
+  const kept = list.filter(p => {
+    if (p.forComputers) return helpers.length && !s.cloud.connected;
+    return !p.kind.startsWith("helper-") || (!reset && s.cloud.connected && helpers.some(h => h.id === p.name));
+  });
+  if (!s.cloud.connected && helpers.length && !kept.some(p => p.kind === "cloud")) {
+    const account = s.reach.connected;
+    kept.unshift({ kind: "cloud", name: "", forComputers: true, card: { id: newId("card"), hatchling: "h_first", steps: [],
+      title: account ? "Sign in to Opal for cloud helpers" : "Connect cloud helpers", target: { kind: account ? "account" : "cloud" } } });
+  }
+  if (kept.length !== list.length || kept[0] !== list[0]) save(s, kept);
 }
 
 export function skipSetup(s: Services, id: string) {
   const list = pending(s);
-  const rest = list.filter(p => p.card.id !== id);
-  if (rest.length !== list.length) save(s, rest);
+  const rest = list.filter(p => p.card.id !== id || p.kind === "helper-model");
+  if (rest.length === list.length) return;
+  save(s, rest);
+  const work = list.find(p => p.card.id === id)?.work;
+  if (work) releaseWork(s, work, "Setup postponed");
 }
 
-export function finishSetup(s: Services, kind: SetupKind, name: string) {
-  const found = pending(s).find(p => key(p.kind, p.name) === key(kind, name));
-  if (found) skipSetup(s, found.card.id);
+export function finishSetup(s: Services, kind: SetupKind, name: string, ready: string) {
+  const list = pending(s);
+  const found = list.find(p => key(p.kind, p.name) === key(kind, name));
+  if (!found) return;
+  save(s, list.filter(p => p !== found));
+  if (found.work) resumeAfterSetup(s, found.work, ready);
 }
 
 export async function refreshPending(s: Services, resolve: (s: Services, kind: SetupKind, name: string) => Promise<Resolution>) {
-  const changes = new Map<string, SetupRequest | null>();
-  const mark = s.reach.mark;
-  for (const { kind, name, card } of pending(s)) {
+  const changes = new Map<string, SetupRequest | string>();
+  const mark = s.reach.setupMark;
+  for (const { kind, name, card, work } of pending(s)) {
+    if (kind === "helper-computer" || kind === "helper-quota") continue;
+    if (kind === "helper-model") {
+      // The same state read as the helper sheet updates the card. A failed read proves nothing.
+      if (s.cloud.connected) await s.cloud.helperState(name).catch(() => undefined);
+      continue;
+    }
     const result = await resolve(s, kind, name).catch(() => null);
     if (!result || typeof result === "string") continue;
-    changes.set(card.id, "ready" in result ? null : { ...card, ...result });
+    changes.set(card.id, "ready" in result ? result.ready : { ...card, ...result, title: work ? result.title.replace(/\?$/, "") + " to continue?" : result.title });
   }
-  if (!changes.size || mark !== s.reach.mark) return;
+  if (!changes.size || mark !== s.reach.setupMark) return;
   // A newer request or a dismissal wins over a slow status check.
   const current = pending(s);
+  const resume: (() => void)[] = [];
   const next = current.flatMap(p => {
     const card = changes.get(p.card.id);
-    return card === null ? [] : [{ ...p, card: card ?? p.card }];
+    if (p.work && !currentWork(s, p.work)) return [];
+    if (typeof card !== "string") return [{ ...p, card: card ?? p.card }];
+    if (p.work) resume.push(() => resumeAfterSetup(s, p.work!, card));
+    return [];
   });
   if (JSON.stringify(next) !== JSON.stringify(current)) save(s, next);
+  for (const start of resume) start();
 }

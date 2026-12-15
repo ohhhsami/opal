@@ -14,7 +14,7 @@ export function sameTurn(a: string, b: string): boolean {
   return both / (x.size + y.size - both) >= 0.75;
 }
 
-type Waiting = { resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string; run?: string };
+type Waiting = { thread: string; resolve: (answer: string) => void; timer: NodeJS.Timeout; card: string; run?: string };
 
 export class Stage {
   private asks = new Map<string, Waiting>();
@@ -63,7 +63,6 @@ export class Stage {
   }
 
   private switched(id: string, leaving = this.thread): ThreadInfo[] {
-    this.dropAsks();
     this.dropOffers(leaving);
     this.egg.db.setMeta("thread:current", id);
     this.egg.stream.emit({ type: "thread", id });
@@ -82,6 +81,12 @@ export class Stage {
   }
 
   removeThread(id: string): ThreadInfo[] {
+    for (const [askId, w] of this.asks) if (w.thread === id) this.abandon(askId, w);
+    for (const card of this.egg.db.all<{id: string; ask: string}>(`SELECT id, json_extract(json,'$.content.askId') AS ask FROM stage
+      WHERE kind='card' AND thread=? AND json_extract(json,'$.content.askId') IS NOT NULL`, id)) {
+      this.closed(card.ask);
+      this.removeCard(card.id);
+    }
     this.egg.db.run("DELETE FROM stage WHERE thread = ?", id);
     this.egg.db.run("DELETE FROM threads WHERE id = ?", id);
     if (id !== this.thread) return this.threads();
@@ -173,7 +178,9 @@ export class Stage {
 
   /** Clears the canvas: its cards and everything drawn on it. */
   clearCards(): void {
-    for (const { id } of this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'card' AND thread = ?", this.thread)) this.removeCard(id);
+    // Clearing drawings and results cannot answer a live or saved question.
+    for (const { id } of this.egg.db.all<{ id: string }>(`SELECT id FROM stage WHERE kind = 'card' AND thread = ?
+      AND NOT EXISTS (SELECT 1 FROM meta WHERE key = 'ask:' || json_extract(stage.json,'$.content.askId'))`, this.thread)) this.removeCard(id);
     this.removeInk(this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'ink' AND thread = ?", this.thread).map((r) => r.id));
     this.removeItems(this.egg.db.all<{ id: string }>("SELECT id FROM stage WHERE kind = 'item' AND thread = ?", this.thread).map((r) => r.id));
   }
@@ -208,49 +215,54 @@ export class Stage {
   }
 
   /** The current conversation: what was said, what is on its canvas, and the other conversations there are. */
-  snapshot(): { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; ink: InkStroke[]; items: BoardItem[] } {
+  snapshot(): { handoff?: DailyHandoff; thread: string; threads: ThreadInfo[]; bubbles: Bubble[]; cards: Card[]; otherQuestions: Card[]; ink: InkStroke[]; items: BoardItem[] } {
     const thread = this.thread;
     const rows = (kind: string, limit: number) => this.egg.db.all<{ json: string }>("SELECT json FROM stage WHERE kind = ? AND thread = ? ORDER BY at DESC, rowid DESC LIMIT ?", kind, thread, limit).map((r) => JSON.parse(r.json)).reverse();
     const cards = rows("card", 60) as Card[];
     // A handoff can still point to an older card after more cards have landed on its board.
     const linked = this.egg.db.all<{ json: string }>("SELECT DISTINCT s.json FROM daily_handoffs h, json_each(h.cards) link JOIN stage s ON s.id=link.value WHERE s.kind='card' AND s.thread=?", thread);
     for (const row of linked) { const card = JSON.parse(row.json) as Card; if (!cards.some(c => c.id === card.id)) cards.unshift(card); }
-    return { thread, handoff: handoffFor(this.egg.db, thread), threads: this.threads(), bubbles: this.history(thread), cards, ink: rows("ink", 1500), items: rows("item", 600) };
+    // An unanswered question outlives the canvas window and a change of conversation.
+    const otherQuestions = this.egg.db.all<{json: string}>(`SELECT s.json FROM stage s
+      JOIN meta m ON m.key = 'ask:' || json_extract(s.json, '$.content.askId') WHERE s.kind='card' ORDER BY s.at`)
+      .map(row => JSON.parse(row.json) as Card).filter(q => !cards.some(c => c.id === q.id));
+    return { otherQuestions, thread, handoff: handoffFor(this.egg.db, thread), threads: this.threads(), bubbles: this.history(thread), cards, ink: rows("ink", 1500), items: rows("item", 600) };
   }
 
   /** One question with two to five options, as a choice card. Resolves with the chosen options, or the owner's own words. */
-  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000, run?: string, several = false): Promise<string> {
+  ask(question: string, options: string[], by?: string, timeoutMs = 15 * 60_000, run?: string, several = false, thread = this.thread): Promise<string> {
     const askId = newId("card").replace("card_", "ask_");
     const content: CardContent = { question, options, askId, ...(several ? { several: true } : {}) };
-    const card = this.card({ kind: "choice", content, by });
+    const card = this.card({ kind: "choice", content, by }, undefined, thread);
+    if (thread !== this.thread) this.egg.stream.emit({ type: "card", card, deliveryThread: thread });
     const turn = run && this.egg.db.meta(`voice:run:${run}`);
     if (turn && run && this.liveSource(run) === "chat") this.egg.stream.emit({ type: "voice.question", turn, question });
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.asks.delete(askId); this.closed(askId); this.removeCard(card.id); resolve(""); }, timeoutMs);
       timer.unref();
-      this.asks.set(askId, { resolve, timer, card: card.id, run });
+      this.asks.set(askId, { thread, resolve, timer, card: card.id, run });
       // The run that asks is kept with the question: after a restart nothing else says what it was for.
-      if (run) this.egg.db.setMeta(`ask:${askId}`, run);
+      this.egg.db.setMeta(`ask:${askId}`, run ?? "");
     });
   }
 
   private closed(askId: string): void { this.egg.db.run("DELETE FROM meta WHERE key = ?", `ask:${askId}`); }
 
   /** What happens to an answer that comes after whoever asked stopped waiting: set by the services, which hand it on. */
-  onLate: (late: { by: string; question: string; answer: string; run?: string }) => void = () => undefined;
+  onLate: (late: { thread: string; by: string; question: string; answer: string; run?: string }) => void = () => undefined;
 
   /**
    * A question is kept across a restart, and whoever waited on it is not. Its answer is handed to its hatchling
    * all the same: a card that can be pressed is never one that does nothing.
    */
   private late(askId: string, answer: string): boolean {
-    const row = this.egg.db.get<{ id: string; json: string }>("SELECT id, json FROM stage WHERE kind = 'card' AND json_extract(json, '$.content.askId') = ?", askId);
+    const row = this.egg.db.get<{ id: string; json: string; thread: string }>("SELECT id, json, thread FROM stage WHERE kind = 'card' AND json_extract(json, '$.content.askId') = ?", askId);
     if (!row) return false;
     const card = JSON.parse(row.json) as Card;
     const run = this.egg.db.meta(`ask:${askId}`);
     this.closed(askId);
     this.removeCard(row.id);
-    this.onLate({ by: card.by ?? "h_first", question: card.content.question ?? "", answer, ...(run ? { run } : {}) });
+    this.onLate({ thread: row.thread, by: card.by ?? "h_first", question: card.content.question ?? "", answer, ...(run ? { run } : {}) });
     return true;
   }
 
@@ -338,7 +350,8 @@ export class Stage {
     this.closed(askId);
     this.removeCard(waiting.card);
     const said = picks.join(", ");
-    this.bubble("user", said, { source: "approval" });
+    const talk = waiting.thread.startsWith("w.") || waiting.thread.startsWith("talk_") ? waiting.thread : undefined;
+    this.bubble("user", said, { source: "approval", thread: waiting.thread, talk });
     waiting.resolve(said);
     return true;
   }
@@ -371,8 +384,17 @@ export class Stage {
     this.asks.clear();
   }
 
-  /** Abandons open questions: one run's when it ends or is stopped, or all of them when the thread changes. */
-  dropAsks(run?: string): void { for (const [id, w] of this.asks) { if (run && w.run !== run) continue; clearTimeout(w.timer); this.closed(id); this.removeCard(w.card); w.resolve(""); this.asks.delete(id); } }
+  private abandon(id: string, w: Waiting): void {
+    clearTimeout(w.timer);
+    this.closed(id);
+    this.removeCard(w.card);
+    w.resolve("");
+    this.asks.delete(id);
+  }
+
+  dropAsks(run?: string): void {
+    for (const [id, w] of this.asks) if (!run || w.run === run) this.abandon(id, w);
+  }
 }
 
 const NOT_NOW = "Not now";

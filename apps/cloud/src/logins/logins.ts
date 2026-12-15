@@ -16,6 +16,7 @@ const sealName = (site: string): string => `login:${site}`;
 const shown = (r: Row): LoginShown => ({ site: r.site, domains: JSON.parse(r.domains) as string[], at: r.at });
 
 export function migrateLogins(sql: Sql): void {
+  sql.exec(`CREATE TABLE IF NOT EXISTS login_users (site TEXT, helper TEXT, run TEXT, PRIMARY KEY(site,helper))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS logins (site TEXT PRIMARY KEY, domains TEXT NOT NULL, at TEXT NOT NULL, iv TEXT NOT NULL, ct TEXT NOT NULL)`);
 }
 
@@ -44,8 +45,10 @@ export class Logins {
     const session = sessionFor(input.session, domains);
     if (!session.cookies.length && !session.origins.length) return { error: "Not signed in" };
     const known = this.find(site);
+    if (input.renewing !== undefined && input.renewing !== known?.at) return { error: "This sign-in was removed or replaced." };
     if (!known && this.list().length >= LOGINS_MAX) return { error: `${LOGINS_MAX} logins is the most` };
     const sealed = await this.#d.seal(sealName(site), JSON.stringify(session));
+    if (this.find(site)?.at !== known?.at) return { error: "This sign-in changed while saving. Try again." };
     this.#d.sql.exec(`INSERT OR REPLACE INTO logins (site, domains, at, iv, ct) VALUES (?, ?, ?, ?, ?)`,
       site, JSON.stringify(domains), this.#d.now().toISOString(), sealed.iv, sealed.ct);
     return this.state();
@@ -56,12 +59,26 @@ export class Logins {
     return this.state();
   }
 
+  /** Stop only a run that actually received this site's sign-in. A later run is independent. */
+  async revoke(site: string, stop: (helper: string, run: string) => Promise<void>): Promise<LoginsState> {
+    this.remove(site);
+    const sql = this.#d.sql;
+    const users = sql.exec<{ helper: string; run: string }>("SELECT helper, run FROM login_users WHERE site = ?", site);
+    await Promise.all(users.map(async ({ helper, run }) => {
+      await stop(helper, run);
+      sql.exec("DELETE FROM login_users WHERE site = ? AND helper = ? AND run = ?", site, helper, run);
+    }));
+    return this.state();
+  }
+
   /** The session itself. Only the run's side calls this, after the owner's Once. */
-  async open(site: string): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> {
+  async open(site: string, user?: { helper: string; run: string; version?: string }): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> {
     const row = this.#d.sql.exec<Row>(`SELECT * FROM logins WHERE site = ?`, site)[0];
     if (!row) return { error: `No login for ${site}. The owner signs in on it in Settings, Apps.` };
     const text = await this.#d.open(sealName(site), { iv: row.iv, ct: row.ct });
     if (text === null) return { error: `The login for ${site} could not be opened. The owner signs in again in Settings, Apps.` };
+    if (this.find(site)?.at !== row.at || (user?.version && user.version !== row.at)) return { error: "The saved sign-in changed. Ask again for this account." };
+    if (user) this.#d.sql.exec("INSERT OR REPLACE INTO login_users (site, helper, run) VALUES (?, ?, ?)", site, user.helper, user.run);
     return { login: shown(row), session: JSON.parse(text) as LoginSession };
   }
 }

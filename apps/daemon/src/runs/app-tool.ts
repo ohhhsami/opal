@@ -12,7 +12,7 @@ const NOT_FOR_TOOLS = [/^\/api\/events$/, /^\/api\/voice\/session$/, /^\/api\/wa
 /** With delegateOnly, Opal hands data work over: these change data directly. */
 const DATA = [/^\/api\/ops$/, /^\/api\/quickadd$/, /^\/api\/fill$/];
 /** With delegateOnly, Opal hands work in the owner's apps over too: plan/43-app-actions.md. */
-const APPS = /^\/api\/apps\/run$/;
+const APPS = /^\/api\/apps\/run\/?$/;
 const MAX_ANSWER = 24_000;
 const MAX_CODE = 1_500;
 
@@ -45,11 +45,16 @@ export function appTool(s: Services, run: RunContext): EggTool {
       const method = String(a.method ?? "GET");
       const path = String(a.path ?? "");
       if (!path.startsWith("/api/")) return "Give a path that starts with /api/. look lists them.";
-      const routePath = new URL(api.base + path).pathname;
+      let routePath: string;
+      try { routePath = decodeURIComponent(new URL(api.base + path).pathname); }
+      catch { return "Give a valid API path."; }
       if (NOT_FOR_TOOLS.some((p) => p.test(routePath))) return "That route is not for a tool call.";
+      const settings = (a.body as { settings?: Record<string, unknown>; keys?: unknown } | undefined);
+      const changesAccess = routePath === "/api/settings" && (settings?.keys || Object.keys(settings?.settings ?? {}).some(k => ["computer", "delegateOnly", "sandbox", "agent"].includes(k)));
+      if (method !== "GET" && (changesAccess || /^\/api\/(?:bubbles|wallet|logins|connections|setup|computer\/allowed|cloud\/[^/]+\/(?:approve|terminal)|hatchlings\/[^/]+\/charter)(?:\/|$)/.test(routePath))) return "Only the owner can grant or remove access, approve an action or manage payments. Use offer_setup for missing access.";
       if (method !== "GET" && /^\/api\/heartbeat\/apps\/?$/.test(routePath)) return "The owner chooses background app reads in Settings.";
       const proposal = /^\/api\/proposals\/([^/]+)\/?$/.exec(routePath);
-      if (method !== "GET" && proposal && ["rail-view", "world-post"].includes(s.proposals.get(proposal[1]!)?.kind ?? "")) return "The owner decides this approval card.";
+      if (method !== "GET" && proposal && ["rail-view", "world-post", "grow", "bus"].includes(s.proposals.get(proposal[1]!)?.kind ?? "")) return "The owner decides this approval card.";
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
       if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(routePath))) return "You hand data work to a helper: delegate it.";

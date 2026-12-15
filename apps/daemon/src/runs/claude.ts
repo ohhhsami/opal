@@ -87,7 +87,7 @@ export class ClaudeDriver implements AgentDriver {
       cwd: o.cwd,
       ...(keyEnv("claude").ANTHROPIC_API_KEY ? { env: { ...process.env, ...keyEnv("claude") } } : {}),
       systemPrompt: o.brief,
-      mcpServers: { egg: server },
+      mcpServers: { egg: server }, strictMcpConfig: true,
       tools: [...READ_TOOLS, ...(o.writes ? WRITE_TOOLS : []), "Bash", "Skill", ...(mayFetch(o.web) ? ["WebFetch"] : []), ...(maySearch(o.web) ? ["WebSearch"] : [])],
       allowedTools: [],
       disallowedTools: ["NotebookEdit", "Task", "Agent", ...(mayFetch(o.web) ? [] : ["WebFetch"]), ...(maySearch(o.web) ? [] : ["WebSearch"])],

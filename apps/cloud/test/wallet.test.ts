@@ -7,7 +7,7 @@ import { closePays, payCall } from "../src/inside-pay.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
 import { Wallet } from "../src/wallet/wallet.ts";
-import { memoryDb } from "./db.ts";
+import { memoryDb, pip } from "./db.ts";
 
 // Published test numbers, not real cards.
 const CARD: WalletPut = { number: "4242 4242 4242 4242", expiry: "12/30", cvc: "123", name: "Sam Owner", postcode: "75011", currency: "eur", perPurchase: 50, perMonth: 120, note: "" };
@@ -156,7 +156,7 @@ async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number,
   const fills = Array.isArray(typed) ? [...typed] : [typed];
   const core = {
     id: "h_shop", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
-    identity: () => ({ hatchling: { name: "Pip" } }),
+    identity: () => ({ hatchling: pip }),
     machine: { run: async (command: string[], o: { stdin?: string } = {}) => {
       if (command.includes("--check")) { checks.n++; return look.shift() ?? { code: 0, out: "A card number box is open", err: "" }; }
       machine.push({ command, stdin: o.stdin });
@@ -169,6 +169,19 @@ async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number,
 }
 
 describe("paying from a run", () => {
+  it("checks payment access again and binds each approval to the purchase", async () => {
+    const p = await paying();
+    const order = { amount: 17, currency: "EUR", shop: "Shop", what: "Books" };
+    await p.pay(order);
+    const approval = p.cards[0]!.id;
+    decide(p.sql, approval, "once", NOW);
+    expect(await p.pay({ ...order, what: "Shoes", approval })).toMatchObject({ error: expect.stringContaining("changed") });
+    expect(await p.pay({ ...order, what: "Shoes" })).toMatchObject({ ask: { detail: "Shoes" } });
+    p.core.identity = () => ({ hatchling: { ...pip, charter: { levels: { pay: "never" } } } } as ReturnType<Core["identity"]>);
+    expect(await p.pay({ approval })).toMatchObject({ error: expect.stringContaining("cannot pay") });
+    expect(p.machine).toHaveLength(0);
+  });
+
   it("leaves the security code for the owner at checkout on the shared worker", async () => {
     const { w, sealed } = wallet();
     await w.put(CARD, true);

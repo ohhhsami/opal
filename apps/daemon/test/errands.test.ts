@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { waitingSetups } from "../src/runs/setup-queue.ts";
 import { buildBrief } from "../src/runs/brief.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { eggTools } from "../src/runs/tools.ts";
@@ -50,6 +51,35 @@ describe("the local half gives its cloud half work", () => {
       await s.errands.check();
       expect(idea()?.status).toBe("built");
       expect(launch).toHaveBeenCalledTimes(2);
+    } finally { await s.stop(); }
+  });
+
+  it.each(["ready", "dropped", "changed", "during preflight"])("keeps a preflight handoff until verified model sign-in (%s)", async state => {
+    const { s, calls } = await world();
+    try {
+      const thread = s.stage.thread;
+      s.runs.requests.opened(thread, "h_prices", "Read my inbox", "local");
+      const id = s.runs.requests.ofRun("local")!;
+      const status = vi.spyOn(s.cloud, "state").mockResolvedValue({ machine: { signedIn: [], thinksWith: { agent: "claude", by: "nothing" } } } as never);
+      expect(await s.errands.send(pip, "Read my inbox", undefined, thread, "local")).toContain("resume automatically");
+      expect(waitingSetups(s)).toMatchObject([{ title: "Claude sign-in needed" }]);
+      await s.errands.check();
+      const launches = () => calls.filter(c => c.path.endsWith("/run"));
+      expect(launches()).toHaveLength(0);
+      if (state === "dropped") s.runs.requests.drop(id);
+      if (state === "changed") s.keys.cloudToken = "different";
+      status.mockResolvedValue({ machine: { signedIn: ["claude"], thinksWith: { agent: "claude", by: "sign-in" } } } as never);
+      if (state === "during preflight") {
+        const machine = { signedIn: ["claude"], thinksWith: { agent: "claude", by: "sign-in" } };
+        status.mockResolvedValueOnce({ machine } as never).mockImplementationOnce(async () => {
+          s.runs.requests.drop(id);
+          return { machine } as never;
+        });
+      }
+      await Promise.all([s.errands.check(), s.errands.check()]);
+      await s.errands.check();
+      expect(launches()).toHaveLength(state === "ready" ? 1 : 0);
+      if (state === "ready") expect(waitingSetups(s)).toEqual([]);
     } finally { await s.stop(); }
   });
 
@@ -171,6 +201,34 @@ describe("the local half gives its cloud half work", () => {
     expect(egg.db.meta("cloud:errands")).toBe("[]");
   });
 
+  it("keeps a model block across threads and lets an explicit retry reach a signed-in computer once", async () => {
+    const { s, calls } = await world({ status: "done", outcome: "error: Model access needed. Sign in." });
+    try {
+      const thread = s.stage.thread;
+      const task = "Read my latest email";
+      const requests = s.runs.requests;
+      requests.opened(thread, "h_prices", task, "local");
+      await s.errands.send(pip, task, undefined, thread, "local");
+      s.stage.bubble("user", task);
+      s.stage.newThread();
+      await s.errands.check();
+      expect(waitingSetups(s)).toMatchObject([{ title: "Claude sign-in needed" }]);
+      expect(requests.forPage()).toMatchObject({ requests: [], otherDecisions: [{ status: "open", note: "Model access needed" }] });
+      const [request] = requests.forPage().otherDecisions;
+      vi.spyOn(s.cloud, "state").mockResolvedValue({ machine: { thinksWith: { agent: "claude", by: "sign-in" } } } as never);
+      await s.cloud.helperState("h_prices");
+      expect(waitingSetups(s)).toEqual([]);
+      const launches = () => calls.filter(c => c.path.endsWith("/run"));
+      expect(launches()).toHaveLength(1);
+      requests.opened(thread, "h_prices", task, "retry", undefined, request!.id);
+      await s.errands.send(pip, task, undefined, thread, "retry");
+      await s.errands.send(pip, task, undefined, thread, "retry");
+      expect(launches()).toHaveLength(2);
+      expect(launches()[1]!.body.operation).not.toBe(launches()[0]!.body.operation);
+      expect(requests.forPage().otherDecisions).toEqual([]);
+    } finally { await s.stop(); }
+  });
+
   it("returns a cloud failure to the chat that requested the lookup", async () => {
     const { s } = await world({ status: "done", outcome: "failed: OpenAI API quota exceeded" });
     try {
@@ -248,10 +306,16 @@ describe("the room knows which computers are at work", () => {
       const last = { id: "r1", at: "", tokens: 0, outcome: "failed: Quota exceeded. Check your plan and billing details." };
       s.working.saw("h_prices", "asleep", last);
       s.working.saw("h_prices", "idle", last);
+      expect(waitingSetups(s)).toMatchObject([{ title: "Model quota reached" }]);
       s.working.saw("h_prices", "idle", { ...last, id: "r2", outcome: "done: Checked the quota." });
+      expect(waitingSetups(s)).toEqual([]);
       expect(notices).toEqual(["Pip · Model quota reached"]);
-      s.working.saw("h_prices", "idle", { ...last, id: "r3", outcome: "failed: The OpenAI API key in Opal Settings has reached its quota." });
+      const paid = { ...last, id: "r3", outcome: "failed: The OpenAI API key in Opal Settings has reached its quota." };
+      s.working.saw("h_prices", "idle", paid);
       expect(notices.at(-1)).toBe("Pip · OpenAI API quota reached");
+      expect(waitingSetups(s)).toMatchObject([{ target: { kind: "model-key", provider: "openai" } }]);
+      s.working.saw("h_prices", "idle", paid, { agent: "codex", by: "sign-in" });
+      expect(waitingSetups(s)).toEqual([]);
     } finally { await s.stop(); }
   });
 

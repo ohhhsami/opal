@@ -1,7 +1,8 @@
 // Which hatchlings' computers in the cloud are at work now, and on what (plan/22-room-life.md, TV and console).
 // Known the moment the local half starts a run there, and from the state it reads every 15 seconds while one is.
 // The room draws a TV for each, and lists each task as work under way.
-import { modelQuotaLabel, type CloudState } from "@egg/schema";
+import { helperIssue } from "../runs/setup-queue.ts";
+import { AGENT_PROVIDER, modelQuotaAccess, modelQuotaLabel, type CloudState } from "@egg/schema";
 import { taskLabel } from "../hatchlings/room.ts";
 import type { Services } from "../services.ts";
 
@@ -33,12 +34,19 @@ export class WorkingComputers {
   }
 
   /** What a read of its state says. A run the cloud started on its own clock shows up here. */
-  saw(hatchling: string, status: CloudState["status"], last?: CloudState["lastRun"]): void {
-    const label = modelQuotaLabel(last?.outcome);
+  saw(hatchling: string, status: CloudState["status"], last?: CloudState["lastRun"], now?: CloudState["machine"]["thinksWith"]): void {
+    const reported = modelQuotaLabel(last?.outcome);
+    const model = modelQuotaAccess(reported);
+    // A previous provider's limit no longer blocks this computer.
+    const changed = model && now && now.by !== "nothing" && (model.agent !== now.agent || model.key !== (now.by === "key"));
+    const label = changed ? undefined : reported;
+    if (last && !label) helperIssue(this.s, hatchling, "helper-quota");
     if (last && label) {
       const key = "quota-notice:" + hatchling;
       if (this.s.egg.db.meta(key) !== last.id) {
         this.s.egg.db.setMeta(key, last.id);
+        helperIssue(this.s, hatchling, "helper-quota", { title: label, target: model?.key
+          ? { kind: "model-key", provider: AGENT_PROVIDER[model.agent] } : { kind: "model-usage" } });
         this.s.egg.stream.emit({ type: "notice", text: `${this.s.talks.name(hatchling)} · ${label}` });
       }
     }
@@ -69,8 +77,8 @@ export class WorkingComputers {
     try {
       for (const id of [...this.now.keys()]) {
         if (!this.s.egg.definition.hatchlings[id]) { this.now.delete(id); this.missed.delete(id); this.changed(); continue; }
-        const state = await this.s.cloud.state(id).catch(() => null);
-        if (state) { this.missed.delete(id); this.saw(id, state.status, state.lastRun); continue; }
+        const state = await this.s.cloud.helperState(id).catch(() => null);
+        if (state) { this.missed.delete(id); this.saw(id, state.status, state.lastRun, state.machine?.thinksWith); continue; }
         // A computer that cannot be read any more (the cloud gone, its key changed) is not at work for ever.
         const misses = (this.missed.get(id) ?? 0) + 1;
         if (misses < MISSES) this.missed.set(id, misses);

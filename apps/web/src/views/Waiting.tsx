@@ -8,6 +8,7 @@ import { approvalLabel, CHANNEL_INFO, takesOver } from "@egg/schema";
 import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { post } from "../api.ts";
 import { byWho, Choices } from "../stage/Choices.tsx";
+import { watch } from "../stage/Work.tsx";
 import { answer } from "../stage/answer.ts";
 import { getState, go, setState, talkTo, toast, useStore } from "../state.ts";
 import { allowCloud, answerable, decideNudge, dismiss, markAnswered, loadDismissed, skipSetup, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
@@ -48,6 +49,8 @@ function useWhole(always = false, whole = false) {
 function title(w: Item): string {
   switch (w.kind) {
     case "setup": return w.setup.title;
+    case "work": return w.request.title;
+    case "review": return w.title;
     case "proposal": return w.proposal.title;
     case "approval": return approvalLabel(w.approval.action);
     case "message": return `To ${w.message.name}`;
@@ -121,8 +124,29 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <SetupSteps steps={w.setup.steps} />
         </div>
         <div className="waiting-actions">
-          <button type="button" className="egg-button" {...k.button("skip")} onClick={() => k.press("skip", () => skipSetup(w.key))}>Not now</button>
-          <SetupButton target={w.setup.target} accent disabled={!!k.busy} />
+          {w.setup.target.kind !== "helper-model" && <button type="button" className="egg-button" {...k.button("skip")} onClick={() => k.press("skip", () => skipSetup(w.key))}>Not now</button>}
+          {w.setup.target.kind === "retry-computer"
+            ? <button type="button" className="egg-button" data-tone="accent" {...k.button("retry")} onClick={() => k.press("retry", async () => { await post("/api/setup/requests/" + encodeURIComponent(w.key) + "/retry"); })}>Retry setup</button>
+            : <SetupButton target={w.setup.target} accent disabled={!!k.busy} />}
+        </div>
+      </> : w.kind === "work" || w.kind === "review" ? <>
+        <div className="egg-proposal-main">
+          <span className="waiting-question">{label}</span>
+          <span className="egg-ink-2">{w.detail}</span>
+        </div>
+        <div className="waiting-actions">
+          <button type="button" className="egg-button" data-tone="accent" onClick={() => {
+            setState({ bell: false });
+            if (w.kind === "work") {
+              go({ overlay: null });
+              watch(w.request.id);
+            } else if ("growth" in w.target) go({ overlay: "growth", subject: w.target.growth });
+            else {
+              const id = w.target.draft;
+              setState(s => ({ creatureDrafts: [...s.creatureDrafts.filter(d => d.id !== id), ...s.creatureDrafts.filter(d => d.id === id)] }));
+              go({ overlay: null });
+            }
+          }}>{w.action}</button>
         </div>
       </> : w.kind === "message" ? <>
         <div className="egg-proposal-main">
@@ -159,6 +183,13 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
 }
 
 function useWaiting(all: boolean): Item[] {
+  const growth = useStore(s => s.growth);
+  const creatureDrafts = useStore(s => s.creatureDrafts);
+  const requests = useStore(s => s.requests);
+  const watching = useStore(s => s.watching);
+  const otherDecisions = useStore(s => s.otherDecisions);
+  const otherQuestions = useStore(s => s.otherQuestions);
+  const definition = useStore(s => s.definition);
   const setups = useStore(s => s.setups);
   const proposals = useStore((s) => s.proposals);
   const cards = useStore((s) => s.cards);
@@ -168,7 +199,7 @@ function useWaiting(all: boolean): Item[] {
   const dismissed = useStore((s) => s.dismissed);
   const answered = useStore((s) => s.answered);
   const nav = useStore((s) => s.nav);
-  return waitingFor({ proposals, setups, cards, approvals, messages, nudges, dismissed, answered, nav }, Date.now(), all);
+  return waitingFor({ growth, creatureDrafts, requests, otherDecisions, otherQuestions, definition, watching, proposals, setups, cards, approvals, messages, nudges, dismissed, answered, nav }, Date.now(), all);
 }
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
@@ -186,7 +217,8 @@ export function Waiting() {
   const bell = useStore((s) => s.bell);
   const all = useWaiting(bell);
   useEffect(loadDismissed, []);
-  const inSetup = useStore(s => s.nav.overlay === "apps" || s.nav.overlay === "settings");
+  const inSetup = useStore(s => s.nav.overlay === "apps" || s.nav.overlay === "settings"
+    || (s.nav.overlay === "hatchling" && s.setups.some(p => p.target.kind === "helper-model" && p.hatchling === s.nav.subject)));
   // Recheck saved cards on load and on return from setup. Opening a control grants nothing.
   useEffect(() => {
     if (!inSetup && getState().setups.length) void post("/api/setup/requests/refresh").catch(() => undefined);

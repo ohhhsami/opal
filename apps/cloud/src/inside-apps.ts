@@ -1,7 +1,8 @@
 // A run acting in the apps the owner signed in to (plan/43-app-actions.md), from Opal's catalog
 // (plan/58-connections.md). The Hub does the action; this decides whether the run may: the first read in an app
 // waits for a card whose yes covers the conversation for 2 hours, and every action that changes something waits too.
-import { ACTION_ID, type Approval, type SourceAction, type SourceApp } from "@egg/schema";
+import { levelOf, ACTION_ID, type Approval, type SourceAction, type SourceApp } from "@egg/schema";
+import { sha256 } from "./network/token.ts";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
 import { getApproval, hasRule, spend, yesInScope } from "./store/approvals.ts";
@@ -43,32 +44,43 @@ export async function appCall(core: Core, ask: Ask, body: AppAsk, now: () => Dat
     const args = body.args && typeof body.args === "object" && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
     const action = await hub.appAction(slug);
     if (!action) return { ok: false, error: `No action ${slug}. Find it first.` };
+    // The visible detail may be shortened. Bind Once to the whole change, including the action id.
+    const change = action.reads ? null : await sha256(JSON.stringify([slug, action.stamp, args]));
+    if (activeRun(core.sql)?.id !== run.id) return { ok: false, error: NO_RUN };
+    if (levelOf(core.identity().hatchling, action.reads ? "apps.read" : "apps.change") === "never")
+      return { ok: false, error: "This action is blocked in the helper’s access settings." };
     const { sql } = core;
     const reads = `apps.read.${run.id}`, count = `apps.n.${run.id}`;
+    const connection = JSON.stringify([action.app, action.stamp]);
     let allowed = getMeta<string[]>(sql, reads) ?? [];
     // A yes to use this app in this conversation, not long ago, covers this run too.
-    if (action.reads && !allowed.includes(action.app) && run.scope && yesInScope(sql, run.scope, readAction(action), now(), YES_COVERS_MS)) {
-      allowed = [...allowed, action.app];
+    const said = action.reads && run.scope && yesInScope(sql, run.scope, readAction(action), now(), YES_COVERS_MS);
+    if (said && (!action.stamp || said >= action.stamp) && !allowed.includes(connection)) {
+      allowed = [...allowed, connection];
       setMeta(sql, reads, allowed);
     }
     const needed = action.reads
-      ? (allowed.includes(action.app) || hasRule(sql, readAction(action)) ? null : readAction(action))
+      ? (allowed.includes(connection) || hasRule(sql, readAction(action)) ? null : readAction(action))
       : (hasRule(sql, changeAction(action)) ? null : changeAction(action));
     if (needed) {
       const id = text(body.approval, 40);
       if (!id) {
         const card = ask(needed, `${detailOf(action, args)}${action.reads && run.scope ? "\nCovers this conversation for 2 hours" : ""}`);
         if ("error" in card) return { ok: false, error: card.error };
-        if (card.status !== "always") return { ok: false, ask: card };
+        if (card.status !== "always") {
+          setMeta(sql, "apps.approval." + card.id, change ?? connection);
+          return { ok: false, ask: card };
+        }
       } else {
         const card = getApproval(sql, id);
         if (!card || card.run !== run.id || card.action !== needed) return { ok: false, error: "That approval is for something else" };
         if (card.status === "waiting") return { ok: false, ask: card };
         if (card.status === "deny") return { ok: false, error: `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}` };
         if (card.status === "expired") return { ok: false, error: "expired" };
+        if (getMeta(sql, "apps.approval." + id) !== (change ?? connection)) return { ok: false, error: "The action changed. Ask again." };
         if (!spend(sql, card.id, now())) return { ok: false, error: "That approval was used already. Ask again." };
       }
-      if (action.reads) setMeta(sql, reads, [...allowed, action.app]);
+      if (action.reads) setMeta(sql, reads, [...allowed, connection]);
     }
     const n = (getMeta<number>(sql, count) ?? 0) + 1;
     if (n > APP_CALLS) return { ok: false, error: `${APP_CALLS} app actions is the most for one run` };

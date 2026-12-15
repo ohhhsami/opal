@@ -18,7 +18,7 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   // A spoken turn only comes from the voice on this Mac, which also listens when live voice cannot open.
   const speaking = speaksOf(s.settings);
   const recent = speaking ? s.stage.dialogue(talk ?? turn.thread, 12) : [];
-  const fast = speaking ? quickVoice(s, text, turn, who, recent, heard).catch(() => null) : null;
+  const fast = speaking && !recent.at(-1)?.setupGuide ? quickVoice(s, text, turn, who, recent, heard).catch(() => null) : null;
   // The thinker's own session contains its replies. The fast voice can have said something else.
   const played = recent.filter(b => b.spokenReply).map(b => ({ user: b.text.slice(0, 400), reply: b.spokenReply!.text }));
   const previous = played.length ? "Earlier fast replies the user heard in this conversation: " + JSON.stringify(played) : "";
@@ -49,7 +49,7 @@ export async function hostedTurn(s: Services, b: { task: string; screen?: string
   const hatchling = b.hatchling && s.egg.definition.hatchlings[b.hatchling] ? b.hatchling : "h_first";
   const before = new Set(s.runs.running(hatchling).map((r) => r.id));
   const context = [
-    "The live voice handles acknowledgment. Use tools without announcing them. Reply directly with the result, a necessary question or a problem. For app setup, check offer_setup before recommending a connection.",
+    "The live voice handles acknowledgment. Use tools without announcing them. Reply directly with the result, a necessary question or a problem. For app setup, check offer_setup before recommending a connection. Set resume=true for blocked work. Wait for verification before reporting access.",
     typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "",
     b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "",
   ].filter(Boolean).join("\n");
@@ -57,6 +57,6 @@ export async function hostedTurn(s: Services, b: { task: string; screen?: string
   await new Promise((res) => setTimeout(res, 50));
   return {
     operation: s.runs.running(hatchling).find((r) => r.source === "chat" && !before.has(r.id))?.id ?? null,
-    instruction: "Stop silently. The reply is delivered separately. Do not retry or announce progress.",
+    instruction: "Stop silently. The check is pending. This receipt says nothing about access. The reply is delivered separately. Do not retry or announce progress.",
   };
 }

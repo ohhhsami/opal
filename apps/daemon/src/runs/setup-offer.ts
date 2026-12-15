@@ -6,7 +6,8 @@ import { CUA_DRIVER } from "../programs/catalog.ts";
 import { profilePriorities } from "../personal/profile.ts";
 import { heartbeatAppNames, isHeartbeatApp } from "../hatchlings/heartbeat-apps.ts";
 import type { Services } from "../services.ts";
-import { enqueueSetup, finishSetup, refreshPending, setupKinds, type SetupKind } from "./setup-queue.ts";
+import { pauseForSetup } from "./setup-work.ts";
+import { activeSetup, enqueueSetup, finishSetup, refreshPending, setupId, setupKinds, type SetupKind } from "./setup-queue.ts";
 import type { EggTool } from "./driver.ts";
 import type { RunContext } from "./tools.ts";
 
@@ -92,34 +93,51 @@ export function setupContext(s: Services, tools: EggTool[]): string {
 
 export function setupOffers(s: Services, run: RunContext) {
   let shown = false;
-  const show = (result: Guide, kind: SetupKind, name: string) => {
+  const show = (result: Guide, kind: SetupKind, name: string, resume: boolean) => {
     if (!shown) {
       shown = true;
-      const bubble = s.stage.bubble("hatchling", result.title, {
+      if (activeSetup(s, kind, name)) return "This setup is already waiting in the bell. Do not ask again or try another route.";
+      const work = resume && (kind === "app" || kind === "site") ? pauseForSetup(s, run) : undefined;
+      if (work) run.pausedForSetup = true;
+      const title = work ? result.title.replace(/\?$/, "") + " to continue?" : result.title;
+      const bubble = s.stage.bubble("hatchling", title, {
         setupGuide: { target: result.target, steps: result.steps }, hatchling: run.hatchling.id, run: run.id,
         talk: run.talk, thread: run.thread, here: run.here, source: "chat",
       });
-      enqueueSetup(s, kind, name, { ...result, id: bubble.id, hatchling: run.hatchling.id });
+      enqueueSetup(s, kind, name, { ...result, title, id: bubble.id, hatchling: run.hatchling.id }, work);
+      if (work) return "Offered setup. This request is paused. It will resume after Apps verifies the connection. End this turn now without repeating the question.";
       return `Offered setup in this conversation and the bell. The owner can open ${result.target.kind === "app" ? "Apps" : "Settings"}. Steps: ${result.steps.join(" ")}`;
     }
     return "A setup guide is already in this turn.";
   };
-  const check = async (kind: SetupKind, name: string) => {
+  const check = async (kind: SetupKind, name: string, resume: boolean) => {
+    const mark = s.reach.setupMark;
+    const previous = setupId(s, kind, name);
+    const blocked = resume && (kind === "app" || kind === "site");
     let result: Resolution;
     try { result = await resolveSetup(s, kind, name); }
-    catch { return "Could not verify setup status. Try again later."; }
-    if (typeof result === "string") return result;
+    catch {
+      if (!blocked) return "Could not verify setup status. Try again later.";
+      result = guide("Retry the access check for " + name + "?", { kind: "retry-access" }, "Opal could not verify this connection.");
+    }
+    if (mark !== s.reach.setupMark) return "The account changed. Check setup again.";
+    if (previous !== setupId(s, kind, name)) return "Setup changed during the check. Check again.";
+    if (typeof result === "string") {
+      if (!blocked || !result.includes("is in progress")) return result;
+      const site = personalWebsite(name)?.site ?? name;
+      result = guide("Finish signing in to " + site + "?", { kind: "app", name: site }, "Finish signing in and select “Save my sign in” in Apps.");
+    }
     if ("ready" in result) {
-      finishSetup(s, kind, name);
+      finishSetup(s, kind, name, result.ready);
       return result.ready;
     }
-    return show(result, kind, name);
+    return show(result, kind, name, resume);
   };
   const tool: EggTool = {
     name: "offer_setup", label: () => "checking setup",
-    description: "When an app, Opal chat channel or feature would directly help the owner's current request, check its real setup and offer the missing steps. Pass the app or channel name. Use only the app name. Use kind app for current connection status, including saved website sign-ins. Check again after the owner signs in. For periodic app checks use kind heartbeat and the app name. Use site for a website login by hostname, cloud for a helper’s cloud computer, computer to use apps on this Mac, and polish for periodic page layout review. Already configured or unavailable capabilities produce no offer. Answer what you can now.",
-    shape: { kind: z.enum(setupKinds), name: z.string().trim().min(1).max(60).optional() },
-    handler: async args => check(z.enum(setupKinds).parse(args.kind), String(args.name ?? "").trim().slice(0, 60)),
+    description: "When an app, Opal chat channel or feature would directly help the owner's current request, check its real setup and offer the missing steps. Pass the app or channel name. Use only the app name. Use kind app for current connection status, including saved website sign-ins. Set resume=true for a requested task blocked on this connection. Omit for advice, status questions and optional suggestions. Check again after the owner signs in. For periodic app checks use kind heartbeat and the app name. Use site for a website login by hostname, cloud for a helper’s cloud computer, computer to use apps on this Mac, and polish for periodic page layout review. Already configured or unavailable capabilities produce no offer. Answer what you can now.",
+    shape: { kind: z.enum(setupKinds), resume: z.boolean().optional(), name: z.string().trim().min(1).max(60).optional() },
+    handler: async args => check(z.enum(setupKinds).parse(args.kind), String(args.name ?? "").trim().slice(0, 60), args.resume === true),
   };
   return { tool };
 }

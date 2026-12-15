@@ -4,7 +4,7 @@ import type { Core } from "../src/core.ts";
 import { APP_CALLS, appCall, type Ask } from "../src/inside-apps.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
-import { memoryDb } from "./db.ts";
+import { memoryDb, pip } from "./db.ts";
 
 /** A hatchling's object with a run going, its Hub replaced by the stand-in. */
 function object() {
@@ -23,7 +23,7 @@ function object() {
     appRun: (a: SourceAction) => { ran.push(a); return { ok: true, data: "done" }; },
   };
   const logged: string[] = [];
-  const core = { id: "h_mail", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
+  const core = { identity: () => ({ hatchling: pip }), id: "h_mail", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
   const cards: Approval[] = [];
   const ask: Ask = (action, detail) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, new Date()); cards.push(c); return c; };
   return { sql, core, ask, cards, ran, logged, call: (body: Record<string, unknown>) => appCall(core, ask, body) };
@@ -50,6 +50,8 @@ describe("a run acting in an app", () => {
     expect(o.cards[0]).toMatchObject({ action: "Mail: Send Email" });
     expect(o.cards[0]!.detail).toContain("Two boxes, please.");
     decide(o.sql, o.cards[0]!.id, "once", new Date());
+    expect(await o.call({ op: "run", action: "mail.send_email", args: { ...args, body: "Changed" }, approval: o.cards[0]!.id })).toMatchObject({ error: expect.stringContaining("changed") });
+    expect(o.ran).toHaveLength(0);
     expect(await o.call({ op: "run", action: "mail.send_email", args, approval: o.cards[0]!.id })).toMatchObject({ ok: true });
     expect(await o.call({ op: "run", action: "mail.send_email", args, approval: o.cards[0]!.id })).toEqual({ ok: false, error: "That approval was used already. Ask again." });
     expect(await o.call({ op: "run", action: "mail.send_email", args })).toMatchObject({ ask: { status: "waiting" } });

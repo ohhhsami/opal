@@ -1,4 +1,5 @@
 // One durable delivery per recipient or delegated step. Accepting it and creating its run commit together.
+import { WAITING_APP } from "./setup-work.ts";
 import { newId, expectedResult } from "@egg/schema";
 import type { Services } from "../services.ts";
 import type { StartInput } from "./runner.ts";
@@ -51,7 +52,7 @@ export class WorkSteps {
       const child = this.db.get<{status: string}>("SELECT status FROM requests WHERE id=?", step.id);
       if (child?.status === "working") continue;
       if (child?.status === "waiting" && (this.db.get("SELECT 1 FROM work_steps WHERE parent=?", step.id) ||
-        this.s.runs.requests.get(step.id)?.note === "Waiting for your computer")) continue;
+        [WAITING_APP, "Waiting for your computer"].includes(this.s.runs.requests.get(step.id)?.note ?? ""))) continue;
       const state = run.status === "done" && (!child || child.status === "done") ? "verified" : "blocked";
       this.db.transaction(() => {
         this.db.run("UPDATE work_steps SET state=?, result=COALESCE(result,?) WHERE id=?", state, run.note ?? run.status, step.id);
