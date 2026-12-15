@@ -444,7 +444,6 @@ export function routes(r: Router, app: App): void {
     if (!existsSync(path) || !statSync(path).isFile()) throw new HttpError(404, "No such file");
     const type = siteType(path);
     if (type.startsWith("text/html")) {
-  r.get("/api/cloud/terminal", () => s().cloud.terminalAccess());
       const page = Buffer.from(withEmbedBridge(readFileSync(path, "utf8")));
       c.res.writeHead(200, { "content-type": type, "content-length": page.length, "cache-control": "no-cache", "x-content-type-options": "nosniff" });
       c.res.end(page);
@@ -455,6 +454,7 @@ export function routes(r: Router, app: App): void {
   });
 
   // The cloud halves, reached only through the daemon so the token stays here.
+  r.get("/api/cloud/terminal", () => s().cloud.terminalAccess());
   r.get("/api/cloud/:hatchling/:what", async (c) => {
     const { hatchling, what } = c.params as { hatchling: string; what: string };
     if (what === "file") {
