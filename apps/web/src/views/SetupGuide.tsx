@@ -12,6 +12,6 @@ export function SetupButton({ target, accent, disabled }: { target: SetupTarget;
   if (throughPrivateLink) return null;
   return <button type="button" className="egg-button" data-tone={accent ? "accent" : undefined} disabled={disabled}
     onClick={() => { setState({ bell: false }); openSetup(target); }}>
-    {target.kind === "retry-access" ? "Check again" : target.kind === "helper-model" ? (target.access === "key" ? "Add API key" : "Sign in") : target.kind === "app" ? "Open Apps" : "Open Settings"}
+    {target.kind === "computers" ? "Manage helpers" : target.kind === "retry-access" ? "Check again" : target.kind === "helper-model" ? (target.access === "key" ? "Add API key" : "Sign in") : target.kind === "app" ? "Open Apps" : "Open Settings"}
   </button>;
 }

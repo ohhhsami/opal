@@ -1,12 +1,19 @@
 // Helpers' computers for copies of Opal with no cloud of their own (plan/50-shared-reach.md). The gate is an Opal
 // account: a copy sends its session beside its own key, and each account may give so many helpers a computer.
-import { SESSION_HEADER } from "@egg/schema";
+import { SESSION_HEADER, type ComputerUsage } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { liveFull } from "./router.ts";
 import { readToken } from "./token.ts";
 
 /** How many helpers' computers one account may have on the shared worker. */
-export const MOST_COMPUTERS = 5;
+export const MOST_COMPUTERS = 20;
+
+/** Other copies on the account count toward the total, but their helpers stay private. */
+export function computerUsage(sql: Sql, account: string, copy: string): ComputerUsage {
+  const rows = sql.exec<{ object: string }>("SELECT object FROM computers WHERE account = ?", account);
+  const prefix = copy + "-";
+  return { used: rows.length, limit: MOST_COMPUTERS, helpers: rows.flatMap(({ object }) => object.startsWith(prefix) ? [object.slice(prefix.length)] : []) };
+}
 
 /** The account whose live, full session the request carries. null without one. */
 export async function session(request: Request, env: Env): Promise<string | null> {

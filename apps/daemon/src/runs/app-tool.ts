@@ -54,7 +54,7 @@ export function appTool(s: Services, run: RunContext): EggTool {
       if (method !== "GET" && (changesAccess || /^\/api\/(?:bubbles|wallet|logins|connections|setup|computer\/allowed|cloud\/[^/]+\/(?:approve|terminal)|hatchlings\/[^/]+\/charter)(?:\/|$)/.test(routePath))) return "Only the owner can grant or remove access, approve an action or manage payments. Use offer_setup for missing access.";
       if (method !== "GET" && /^\/api\/heartbeat\/apps\/?$/.test(routePath)) return "The owner chooses background app reads in Settings.";
       const proposal = /^\/api\/proposals\/([^/]+)\/?$/.exec(routePath);
-      if (method !== "GET" && proposal && ["rail-view", "world-post", "grow", "bus"].includes(s.proposals.get(proposal[1]!)?.kind ?? "")) return "The owner decides this approval card.";
+      if (method !== "GET" && proposal && ["rail-view", "world-post", "grow", "bus", "merge"].includes(s.proposals.get(proposal[1]!)?.kind ?? "")) return "The owner decides this approval card.";
       // Only a turn the user gave can speak for them: reading is open, changing is theirs to ask for.
       if (method !== "GET" && run.origin !== "chat") return "Not done: only the user's own turn can change things through the app.";
       if (method !== "GET" && s.settings.delegateOnly && DATA.some((p) => p.test(routePath))) return "You hand data work to a helper: delegate it.";

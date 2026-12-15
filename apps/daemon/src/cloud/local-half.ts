@@ -1,4 +1,4 @@
-import { modelSetup, helperIssue } from "../runs/setup-queue.ts";
+import { modelSetup, computerIssue } from "../runs/setup-queue.ts";
 import { fileDelivery } from "../personal/filing.ts";
 import { accessForPrompt, checkAccess, cloudModel, missingModel } from "./model-access.ts";
 import { assistantName, withoutAppTriggers, modelAccessPrompt, MODEL_CREDENTIALS, SESSION_HEADER, cloudAuto, expectedResult } from "@egg/schema";
@@ -113,6 +113,7 @@ export class LocalHalf {
     // Only keys this copy of Egg holds are sent. A copy with none must not wipe what another copy sent.
     const keys = this.held();
     if (Object.keys(keys).length) await this.call("PUT", "/keys", { keys });
+    if (!this.own) await this.s.inStep.reconcile();
     for (const h of this.halves()) await this.provision(h).catch(() => undefined);
   }
 
@@ -212,20 +213,17 @@ export class LocalHalf {
   }
 
   async provision(h: Hatchling): Promise<void> {
-    const mark = this.s.reach.mark;
+    const mark = this.s.reach.setupMark;
     try {
       await this.configure(h);
-      if (this.s.reach.mark === mark) helperIssue(this.s, h.id, "helper-computer");
+      if (this.s.reach.setupMark === mark) computerIssue(this.s, h.id);
     } catch (error) {
-      if (this.s.reach.mark === mark) helperIssue(this.s, h.id, "helper-computer", {
-        title: "Computer setup failed", target: { kind: "retry-computer", hatchling: h.id },
-      });
+      if (this.s.reach.setupMark === mark) computerIssue(this.s, h.id, error);
       throw error;
     }
   }
 
   private async configure(h: Hatchling): Promise<void> {
-    // Schedules such as "daily 07:00" mean the user's own time, so the cloud half is told the zone.
     const choice = h.kind === "first" ? undefined : cloudModel(this.s.settings, this.s.keys);
     const agent = choice?.agent ?? this.agent;
     const mark = this.s.reach.mark;

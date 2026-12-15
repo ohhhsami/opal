@@ -249,7 +249,7 @@ export type RunDetails = {
 /** `talk` is set when the bubble belongs to a talk (a conversation other than a thread with Opal). */
 export type BubbleAttachment = { id: string; name: string; mime: string; size: number };
 /** The Settings control an owner can open from an optional setup guide. */
-export type SetupTarget = { kind: "retry-access" } | { kind: "retry-computer"; hatchling: string } | { kind: "model-usage" } | ({ kind: "helper-model"; hatchling: string } & CloudModel) | { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
+export type SetupTarget = { kind: "computers"; hatchling: string; retry?: string } | { kind: "retry-access" } | { kind: "retry-computer"; hatchling: string; full?: boolean } | { kind: "model-usage" } | ({ kind: "helper-model"; hatchling: string } & CloudModel) | { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
 export type SetupGuide = { target: SetupTarget; steps: string[] };
 /** A setup card opens the owner's controls. It never grants access itself. */
 export type SetupRequest = SetupGuide & { id: string; hatchling: string; title: string };

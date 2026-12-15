@@ -32,6 +32,9 @@ describe("the app tool", () => {
       const p = s.proposals.create({ hatchling: "h_first", kind: "question", title: "Go on?", why: "Go on?", payload: {} });
       expect(await app.handler({ method: "POST", path: `/api/proposals/${p.id}`, body: { accept: false } })).toMatch(/^200/);
       expect(s.proposals.get(p.id)?.status).toBe("declined");
+      const merge = s.proposals.create({ hatchling: "h_pip", kind: "merge", title: "Review merge", why: "Share a computer", payload: { into: "h_pip", from: "h_kit" } });
+      expect(await app.handler({ method: "POST", path: `/api/proposals/${merge.id}`, body: { accept: true } })).toContain("owner decides");
+      expect(s.proposals.get(merge.id)?.status).toBe("waiting");
     } finally { await d.close(); }
   });
 

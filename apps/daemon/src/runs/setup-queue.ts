@@ -57,9 +57,30 @@ export function enqueueSetup(s: Services, kind: SetupKind, name: string, card: S
   save(s, [{ kind, name, card, work }, ...rest]);
 }
 
+/** Recognise the structured refusal and workers deployed before the limit changed. */
+export function computerLimit(error: unknown): string | undefined {
+  if (!(error instanceof Error) || !error.message.startsWith("Cloud 403: ")) return;
+  try {
+    const body = JSON.parse(error.message.slice("Cloud 403: ".length));
+    if (body.detail === "computer-limit") return body.error;
+    if (body.error === "No room for another computer") return "Cloud computer limit reached";
+  } catch { /* Other 403s keep their own reason. */ }
+}
+
+export function computerIssue(s: Services, id: string, error?: unknown) {
+  const limit = computerLimit(error);
+  helperIssue(s, id, "helper-computer", error ? {
+    title: limit ?? "Computer setup failed",
+    target: { kind: "retry-computer", hatchling: id, ...(limit ? { full: true } : {}) },
+  } : undefined);
+}
+
 /** One alert per issue and computer. Polling keeps the same id and toast dismissal (E6, E9). */
 export function helperIssue(s: Services, hatchling: string, kind: HelperIssue, issue?: Pick<SetupRequest, "title" | "target">) {
-  if (hatchling === "h_first" || !s.cloud.connected || s.egg.definition.hatchlings[hatchling]?.runs !== "cloud+local") return;
+  if (!s.cloud.connected) return;
+  if (hatchling === "h_first") {
+    if (kind !== "helper-computer" || !s.phone.half()) return;
+  } else if (s.egg.definition.hatchlings[hatchling]?.runs !== "cloud+local") return;
   const list = pending(s);
   const previous = list.find(p => p.kind === kind && p.name === hatchling);
   if (!issue) {
@@ -83,6 +104,7 @@ export function reconcileHelperSetups(s: Services, reset = false) {
   if (!s.egg.db.meta(KEY) && !helpers.length) return;
   const list = pending(s);
   const kept = list.filter(p => {
+    if (p.kind === "helper-computer" && p.name === "h_first") return !reset && s.cloud.connected && !!s.phone.half();
     if (p.forComputers) return helpers.length && !s.cloud.connected;
     return !p.kind.startsWith("helper-") || (!reset && s.cloud.connected && helpers.some(h => h.id === p.name));
   });

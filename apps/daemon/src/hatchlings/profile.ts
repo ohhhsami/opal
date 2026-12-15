@@ -2,6 +2,8 @@
 // the work it has in progress, and whether it has a computer of its own. Also the edits the owner makes there.
 import { randomBytes } from "node:crypto";
 import { assistantName, familyOf, type Hatchling, hookSig, isTier, type Tier, LESSON_MAX, LessonStep, type Proposal, Routine, routinesOf, type Run, serialise, type Trigger, triggerText, withRoutines } from "@egg/schema";
+import { computerLimit } from "../runs/setup-queue.ts";
+import { HttpError } from "../http/router.ts";
 import type { Services } from "../services.ts";
 
 export type TriggerView = { id: string; kind: Trigger["kind"]; text: string; url: string | null; every?: string };
@@ -132,7 +134,14 @@ export async function giveComputer(s: Services, h: Hatchling): Promise<Hatchling
   if (h.kind === "first") throw new Error("Opal works on this computer");
   const next: Hatchling = { ...h, runs: "cloud+local", scope: { ...h.scope, internet: h.scope.internet === false ? true : h.scope.internet } };
   // On the shared cloud an account has so many computers: that is known before the helper changes.
-  if (!s.cloud.own) await s.cloud.provision(next).catch((e: Error) => { throw new Error(/"error":"([^"]+)"/.exec(e.message)?.[1] ?? e.message); });
+  if (!s.cloud.own) {
+    await s.inStep.reconcile();
+    await s.cloud.provision(next).catch((e: Error) => {
+      const limit = computerLimit(e);
+      if (limit) throw new HttpError(409, limit);
+      throw new Error(/"error":"([^"]+)"/.exec(e.message)?.[1] ?? e.message);
+    });
+  }
   return save(s, next, `${assistantName(h)} gets a computer`);
 }
 

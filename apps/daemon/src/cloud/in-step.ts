@@ -2,6 +2,7 @@
 // proposed, it is sent the egg again shortly after the egg changes, and a hatchling that is let go, or undone,
 // has its computer stopped and its clock paused. Its computer and workspace stay, so an undo brings it back whole.
 import { type Hatchling, type Proposal, routinesOf, scopeAllows, withoutAppTriggers, withRoutines } from "@egg/schema";
+import { accountStamp } from "../runs/setup-work.ts";
 import { reconcileHelperSetups } from "../runs/setup-queue.ts";
 import type { Services } from "../services.ts";
 
@@ -10,6 +11,7 @@ const KNOWN = "cloud:known";
 
 export class InStep {
   private s: Services;
+  private changing = Promise.resolve();
   private dirty = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   constructor(services: Services) { this.s = services; }
@@ -54,13 +56,36 @@ export class InStep {
    * After a definition change: a cloud hatchling whose file is gone has its run stopped and every routine paused
    * in the cloud. One that comes back is set up again as it is.
    */
-  async reconcile(): Promise<void> {
+  reconcile(): Promise<void> {
     reconcileHelperSetups(this.s);
+    const change = this.changing.then(() => this.update());
+    this.changing = change.catch(() => undefined);
+    return change;
+  }
+
+  private async update(): Promise<void> {
     if (!this.s.cloud.connected) return;
+    const shared = !this.s.cloud.own;
+    const mark = this.s.reach.setupMark;
+    const stamp = shared ? accountStamp(this.s) : undefined;
     const known = this.known();
     const now = Object.fromEntries(Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local").map((h) => [h.id, h]));
     for (const [id, last] of Object.entries(known)) {
-      if (now[id] || last.gone) continue;
+      if (now[id] || id === "h_first") continue;
+      if (this.s.reach.setupMark !== mark) return;
+      if (shared) {
+        // Older versions paused departed helpers but left them counted. Revisit those once per account.
+        if (last.released === stamp) continue;
+        try {
+          const result = await this.s.cloud.call<{ parked: boolean }>("POST", `/h/${id}/park`, { egg: this.s.egg.name });
+          if (result.parked) known[id] = { h: last.h, gone: true, released: stamp };
+          continue;
+        } catch (error) {
+          // During rollout an older worker still needs the stop and pause below.
+          if (!(error instanceof Error && error.message.startsWith("Cloud 404:"))) continue;
+        }
+      }
+      if (last.gone) continue;
       await this.s.cloud.call("POST", `/h/${id}/stop`).catch(() => undefined);
       // Gone only once the cloud has been told: one that could not be reached is told the next time, or it
       // would go on running its routines there with nobody here to hear them.
@@ -68,13 +93,14 @@ export class InStep {
       if (told) known[id] = { h: last.h, gone: true };
     }
     for (const h of Object.values(now)) {
+      if (this.s.reach.setupMark !== mark) return;
       if (known[h.id]?.gone) await this.s.cloud.provision(h).catch(() => undefined);
       known[h.id] = { h, gone: false };
     }
     this.s.egg.db.setMeta(KNOWN, JSON.stringify(known));
   }
 
-  private known(): Record<string, { h: Hatchling; gone: boolean }> {
+  private known(): Record<string, { h: Hatchling; gone: boolean; released?: string }> {
     try { return JSON.parse(this.s.egg.db.meta(KNOWN) ?? "{}"); } catch { return {}; }
   }
 

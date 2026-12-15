@@ -64,6 +64,10 @@ If an app is missing, say **OK** to Opal’s setup question or open the guide in
 
 If a cloud helper needs model access, open **Waiting for you** at the top right on your Mac. Choose **Sign in** for that helper’s computer or **Add API key** for the selected provider. The card stays until the computer confirms access. Work waiting to start then continues automatically. Choose **Retry setup** if the computer could not finish setup.
 
+The shared cloud allows **20 cloud computers per Opal account**. Open **Settings → Cloud → Manage helpers** or choose **Manage helpers** in the bell. Choose a helper to **Let go** or **Merge** into another. Review the merge in the bell. Once a slot is free, choose **Retry setup**.
+
+After a local reset, **Release computer** stops a saved computer with no local helper and keeps its files. This needs the original Opal connection and workspace name. Computers on other copies count toward the limit and are managed there.
+
 The bell keeps questions across chats. It also opens stalled tasks in **Work**, failed builds in **Growth** and creature previews awaiting your decision. Opening a card leaves the decision to you.
 
 ### 4. Your name

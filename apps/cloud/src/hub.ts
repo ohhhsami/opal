@@ -183,6 +183,16 @@ export class Hub extends DurableObject<Env> {
     return true;
   }
 
+  /** Only the bound account and this copy's object name can be charged or released. */
+  async computerSlot(helper: string, action: "reserve" | "release"): Promise<boolean> {
+    const copy = this.#copyId(), account = getMeta(this.#sql, "copy.account");
+    if (!copy || !account) throw new Error("Sign in to Opal first");
+    const accounts = this.env.ACCOUNTS.getByName("all"), object = helperObject(copy, helper);
+    if (action === "reserve") return accounts.computer(account, object);
+    await accounts.computerGone(account, object);
+    return true;
+  }
+
   /** A copy leaves: each chat app and app is told to stop calling, then everything it kept here goes. */
   async leave(): Promise<boolean> {
     if (!this.#copy()) return false;

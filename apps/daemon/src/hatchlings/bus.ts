@@ -3,6 +3,7 @@
 // Adding a hatchling always asks the user.
 import { accessWithin, ACCESS_ROWS, charterOf, type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import { budgetOn } from "../config.ts";
+import { computerLimit } from "../runs/setup-queue.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
 import { askedName, newName, type Rng, topicNames } from "./names.ts";
@@ -75,7 +76,9 @@ export class Bus {
       egg.stream.emit({ type: "arrival", hatchling: h.id });
     });
     await egg.store.flush();
-    if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
+    if (h.runs === "cloud+local") await this.s.cloud.provision(h).catch((e: Error) => {
+      if (!computerLimit(e)) egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` });
+    });
     this.s.scheduler.register(h);
     if (h.runs === "local" && !busy) void this.s.runs.start({ hatchling: h.id, request: "Introduce yourself: take a first look at what you are responsible for and report what you found in one sentence.", origin: "bus" }).catch(() => undefined);
     return h;

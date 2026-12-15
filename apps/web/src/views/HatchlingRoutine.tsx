@@ -3,7 +3,7 @@
 import { Icon, ProposalRow, QueuePoints } from "@egg/blocks";
 import type { LessonStep, Proposal, Run, Tier } from "@egg/schema";
 import { useState } from "react";
-import { post } from "../api.ts";
+import { ApiError, post } from "../api.ts";
 import { go, toast } from "../state.ts";
 import { RoutineEditor } from "./RoutineEditor.tsx";
 import { TeachWindow } from "./Teach.tsx";
@@ -86,5 +86,8 @@ export function Work({ p }: { p: Profile }) {
 export function NoComputer({ id, p, changed }: { id: string; p: Profile; changed: () => void }) {
   if (p.computer === "sign-in") return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void signIn().then(changed)}><Icon name="user" size={13} />Sign in to Opal for a computer</button></div>;
   if (p.computer === "no-cloud") return <div className="routine-line"><span className="egg-ink-2">No cloud connected</span><button type="button" className="egg-button" onClick={() => go({ overlay: "settings" })}><Icon name="settings" size={13} />Connect</button></div>;
-  return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void post(`/api/hatchlings/${id}/computer`).then(changed).catch((e: Error) => toast(e.message))}><Icon name="monitor" size={13} />Give it a computer</button></div>;
+  return <div className="routine-line"><span className="egg-ink-2">Works on this Mac</span><button type="button" className="egg-button" data-tone="accent" onClick={() => void post(`/api/hatchlings/${id}/computer`).then(changed).catch((e: Error) => {
+    if (e instanceof ApiError && e.status === 409) go({ overlay: "settings", setupTarget: { kind: "computers", hatchling: id } });
+    else toast(e.message);
+  })}><Icon name="monitor" size={13} />Give it a computer</button></div>;
 }

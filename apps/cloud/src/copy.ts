@@ -16,7 +16,7 @@ const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
 ]);
 
 const SIGNED = new Set<RouteName>([
-  "vaultList", "vaultPut", "vaultDelete", "wallet", "walletPut", "walletEdit", "walletDelete",
+  "computers", "vaultList", "vaultPut", "vaultDelete", "wallet", "walletPut", "walletEdit", "walletDelete",
   "logins", "loginPut", "loginDelete", "calls", "ring", "linkTunnel",
 ]);
 

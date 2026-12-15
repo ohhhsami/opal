@@ -82,8 +82,6 @@ export default {
     if ("refuse" in who) return fail(who.refuse, who.why ?? (who.refuse === 401 ? "unauthorized" : "unknown route"));
     const here = place(env, url, who.copy);
     if (who.copy && route.name !== "catalog" && !await here.hub.admit(account)) return fail(403, "Sign in to Opal first");
-    // Each account may give so many helpers a computer.
-    if (who.copy && account && route.name === "provision" && !(await env.ACCOUNTS.getByName("all").computer(account, helperObject(who.copy, route.id!)))) return fail(403, "No room for another computer");
     if (!who.copy) {
       const auth = await checkBearer(request.headers.get("Authorization"), env.EGG_CLOUD_TOKEN);
       if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
@@ -93,6 +91,8 @@ export default {
     if (asked) return asked;
     const hub = here.hub;
     switch (route.name) {
+      case "computers":
+        return here.copy && account ? json(await env.ACCOUNTS.getByName("all").computers(account, here.copy)) : fail(404, "unknown route");
       case "hookAddress": {
         const watch = route.params.watch!;
         if (!/^[a-zA-Z0-9_-]{1,80}$/.test(watch)) return fail(400, "Invalid trigger");

@@ -32,7 +32,7 @@ import { spokenTurn } from "../voice/turn.ts";
 import { codexSignIn } from "../runs/codex-sign-in.ts";
 import { canTryCodexLive } from "../runs/codex-live.ts";
 import { isTier } from "../runs/models.ts";
-import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
+import { helperRoutes } from "../hatchlings/routes.ts";
 import { roomNow } from "../hatchlings/room.ts";
 import { teachRoutes } from "../hatchlings/teach.ts";
 import { charterRoutes } from "../hatchlings/charter-routes.ts";
@@ -307,9 +307,7 @@ export function routes(r: Router, app: App): void {
     if (!s().evolution.revert(hatchling(c.params.id!).id, Number(c.params.trial))) throw new HttpError(409, "This instruction is no longer active");
     return { ok: true };
   });
-  r.get("/api/hatchlings/:id/profile", (c) => profileOf(s(), hatchling(c.params.id!)));
-  r.post("/api/hatchlings/:id/routines", async (c) => owner(saveRoutine(s(), hatchling(c.params.id!), await c.body<RoutineInput>())));
-  r.delete("/api/hatchlings/:id/routines/:routine", (c) => owner(removeRoutine(s(), hatchling(c.params.id!), c.params.routine!)));
+  helperRoutes(r, s);
   teachRoutes(r, s);
   charterRoutes(r, s);
   memoryRoutes(r, s);
@@ -323,8 +321,6 @@ export function routes(r: Router, app: App): void {
   worldRoutes(r, s);
   creatureRoutes(r, s);
   characterRoutes(r, s);
-  r.delete("/api/hatchlings/:id", (c) => owner(letGo(s(), hatchling(c.params.id!))));
-  r.post("/api/hatchlings/:id/computer", (c) => giveComputer(s(), hatchling(c.params.id!)).catch((e: Error) => { throw new HttpError(400, e.message); }));
   r.post("/api/hatchlings/:id/name", async (c) => {
     const name = String((await c.body()).name ?? "").trim().slice(0, 24) || null;
     const h = hatchling(c.params.id!);

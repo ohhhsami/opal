@@ -4,7 +4,11 @@ import { z } from "zod";
 import type { ChannelName } from "./channels.ts";
 import { Hatchling } from "./hatchling.ts";
 
+export type ComputerUsage = { used: number; limit: number; helpers: string[] };
+
 export const CLOUD_ROUTES = {
+  computers: "GET /computers",          // Account totals and helper ids belonging to this copy.
+  park: "POST /h/:id/park",             // Stop a shared computer and release its slot, retaining work for Undo.
   provision: "POST /h/:id/provision",   // body Provision. Creates the object and its computer. Idempotent.
   digest: "PUT /h/:id/digest",          // body Digest. What the cloud half may know about the egg.
   state: "GET /h/:id/state",            // -> CloudState

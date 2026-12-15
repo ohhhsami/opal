@@ -19,6 +19,7 @@ import { Apps } from "./Apps.tsx";
 import { HeartbeatApps } from "./HeartbeatApps.tsx";
 import { Wallet } from "./Wallet.tsx";
 import { Memory } from "./Memory.tsx";
+import { CloudComputers } from "./CloudComputers.tsx";
 import { Channels } from "./Channels.tsx";
 import { ChatgptRow } from "./ChatgptRow.tsx";
 import { ComputerRow } from "./ComputerRow.tsx";
@@ -206,6 +207,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
               <Seg options={CLOUD_CHOICES} value={shown("cloudAgent", chosen?.id ?? "")} busy={holding("cloudAgent")} onPick={thinks} />
             </div>
           )}
+          {shared && <CloudComputers key={account + (target?.kind === "computers" ? target.hatchling : "")} target={target?.kind === "computers" ? target : undefined} />}
         </Link>
         <Channels key={String(account) + (target?.kind === "channel" ? target.name : "")} requested={target?.kind === "channel" ? target.name : undefined} />
         <People key={account} />

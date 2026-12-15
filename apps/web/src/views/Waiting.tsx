@@ -125,8 +125,10 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
         </div>
         <div className="waiting-actions">
           {w.setup.target.kind !== "helper-model" && <button type="button" className="egg-button" {...k.button("skip")} onClick={() => k.press("skip", () => skipSetup(w.key))}>Not now</button>}
+          {w.setup.target.kind === "retry-computer" && w.setup.target.full &&
+            <SetupButton target={{ kind: "computers", hatchling: w.setup.hatchling, retry: w.key }} accent disabled={!!k.busy} />}
           {w.setup.target.kind === "retry-computer"
-            ? <button type="button" className="egg-button" data-tone="accent" {...k.button("retry")} onClick={() => k.press("retry", async () => { await post("/api/setup/requests/" + encodeURIComponent(w.key) + "/retry"); })}>Retry setup</button>
+            ? <button type="button" className="egg-button" data-tone={w.setup.target.full ? undefined : "accent"} {...k.button("retry")} onClick={() => k.press("retry", async () => { await post("/api/setup/requests/" + encodeURIComponent(w.key) + "/retry"); })}>Retry setup</button>
             : <SetupButton target={w.setup.target} accent disabled={!!k.busy} />}
         </div>
       </> : w.kind === "work" || w.kind === "review" ? <>

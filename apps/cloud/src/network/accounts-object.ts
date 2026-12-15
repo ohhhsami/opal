@@ -7,7 +7,7 @@ import type { Sql } from "../store/sql.ts";
 import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, nameTaken, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
 import { randomId } from "./token.ts";
 import type { CreatureDoc } from "@egg/schema/creature";
-import { countComputer, dropComputer, migrateComputers, MOST_COMPUTERS } from "./computers.ts";
+import { computerUsage, countComputer, dropComputer, migrateComputers, MOST_COMPUTERS } from "./computers.ts";
 import { dropFigure, figure, figuresOf, keepFigure, lookOf, migrateFigures, ownerOf, setLook, type Kept } from "../figures/store.ts";
 
 const b64url = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -123,6 +123,7 @@ export class Accounts extends DurableObject<Env> {
 
   /** A helper's computer on the shared worker, counted against the account (computers.ts). False when there is no room. */
   computer(account: string, object: string): boolean { return this.ctx.storage.transactionSync(() => countComputer(this.#sql, account, object, MOST_COMPUTERS, new Date())); }
+  computers(account: string, copy: string) { return computerUsage(this.#sql, account, copy); }
   computerGone(account: string, object: string): void { dropComputer(this.#sql, account, object); }
   ownedWorlds(account: string): string[] { return ownedWorlds(this.#sql, account); }
 

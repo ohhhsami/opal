@@ -41,8 +41,9 @@ export function answerRoutes(r: Router, s: () => Services): void {
   r.post("/api/setup/requests/:id/retry", async c => {
     const owner = s();
     const card = waitingSetups(owner).find(p => p.id === c.params.id);
-    const h = card && owner.egg.definition.hatchlings[card.hatchling];
+    const h = card && (card.hatchling === "h_first" ? owner.phone.half() : owner.egg.definition.hatchlings[card.hatchling]);
     if (!h || h.runs !== "cloud+local" || card?.target.kind !== "retry-computer") throw new HttpError(404, GONE);
+    if (!owner.cloud.own) await owner.inStep.reconcile();
     await owner.cloud.provision(h).catch((error: Error) => { throw cloudSaid(error); });
     return { ok: true };
   });

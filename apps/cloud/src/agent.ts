@@ -1,11 +1,12 @@
 // One Durable Object per hatchling: its identity, schedule, memory, inbox, activity log, budget (when on), approvals and machine.
 // It is always reachable and costs almost nothing idle. The machine it drives is asleep most of the time.
-import { assistantName, Provision, routinesOf, routineTask, type ActivityEntry, type Approval, type CallRung, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
+import { assistantName, routinesOf, routineTask, type ActivityEntry, type Approval, type CallRung, type ChannelName, type MessageAsked, type Hatchling, type Scope } from "@egg/schema";
 import { Agent } from "agents";
-import { handle, stateOf, type Hooks } from "./api.ts";
+import { parkComputer, provisionComputer } from "./computer.ts";
+import { handle, type Hooks } from "./api.ts";
 import type { ChatBegun, Decided, Decision } from "./channels/phone.ts";
 import type { Core, Identity } from "./core.ts";
-import { errorText, fail, json, readJson } from "./http.ts";
+import { errorText, fail } from "./http.ts";
 import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
 import { appCall, type AppAnswer, type AppAsk } from "./inside-apps.ts";
 import { payCall, type PayAnswer, type PayAsk } from "./inside-pay.ts";
@@ -15,12 +16,12 @@ import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
 import { Shell } from "./machine/shell.ts";
 import { teaching } from "./machine/teach.ts";
-import { afterTerminal, decideThinking } from "./machine/sign-in.ts";
+import { afterTerminal } from "./machine/sign-in.ts";
 import { matchRoute } from "./routes.ts";
 import { afterRun, beginChat, chatChannel, drainWork, recoverWork, sayNow } from "./run/chat.ts";
 import { enqueue } from "./run/work-queue.ts";
 import { RunLoop } from "./run/loop.ts";
-import { nextRun, validZone } from "./run/schedule.ts";
+import { nextRun } from "./run/schedule.ts";
 import { logActivity } from "./store/activity.ts";
 import { decide, expireApprovals } from "./store/approvals.ts";
 import { deriveKey } from "./store/proposals.ts";
@@ -41,6 +42,8 @@ export class HatchlingAgent extends Agent<Env> {
   readonly #shell: Shell;
   readonly #loop: RunLoop;
   readonly #hooks: Hooks;
+  // A quick Undo must reserve the slot after the previous release has finished.
+  #changing = Promise.resolve();
   /** Blocked hosts already logged, so a page full of trackers does not flood the log. */
   readonly #blocked = new Set<string>();
 
@@ -113,7 +116,13 @@ export class HatchlingAgent extends Agent<Env> {
     const url = new URL(request.url);
     const route = matchRoute(request.method, url.pathname);
     if (!route || route.id !== this.#core.id) return fail(404, "unknown route");
-    if (route.name === "provision") return this.#provision(request);
+    if (route.name === "provision" || route.name === "park") {
+      const change = this.#changing.then(() => route.name === "provision"
+        ? provisionComputer(this.#core, request, () => this.#plan())
+        : parkComputer(this.#core, request, this.#loop));
+      this.#changing = change.then(() => undefined, () => undefined);
+      return change;
+    }
     if (!this.#identity()) return fail(404, "not provisioned");
     try {
       return await handle(route, request, url, this.#core, this.#hooks);
@@ -121,28 +130,6 @@ export class HatchlingAgent extends Agent<Env> {
       this.#log("error", `${route.name}: ${errorText(cause)}`);
       return fail(500, "failed", errorText(cause));
     }
-  }
-
-  /** Creates or updates the hatchling. The machine itself is built on first use, from the base image. */
-  async #provision(request: Request): Promise<Response> {
-    const body = Provision.safeParse(await readJson(request));
-    if (!body.success) return fail(400, "invalid body", body.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.message}`));
-    const { hatchling, egg, model } = body.data;
-    // The app sends the agent only when the owner chose one. With none, each run picks from what there is to think with.
-    const agent = body.data.agent ?? null;
-    // Each provider has its own model names. With none given, Claude uses the worker's default and the others their own.
-    const chosen = model ?? hatchling.model ?? (agent === "codex" ? "" : this.env.EGG_MODEL);
-    if (hatchling.id !== this.#core.id) return fail(400, "the helper id does not match the path");
-    if (hatchling.runs !== "cloud+local") return fail(400, "this helper has no cloud half");
-    const access = request.headers.get("x-egg-model-access");
-    if (access !== null && (access !== "subscription" && access !== "key" || !agent)) return fail(400, "invalid model access");
-    const first = this.#identity() === null;
-    const tz = validZone(request.headers.get("x-egg-timezone") ?? this.#identity()?.tz);
-    setMeta(this.#sql, "identity", { hatchling, egg, model: chosen, tz, agent, access: access ?? undefined, budget: body.data.budget === true } satisfies Identity);
-    await this.#plan();
-    if (first) this.#log("note", `Provisioned: ${hatchling.job}`);
-    await decideThinking(this.#core);
-    return json({ ok: true, created: first, state: stateOf(this.#core) });
   }
 
   async #adopt(hatchling: Hatchling): Promise<void> {

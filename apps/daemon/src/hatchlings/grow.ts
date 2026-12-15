@@ -3,6 +3,7 @@
 // in the same place, merge into one: the one that stays takes over the other's routines, reach and notes.
 import { randomBytes } from "node:crypto";
 import { assistantName, type Definition, Hatchling, mergeCharters, type Proposal, type Routine, routinesOf, type Scope, scopeWithin, serialise, withRoutines } from "@egg/schema";
+import { computerLimit } from "../runs/setup-queue.ts";
 import type { Services } from "../services.ts";
 import { save } from "./profile.ts";
 
@@ -130,6 +131,15 @@ export function mergeCard(s: Services, into: Hatchling, from: Hatchling, job: st
   });
 }
 
+/** Preview an owner-selected pair through the same approval as a suggested merge (E7). */
+export function reviewMerge(s: Services, into: Hatchling, from: Hatchling): Proposal {
+  if (into.id === from.id || into.kind === "first" || from.kind === "first") throw new Error("Choose two different helpers");
+  const pending = s.proposals.list("waiting").find(p => p.kind === "merge" && p.hatchling === into.id && (p.payload as { from: string }).from === from.id);
+  if (pending) return pending;
+  const job = [into.job, from.job].join(" · ");
+  return mergeCard(s, into, from, job.length <= 120 ? job : into.job, `${assistantName(from)}: ${from.job}`);
+}
+
 /** The owner said yes: one file takes in the other's routines, reach and notes, and the other leaves the egg. */
 export async function applyMerge(s: Services, intoId: string, fromId: string, job?: string): Promise<Hatchling> {
   const def = s.egg.definition;
@@ -146,7 +156,10 @@ export async function applyMerge(s: Services, intoId: string, fromId: string, jo
   ], `${assistantName(into)} takes over ${assistantName(from)}'s work`);
   await s.egg.store.flush();
   s.scheduler.register(next);
-  if (next.runs === "cloud+local") await s.cloud.provision(next).catch((e: Error) => s.egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` }));
+  if (from.runs === "cloud+local" && s.reach.computers) await s.inStep.reconcile();
+  if (next.runs === "cloud+local") await s.cloud.provision(next).catch((e: Error) => {
+    if (!computerLimit(e)) s.egg.stream.emit({ type: "notice", text: `Cloud half not set up: ${e.message.slice(0, 80)}` });
+  });
   return next;
 }
 

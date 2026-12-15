@@ -69,13 +69,13 @@ describe("what a copy may ask", () => {
 
   it("opens a copy's helpers' computers and keys behind an account's session only", async () => {
     const me = await copyId(KEY);
-    for (const [method, path] of [["POST", "/h/h_first/provision"], ["GET", "/h/h_first/state"], ["GET", "/h/h_first/screen"], ["PUT", "/keys"], ["GET", "/keys"]] as const) {
+    for (const [method, path] of [["POST", "/h/h_first/provision"], ["POST", "/h/h_prices/park"], ["GET", "/h/h_first/state"], ["GET", "/h/h_first/screen"], ["PUT", "/keys"], ["GET", "/keys"]] as const) {
       expect(computerRoute(route(method, path)), path).toBe(true);
       expect(copyAsked(route(method, path), me, null, true), path).toEqual({ copy: me });
       expect(copyAsked(route(method, path), me, me, true), path).toMatchObject({ refuse: 403 });
     }
     for (const [method, path] of [
-      ["GET", "/wallet"], ["POST", "/wallet"], ["PUT", "/wallet/card_a"], ["DELETE", "/wallet/card_a"],
+      ["GET", "/computers"], ["GET", "/wallet"], ["POST", "/wallet"], ["PUT", "/wallet/card_a"], ["DELETE", "/wallet/card_a"],
       ["GET", "/logins"], ["PUT", "/logins/site.example"], ["DELETE", "/logins/site.example"],
       ["GET", "/vault"], ["PUT", "/vault/key"], ["DELETE", "/vault/key"], ["GET", "/calls"], ["POST", "/calls"],
       ["PUT", "/channels/call"], ["POST", "/channels/email/pair"], ["GET", "/links/lk_x/tunnel"], ["GET", "/hooks/h_first/w_1"],
