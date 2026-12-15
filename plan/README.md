@@ -77,6 +77,7 @@ Do not read every file for every task.
 | [58-connections.md](58-connections.md) | One model for every app and site connected: Opal's own MCP catalog (free), Composio (optional, paid) and website logins, all sealed in the worker, used through the worker's `apps` MCP relay with the same cards, one Settings, Apps | E1, E8, E9, E15, E16 |
 | [57-phone-app.md](57-phone-app.md) | A phone app that reaches Opal on the Mac from anywhere: a pinned host key from a QR code, number matching, ES256 tickets, a sealed channel over WebRTC or a Durable Object relay, Cloudflare TURN, sealed pushes | E8, E15, E16 |
 | [Personal workspace handoff](personal-workspace/README.md) | Personal views, recurring care, Live, mixed folders, helper coordination, Mermaid diagrams and staging acceptance checks | E1, E2, E3, E4, E5, E7, E8, E9, E16, E17, E18 |
+| [59-model-routing.md](59-model-routing.md) | Luna Instant on the ChatGPT subscription choosing the model and effort for Opal and helpers | E2, E10, E16 |
 | [16-technology-choices.md](16-technology-choices.md) | Every technology, its version, how settled it is, and its fallback | E15 |
 
 ## The design in seven sentences

@@ -64,14 +64,35 @@ describe("setup offered in the owner's conversation", () => {
     expect(guides()[0].text).toBe("Find a connection for Slack?");
   });
 
-  it("offers the missing Composio key on a direct Gmail lookup and a website path when available", async () => {
+  it("offers browser sign-in on a direct Gmail lookup without a connected app", async () => {
     const { s, read, guides } = await chat();
-    worker(s, []);
+    const remote = worker(s, []);
     vi.spyOn(s.sources, "actions").mockRejectedValue(new Error("No connected app"));
     vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [] });
     expect(await read.handler({ app: "gmail", search: "fetch emails" })).toContain("Offered setup");
-    expect(guides()[0].setupGuide?.target).toEqual({ kind: "app", name: "Composio" });
-    expect(guides()[0].setupGuide?.steps.join(" ")).toContain("mail.google.com");
+    expect(guides()[0].setupGuide).toEqual({
+      target: { kind: "app", name: "mail.google.com" },
+      steps: ["In Apps, search for mail.google.com, choose Sign in, then save the session after signing in."],
+    });
+    expect(remote).not.toHaveBeenCalled();
+  });
+
+  it("uses a saved browser login without checking the app provider", async () => {
+    const { s, check, guides } = await chat();
+    const remote = worker(s, []);
+    vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [
+      { site: "drive.google.com", domains: ["google.com"], at: "2026-12-15T00:00:00.000Z" },
+    ] });
+    expect(await check("app", "Google Drive")).toContain("Use site_open for drive.google.com");
+    expect(remote).not.toHaveBeenCalled();
+    expect(guides()).toHaveLength(0);
+  });
+
+  it("offers the cloud prerequisite for Amazon browser sign-in", async () => {
+    const { check, guides } = await chat();
+    expect(await check("app", "Amazon")).toContain("Offered setup");
+    expect(guides()[0].setupGuide?.target).toEqual({ kind: "cloud" });
+    expect(guides()[0].setupGuide?.steps.at(-1)).toContain("amazon.com");
   });
 
   it("offers a workspace heartbeat switch for an eligible connected app and respects its current setting", async () => {

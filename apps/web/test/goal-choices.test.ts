@@ -10,13 +10,15 @@ it("sends typed answers and selected options from waiting work in a small panel"
   });
   if (!browser) return skip();
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const server = await createServer({ root, configFile: false, server: { host: "127.0.0.1", port: 0, hmr: false } });
+  const server = await createServer({ root, configFile: false, optimizeDeps: { entries: ["test/fixtures/goal-choices.html"] }, server: { host: "127.0.0.1", port: 0, hmr: false } });
   try {
     await server.listen(0);
     const address = server.httpServer!.address();
     if (!address || typeof address !== "object") throw new Error("Missing fixture address");
     const tab = await browser.newPage({ viewport: { width: 390, height: 650 } });
     tab.setDefaultTimeout(5000);
+    // A cold Vite fixture compiles before load; UI interactions still have the five-second limit.
+    tab.setDefaultNavigationTimeout(30000);
     const submitted: (string | undefined)[] = [];
     await tab.route("**/api/requests/ingredients/goal", async route => {
       submitted.push(route.request().postDataJSON().text);
@@ -223,4 +225,4 @@ it("sends typed answers and selected options from waiting work in a small panel"
     await browser.close();
     await server.close();
   }
-});
+}, 60000);

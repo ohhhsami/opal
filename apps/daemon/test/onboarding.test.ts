@@ -1,16 +1,17 @@
 // Setup a step at a time (plan/48-onboarding.md). The settings and workspaces here are this test's own:
 // the folders are named before anything that reads them is loaded.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { attachClaudeTerminal, claudeReplies, claudeSignIn, forgetClaudeSignIn, readClaudeStatus, reasonOf } from "../src/runs/claude-sign-in.ts";
 
-const tmp = mkdtempSync(join(tmpdir(), "egg-onboarding-"));
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+const scratch = join(process.cwd(), ".scratch", "shared-cloud-onboarding");
+mkdirSync(scratch, { recursive: true });
+const tmp = mkdtempSync(join(scratch, "test-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const says = (text: string, code = 0) => ["/bin/sh", "-c", `echo '${text}'; exit ${code}`, "sh"];
 const IN = '{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "max" }';
@@ -118,6 +119,47 @@ describe("setup, a step at a time", () => {
   };
   type State = { step: number; model: string; ears: string; openai: boolean; anthropic: boolean; workspace: string | null; name: string | null; claude: { installed: boolean; signIn: unknown } };
   type Status = { egg: string | null; onboarding: boolean };
+
+  it("links the Opal account before any workspace exists and keeps it for a new App", async () => {
+    expect((await ask<Status>("/api/status")).body.egg).toBeNull();
+    expect((await ask("/api/account")).body).toEqual({ network: null, account: null });
+    expect((await ask("/api/account/sign-in", {})).status).toBe(409);
+    const account = { id: "a_first", name: "Ada" };
+    let linked = false;
+    const worker = createServer(async (req, res) => {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw);
+      res.setHeader("content-type", "application/json");
+      if (req.url === "/account/link") {
+        expect(body.secret).toMatch(/^[a-f0-9]{64}$/);
+        res.end(JSON.stringify({ code: "first-link" }));
+      } else if (req.url === "/account/link/take") {
+        expect(body).toMatchObject({ code: "first-link", grant: "grant" });
+        linked = true;
+        res.end(JSON.stringify({ token: "test-session", account }));
+      } else res.writeHead(404).end();
+    });
+    const port = await new Promise<number>((resolve) => worker.listen(0, "127.0.0.1", () => resolve((worker.address() as AddressInfo).port)));
+    config.saveKeys({ networkUrl: `http://127.0.0.1:${port}` });
+    try {
+      const start = await ask<{ url: string }>("/api/account/sign-in", {});
+      expect(start.body.url).toBe(`http://127.0.0.1:${port}/account/link?code=first-link`);
+      const back = await fetch(`http://127.0.0.1:${daemon.port}/api/account/linked?code=first-link&grant=grant`);
+      expect(back.status).toBe(200);
+      expect(await back.text()).toContain("Linked. Back to Opal.");
+      expect(linked).toBe(true);
+      expect((await ask<{ account: unknown }>("/api/account")).body.account).toEqual(account);
+      const { App } = await import("../src/app.ts");
+      expect(new App().network.account).toEqual(account);
+      expect((await ask<Status>("/api/status")).body.egg).toBeNull();
+      await ask("/api/account/sign-out", {});
+      expect(config.loadKeys().networkToken).toBe("");
+    } finally {
+      rmSync(join(tmp, "config", "keys.json"), { force: true });
+      await new Promise<void>((resolve) => worker.close(() => resolve()));
+    }
+  });
 
   it("chooses a subscription that is signed in first, either maker's, and paying by use last", () => {
     const max = { how: "subscription", plan: "Max" } as const, paid = { how: "console", plan: null } as const;

@@ -25,8 +25,8 @@ export { PROGRAMS_DIR } from "./programs/home.ts";
  * helpers' runs never show in the Codex app. Staging keeps one for every test home, so it is signed in once.
  */
 export const CODEX_HOME = process.env.EGG_CODEX_HOME ?? (IN_USE ? join(CONFIG_DIR, "codex") : join(STAGING_DIR, "codex"));
-/** A deployment can provide a shared worker. Without one, each copy uses its configured network or its own cloud. */
-export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? "";
+/** The shared service ships with Opal; deployments may override it, or disable it with an empty value. */
+export const SHARED_NETWORK = process.env.EGG_NETWORK_URL ?? "https://egg-cloud.samiadji-fr-0d7.workers.dev";
 
 /** `claudeToken` is the owner's Claude subscription, as the one-year token `claude setup-token` prints. Cloud hatchlings use it. */
 export type Keys = {
@@ -55,7 +55,7 @@ export type Settings = {
   speakVoice: string;
   /** `hear` is the model that turns speech into words for the local ears. */
   /** `reader` is the small model that reads the talk for what it has left behind. Unset means the agent's own small one. */
-  /** `thinker` is Opal's model and `helper` every other hatchling's: a tier (low, medium, high, max) or a model id. Unset, Opal is on high (Opus) and a helper follows the work (runs/models.ts). */
+  /** `thinker` is Opal's model and `helper` every other hatchling's: a tier (low, medium, high, max) or a model id. Unset, Opal and helpers follow the work (runs/models.ts). */
   models: { voice: string; drawer: string; thinker: string | null; helper: string | null; reader?: string | null; judge: string; hear: string; speak: string };
   sandbox: boolean;
   /** A model at its limit may hand the work to another vendor's brain (runs/model-pick.ts). On unless turned off. */

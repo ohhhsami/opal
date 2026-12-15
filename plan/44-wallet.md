@@ -6,7 +6,7 @@ What the assistant may do here alone, must ask about or may never do is its acce
 
 Decided by the owner on 2026-12-04: prepaid or virtual cards the owner tops up, so each balance is the most that can ever go. Several cards, each with an optional note on what it is for.
 
-Which card, the owner's rule of 2026-12-06: only one from a separate account made for Opal alone, a virtual card for preference, and never a card of the owner's personal account. The form says so above its fields and so does setup's card bullet ([48-onboarding.md](48-onboarding.md)), in the same words (`CARD_RULE`). Opal cannot check it: an issuer does not say whose account a number is on.
+Which card, the owner's rule of 2026-12-06: only one from a separate account made for Opal alone, a virtual card for preference, and never a card of the owner's personal account. The form says so above its fields. In setup, the same rule (`CARD_RULE`) is behind the card row’s information button, shown on hover, focus or tap ([48-onboarding.md](48-onboarding.md); the owner, 2026-12-15, E16). Opal cannot check it: an issuer does not say whose account a number is on.
 
 ## The cards
 

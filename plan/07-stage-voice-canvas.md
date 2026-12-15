@@ -37,6 +37,8 @@ GPT-Live is built around delegation. The voice does not do the work. It converse
 | Drawer | A fast model behind GPT-Live's delegation | About a second | Calls the page tools: cards, fills, navigation. Hands every need to the thinker |
 | Thinker | The assistant's agent run | Minutes | Builds, researches, changes the definition |
 
+The thinker handoff uses Luna Instant to choose its model and effort ([59-model-routing.md](59-model-routing.md)). GPT-Live keeps speaking while the backend routes the task (E10).
+
 A need is met by building, not by advice. When the user says something they want to do, track, plan, remember or get better at, the voice says it is under way and the drawer hands it to the thinker, which plans it, asks once and builds it. Nobody has to say the word "build". Help that should keep happening becomes a new assistant. A note card is a fact the user asked for, never a plan or a list of tips.
 
 What is on screen is for the voice to know, not to say. A change on screen or of the pointer sends the voice nothing: the page keeps the newest state and sends it with the user's next turn. Every silent context update is also marked as not to be answered. The voice never describes the screen and never explains how to use the app unless asked.

@@ -11,7 +11,7 @@ import { KEYS, MODELS, WORDS } from "./StepModel.tsx";
 import { VOICES } from "./StepVoice.tsx";
 
 /** One bullet: its sign, its sentence, why and what to take care over, what its button says, whether a voice is heard while it is done, and what Opal acts out when it is. */
-type Line = { glyph: GlyphName; text: string; why?: string; warn?: string; action: string; voice?: boolean; show?: Act };
+type Line = { glyph: GlyphName; text: string; why?: string; warn?: string; info?: { label: string; text: string }; action: string; voice?: boolean; show?: Act };
 type Staged = { cards: readonly Option<string>[]; lines: (card: string) => readonly Line[] };
 
 const MIC: Line = { glyph: "mic", text: "Allow the microphone.", action: "Allow" };
@@ -34,7 +34,7 @@ const STEPS: readonly Staged[] = [
   },
   {
     cards: [],
-    lines: () => [{ ...LINKS.cloud, action: "Set up", show: SHOWS.cloud }, { ...LINKS.chat, action: "Open", show: SHOWS.chat }, { ...LINKS.apps, action: "Open", show: SHOWS.apps }, { ...LINKS.card, action: "Open", show: SHOWS.card }],
+    lines: () => [{ ...LINKS.cloud, action: "Sign in", show: SHOWS.cloud }, { ...LINKS.chat, action: "Open", show: SHOWS.chat }, { ...LINKS.apps, action: "Open", show: SHOWS.apps }, { ...LINKS.card, action: "Open", show: SHOWS.card }],
   },
 ];
 
@@ -69,7 +69,7 @@ function Lines({ lines, report, level, show }: { lines: readonly Line[] } & Scen
   return (
     <ul className="onb-bullets">
       {lines.map((line, i) => (
-        <Bullet key={line.text} glyph={line.glyph} state={i < done ? "done" : i === done ? "active" : "idle"} text={line.text} why={line.why} warn={line.warn}
+        <Bullet key={line.text} glyph={line.glyph} state={i < done ? "done" : i === done ? "active" : "idle"} text={line.text} why={line.why} warn={line.warn} info={line.info}
           busy={busy && i === done} action={i === done ? line.action : null} onAction={() => press(line)} />
       ))}
     </ul>

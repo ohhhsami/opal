@@ -17,7 +17,7 @@ export const networkOf = (keys: Pick<Keys, "networkUrl" | "cloudUrl">, shared: s
   (keys.networkUrl || shared || keys.cloudUrl)?.replace(/\/$/, "") || null;
 
 export class Network {
-  private readonly s: Services;
+  private readonly s: Pick<Services, "keys">;
   private readonly fetcher: typeof fetch;
   /** A link the owner is in the middle of: the code in the address they opened, and the secret only Egg holds. */
   private pending: { code: string; secret: string; at: number } | null = null;
@@ -25,7 +25,7 @@ export class Network {
   verify = verifyCandidate;
   readonly snap: ((url: string) => Promise<Buffer>) | null;
 
-  constructor(s: Services, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
+  constructor(s: Pick<Services, "keys">, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
     this.s = s;
     this.fetcher = fetcher ?? fetch;
     this.snap = take ?? (fetcher ? null : snap);

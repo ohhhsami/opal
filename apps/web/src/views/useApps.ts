@@ -5,6 +5,7 @@ import { SOURCE_INFO, type CatalogEntry, type ConnectionAdded, type ConnectionSh
 import { useEffect, useRef, useState } from "react";
 import { del, get, post, put } from "../api.ts";
 import { toast } from "../state.ts";
+import { PERSONAL_APPS } from "./personal-apps.ts";
 import { connectApp } from "./RoutineApp.tsx";
 
 export type Status = { cloud: boolean; own: boolean; sources: SourceState[] };
@@ -22,7 +23,7 @@ export function useApps() {
   const [status, setStatus] = useState<Status | null>(null);
   const [own, setOwn] = useState<Connections | null>(null);
   const [logins, setLogins] = useState<LoginsView | null>(null);
-  const [composioApps, setComposioApps] = useState<SourceApp[]>([]);
+  const [composioApps, setComposioApps] = useState<SourceApp[] | null>(null);
   const [busy, setBusy] = useState("");
   const [waiting, setWaiting] = useState(0);
   const look = useRef<() => void>(() => undefined);
@@ -36,7 +37,7 @@ export function useApps() {
   useEffect(() => look.current(), []);
   useEffect(() => {
     if (keyed) void get<{ apps: SourceApp[] }>(`/api/sources/${SOURCE}/signed-in`).then((r) => setComposioApps(r.apps), () => undefined);
-    else setComposioApps([]);
+    else setComposioApps(null);
   }, [keyed, waiting, status]);
   // A sign-in in another tab, or Opal's Chrome open on a site: looked at again until it lands.
   useEffect(() => {
@@ -59,7 +60,7 @@ export function useApps() {
   const connectComposio = (app: string) => work(`composio:${app}`, () => connectApp(SOURCE, app).then(() => setWaiting(Date.now())));
   const putKey = (entry: CatalogEntry | "composio", fields: Record<string, string>, done: () => void) =>
     entry === "composio"
-      ? work("form", () => post<Status>(`/api/sources/${SOURCE}`, { fields }).then((s) => { setStatus(s); done(); }), "Connected")
+      ? work("form", () => post<Status>(`/api/sources/${SOURCE}`, { fields }).then((s) => { setStatus(s); done(); }), "Composio connected")
       : work("form", () => put(`/api/connections/${entry.slug}`, { fields }).then(done), "Connected");
   const removeComposio = (done: () => void) => work("remove:composio", () => del<Status>(`/api/sources/${SOURCE}`).then((s) => { setStatus(s); done(); }), "Removed");
   const remove = (item: Item, done: () => void) => item.remove && work(`remove:${item.key}`, () => item.remove!().then(done), "Removed");
@@ -72,14 +73,15 @@ export function useApps() {
       remove: () => del("/api/connections/" + c.slug),
       renew: c.how === "key" ? undefined : () => work(`renew:${c.slug}`, () => post<ConnectionAdded>("/api/connections", c.url ? { url: c.url } : { slug: c.slug }).then(added)),
     })),
-    ...composioApps.filter((a) => !own?.connections.some((c) => c.slug === a.app)).map((a): Item => ({ key: `composio:${a.app}`, id: a.app, name: a.name, how: INFO.name, icon: "layout-grid", again: false, logo: a.logo })),
+    ...(composioApps ?? []).filter((a) => !own?.connections.some((c) => c.slug === a.app)).map((a): Item => ({ key: `composio:${a.app}`, id: a.app, name: a.name, how: INFO.name, icon: "layout-grid", again: false, logo: a.logo })),
     ...(logins?.logins ?? []).map((l): Item => ({
-      key: `site:${l.site}`, id: l.site, name: l.site, how: "Website", icon: "globe", again: false,
+      key: `site:${l.site}`, id: l.site, name: PERSONAL_APPS.find((app) => app.site === l.site)?.name ?? l.site, how: "Website", icon: "globe", again: false,
       remove: () => del<LoginsView>(`/api/logins/${encodeURIComponent(l.site)}`), renew: () => signIn(l.site),
     })),
   ];
   return {
     status, logins, items, keyed, source, busy, waiting: !!waiting,
+    loaded: !!(status && own && logins) && (!keyed || composioApps !== null),
     cloud: !!status?.cloud,
     /** The owner's own cloud: websites signed in to need it. The catalog and Composio work on any cloud (plan/50-shared-reach.md). */
     own: !!status?.own,

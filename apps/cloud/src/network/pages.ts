@@ -5,11 +5,20 @@ import type { Account, Site } from "@egg/schema";
 const esc = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const inline = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
 
-const shell = (title: string, head: string, body: string): string =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/_egg/egg.css">${head}</head><body>${body}</body></html>`;
+const shell = (title: string, head: string, body: string, sheet = "egg.css"): string =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><link rel="stylesheet" href="/_egg/${sheet}">${head}</head><body>${body}</body></html>`;
 
 export function accountPage(account: Account | null): string {
-  return shell("Opal", "", `<main id="account" class="card"></main><script type="application/json" id="egg">${inline({ account })}</script><script type="module" src="/_egg/account.js"></script>`);
+  return shell("Opal Account", '<meta name="color-scheme" content="light dark"><link rel="icon" href="/_egg/opal.svg" type="image/svg+xml">', `
+    <main class="account-card" aria-labelledby="account-title">
+      <div class="account-studio" aria-hidden="true"><div class="account-orb"></div></div>
+      <div class="account-panel">
+        <div class="account-brand"><img src="/_egg/opal.svg" alt="" width="26" height="26">Opal</div>
+        <div id="account"></div>
+      </div>
+    </main>
+    <script type="application/json" id="egg">${inline({ account })}</script>
+    <script type="module" src="/_egg/account.js"></script>`, "account.css");
 }
 
 export function framePage(site: Site | null): string {

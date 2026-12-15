@@ -9,7 +9,7 @@ Decided by the owner on 2026-12-09: Composio is paid, so it stays as one option 
 | Way | For | What the owner does | Kept as |
 |---|---|---|---|
 | Opal's catalog | Apps with their own MCP server: Notion, Linear, Atlassian, Todoist and about 30 more. Free | Sign in on the app's own page, or paste the app's key | `connection:<slug>` |
-| Composio | Apps only it reaches (Google's), and events that start routines. Paid, optional | Adds the Composio key once, then signs in per app | `source:composio` |
+| Composio | Structured app actions and events that start routines. Paid, optional | Adds the Composio key once, then signs in per app | `source:composio` |
 | Website | Any site, in the helper's browser | Signs in in Opal's Chrome on the Mac | `login:<site>` |
 
 For all three:
@@ -43,7 +43,7 @@ Every run of a helper's computer has one MCP server named `apps`, at `http://egg
 
 - One file per listing in `apps/cloud/catalog/<slug>.json`: slug, name, category, the server's address, and how to sign in: `link` (the app's own sign-in page) or `key` (fields, each sent as a header, with where to get it). A test checks every file and that the index names each. Listings are part of a release.
 - Only servers on the internet with Streamable HTTP. Servers that run as a program on a computer are not listed (a helper's computer would then hold the key).
-- Google's servers are not listed: Google signs in only apps registered with it. Gmail, Calendar and Drive go through Composio or a website login.
+- Google's servers are not listed: Google signs in only apps registered with it. Gmail, Calendar and Drive use the website login by default. Composio remains available for structured actions and app events.
 - **Add by address.** A server not in the catalog: the owner types its `https://` address in Add. It is connected like a `link` listing, named by its host.
 
 ### Signing in to an app's MCP server
@@ -63,10 +63,10 @@ The worker is the OAuth client. Settings opens the sign-in page in the owner's b
 ## Settings, Apps
 
 - The row in Settings: how many apps and sites, or Sign in again when one needs it, and Open. Open shows the Apps page, full screen like the task board ([56-task-board.md](56-task-board.md)); the back arrow returns to Settings.
-- The page, top to bottom: Connected (each with how: signed in, key, address, Composio, website), then Opal's catalog by kind (Work, Notes, Code, Design, Sales, Money, Mail, Files), then Composio. One search at the top narrows all of it; a site typed there shows `Sign in on <site>`, an https address shows Connect. Anything new connected clears the search.
+- The page shows Connected, Personal, Opal's catalog by kind, and Composio. Personal shows browser sign-in for Gmail, Google Drive, Google Calendar and Amazon without a Composio key (the owner, 2026-12-15, E2, E16). These entries are visible before setup. A saved website login is used through `site_open` on a cloud helper's computer. One search narrows the page. A domain or website URL opens a website sign-in panel, and an HTTPS address also offers an MCP server connection. Anything new connected clears the search.
 - One app at a time up close on the side: a `link` listing has Connect, which opens its sign-in; a `key` listing has its fields and Get it; a connected one has Sign in again (not for a key) and Remove. A site opens Opal's Chrome, with a band at the top holding Save and Cancel ([47-logins.md](47-logins.md)).
 - Composio is a tile of its own: its key and Get it, or Remove once in. Its apps show only when searched for. Nothing pushes it.
-- With no cloud of one's own the catalog, addresses and Composio work on the shared worker, in the copy's own hub ([50-shared-reach.md](50-shared-reach.md), the owner, 2026-12-09). Website logins do not: they open in a helper's cloud browser. The search then says "App or address" and finds no site.
+- With no cloud of one's own the catalog, addresses and Composio work on the shared worker, in the copy's own hub ([50-shared-reach.md](50-shared-reach.md), the owner, 2026-12-09). Website sign-in requires the owner's own cloud. The search explains that any website can be entered and the website panel shows the requirement until the owner's cloud is ready. A saved login works where the site accepts the session in the helper's browser ([47-logins.md](47-logins.md)).
 - Setup's Connections step opens this same page ([48-onboarding.md](48-onboarding.md)), with no way back to Settings; its cross returns to the step, and lists a few of the catalog's apps under its bullet to connect from there.
 
 ## Not done

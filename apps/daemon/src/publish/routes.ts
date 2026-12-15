@@ -2,24 +2,28 @@
 import { SitePatch } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
+import type { App } from "../app.ts";
 import { NetworkError } from "./network.ts";
 import { change, everyone, mine, publish, shelf, unpublish, versionOf, visitUrl, worldUrl } from "./publish.ts";
 import { candidates } from "./sources.ts";
 
 const page = (title: string): string => `<!doctype html><meta charset="utf-8"><title>Opal</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:white;color:oklch(0.19 0.02 285);font:400 34px/1.1 "Instrument Serif",ui-serif,Georgia,serif}</style><p>${title}</p><script>setTimeout(() => window.close(), 1200)</script>`;
 
-export function publishRoutes(r: Router, s: () => Services): void {
+export function publishRoutes(r: Router, s: () => Services, app?: App): void {
+  const network = () => app?.network ?? s().network;
   const ask = <T,>(work: Promise<T>): Promise<T> => work.catch((e: Error) => { throw new HttpError(e instanceof NetworkError ? e.status : 400, e.message); });
 
-  r.get("/api/account", () => s().network.state());
-  r.post("/api/account/sign-in", () => ask(s().network.startLink()));
-  r.post("/api/account/sign-out", () => { s().network.forget(); return s().network.state(); });
+  r.get("/api/account", () => network().state());
+  r.post("/api/account/sign-in", () => ask(network().startLink()));
+  r.post("/api/account/sign-out", () => { network().forget(); app?.services?.reconfigure(); return network().state(); });
   // The owner's browser comes back here from the network's sign-in page. Nothing but the link this copy started is taken.
   r.get("/api/account/linked", async (c) => {
-    const html = await s().network.finishLink(c.query.get("code") ?? "", c.query.get("grant") ?? "").then(() => page("Linked. Back to Opal."), (e: Error) => page(e.message));
-    s().egg.stream.emit({ type: "notice", text: s().network.account ? `Signed in as ${s().network.account!.name}` : "Not signed in" });
+    const html = await network().finishLink(c.query.get("code") ?? "", c.query.get("grant") ?? "").then(() => page("Linked. Back to Opal."), (e: Error) => page(e.message));
+    const services = app ? app.services : s();
+    services?.reconfigure();
+    services?.egg.stream.emit({ type: "notice", text: network().account ? `Signed in as ${network().account!.name}` : "Not signed in" });
     // Signed in, helpers' computers on the shared cloud open: the keys go up and those that had one get it back.
-    if (s().network.account) void s().cloud.sync().catch(() => undefined);
+    if (network().account && services) void services.cloud.sync().catch(() => undefined);
     c.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
     c.res.end(html);
   });

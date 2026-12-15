@@ -6,7 +6,7 @@ What the assistant may do here alone, must ask about or may never do is its acce
 
 ## The network
 
-- **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. No worker address ships in the source. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
+- **The network is a worker.** It hosts accounts, published items, the public list and rooms ([09-cloud-halves.md](09-cloud-halves.md)). Opal uses the saved `networkUrl`, then the deployment’s `EGG_NETWORK_URL`, then the owner’s `cloudUrl`. Without any of these, Opal runs locally. The shared service address ships in Opal (`https://egg-cloud.samiadji-fr-0d7.workers.dev`); an empty `EGG_NETWORK_URL` disables it for isolated tests. A shared worker can provide chat apps, connections and helper computers ([50-shared-reach.md](50-shared-reach.md), E8).
 - **Nothing here touches a model sign-in.** An Opal account is not a Claude or OpenAI sign-in ([13-open-decisions.md](13-open-decisions.md) row 10 still stands).
 
 ## Accounts
@@ -17,7 +17,8 @@ What the assistant may do here alone, must ask about or may never do is its acce
 - **A session is a signed token** (HMAC: account, name, issued, expiry), checked by the worker with no lookup. A full one lasts 30 days: a visitor's browser holds it in a cookie scripts cannot read, Opal holds it in its keys file. Anything that changes something also checks the account has not ended its sessions since ("Sign out everywhere").
 - **A visiting token** lasts 12 hours and only opens things. It is what a page inside Opal is given, and the only kind taken from an address.
 - **One address may try ten new accounts and thirty sign-ins in ten minutes.**
-- **Where the owner signs in**: the Account row in Settings, under Connected. The same button is in Published and in the share sheet. It opens the network's page in a new tab, in the click itself so the browser allows it, where making an account and signing in are one step; if the tab is refused, the button becomes a link to it.
+- **Where the owner signs in**: the Account row in Settings, under Connected. The same button is in Published and in the share sheet. It opens the network's page in a new tab, in the click itself so the browser allows it. If the tab is refused, the button becomes a link to it.
+- **The browser account page** uses the studio's pearl, soft light and typography in the device's light or dark appearance (E14, E16). Sign in opens the passkey prompt. Create an account opens the name field and passkey setup. Linking shows the signed-in name beside one approval.
 - **Publishing needs an account.** Visiting does not.
 
 ## A published thing

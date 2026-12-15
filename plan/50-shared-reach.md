@@ -4,7 +4,7 @@ What this file decides: how a copy of Opal with no Cloudflare of its own still h
 
 ## The decision
 
-The shared features below require a network configured through `networkUrl` or `EGG_NETWORK_URL` ([34-publishing.md](34-publishing.md), E8).
+Opal ships the shared worker address; `networkUrl` or `EGG_NETWORK_URL` can override it ([34-publishing.md](34-publishing.md), E8).
 
 The owner, 2026-12-06: chat apps and apps work on the shared worker by default. The card, saved logins and helpers' cloud computers stay on the person's own Cloudflare. The owner, 2026-12-09: apps means Opal's own catalog too ([58-connections.md](58-connections.md)), not only Composio. The owner, 2026-12-09, later: every copy has helpers' cloud computers by default, with no Cloudflare account. The least sign-in is the one Opal account ([34-publishing.md](34-publishing.md)), a passkey, so strangers cannot start machines without limit (E8).
 
@@ -42,6 +42,8 @@ Channels (connect, pair, remove, the main channel, asks and answers), people and
 - No voice notes heard, no routines started by an app's events: both need a cloud of one's own.
 
 ## On the Mac
+
+Opal sign-in is an optional bullet in onboarding’s Connections step, alongside chat apps, apps and the card. It unlocks helpers’ computers and publishing, and a saved account marks the bullet done. Model and voice setup open without an Opal account. Account routes also work before a workspace exists. Cloudflare authorization belongs to the host’s deployment, never to this onboarding flow (E2, E8, E16).
 
 `Reach` (`apps/daemon/src/cloud/reach.ts`) is the one place that says where chat apps and apps live.
 
@@ -89,4 +91,6 @@ Proven 2026-12-06 with a stand-in for the network: the worker's rules on who may
 
 Proven 2026-12-09 the same way: a helper's routes with and without the session, two copies' helpers kept apart, the count of five (`copy.test.ts`); on the Mac, computers asked with the copy's key and the session (`reach.test.ts`).
 
-Not proven: the shared worker deployed with this, a real computer started for a copy, a real chat app paired or app signed in to through it, `leave` on a live object (its store wiped and made again in one call), the Mac-asleep line sent by a real platform.
+Verified 2026-12-15: the bundled endpoint answers `/account` (200). The account link before any workspace, the saved account after a new App, and sign-out pass against a stand-in worker. In headless Chrome, Model opens unsigned, Connections shows all four rows with the sign-in explanation, browser linking marks the account done, a reload keeps it checked, Skip continues, and no Cloudflare deployment is requested.
+
+Not proven: a real computer started for a copy, a real chat app paired or app signed in to through it, `leave` on a live object (its store wiped and made again in one call), the Mac-asleep line sent by a real platform.

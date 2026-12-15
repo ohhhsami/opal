@@ -317,8 +317,8 @@ export class Runs extends RunRegistry {
     const spent = (r: DriveResult): DriveUsage[] => (r.sessionTotals && r.session ? turnUsage(egg.db, r.session, r.usage ?? []) : r.usage ?? []);
     const modulesBefore = moduleSigs(egg.definition);
     // A quick turn thinks little, for speed; real thinking gets the agent's full thinking, no cap (the owner, 2026-11-30).
-    // The same tier picks a helper's model; Opal keeps its own (runs/model-pick.ts).
-    const chosen = typeof input.effort === "function" ? input.effort() : input.effort;
+    // The same tier picks Opal's and helpers' models unless fixed (runs/model-pick.ts).
+    const chosen = typeof input.effort === "function" ? await input.effort() : input.effort;
     let pick: Pick = local ? { agent: local.driver.name, model: local.model, tier: "high", from: null } : await pickModel(this.s, h, run.id, input.request, chosen, sessionKey, session);
     let moved = false;
     const effortOf = (t: Tier) => (t === "low" || t === "medium" ? t : "high" as const);
@@ -384,7 +384,7 @@ export class Runs extends RunRegistry {
           // The owner changed its model: the work moves there and goes on, its folder as it left it.
           a.retarget = false;
           const was = pick.model;
-          pick = await pickModel(this.s, h, run.id, input.request, pick.tier, sessionKey, session, true);
+          pick = await pickModel(this.s, h, run.id, input.request, pick.tier, sessionKey, session);
           const note = pick.model && pick.model !== was ? `The user moved you to ${modelLabel(pick.model)}. Your working folder is as you left it. Carry on with this work.` : "";
           if (pick.from) await moveMemory(pick, note);
           else prompt = [note || "Carry on with this work. Your working folder is as you left it.", session ? "" : opening].filter(Boolean).join("\n\n");

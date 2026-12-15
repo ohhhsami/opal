@@ -57,13 +57,15 @@ export function asksByWords(text: string): boolean {
 }
 
 /** How a turn is read: `effort` is read once when the run is ready, `asks` resolves to whether it is work for the owner. */
-export type TurnRead = { effort: () => Effort; asks: Promise<boolean> };
+export type TurnRead = { effort: () => Effort | Promise<Effort>; asks: Promise<boolean> };
 
-/** Reads a turn. A judge still working when the run is ready costs the user no time. */
+/** Starts classification during setup; selection waits for its bounded result before choosing a model. */
 export function readTurn(judge: Judge, text: string, said = ""): TurnRead {
   let effort = effortByWords(text);
   const words = asksByWords(text);
   const read = judged(judge, text, said).then((r) => { if (r) effort = r.tier; return r ? r.asks : null; });
-  const asks = Promise.race([read, new Promise<null>((r) => setTimeout(() => r(null), ASKS_MS).unref())]).then((yes) => yes ?? words);
-  return { effort: () => effort, asks };
+  let timer: ReturnType<typeof setTimeout>;
+  const ready = Promise.race([read, new Promise<null>((r) => { timer = setTimeout(() => r(null), ASKS_MS); timer.unref(); })]).finally(() => clearTimeout(timer));
+  const asks = ready.then((yes) => yes ?? words);
+  return { effort: () => ready.then(() => effort), asks };
 }

@@ -15,7 +15,11 @@ import { Services } from "./services.ts";
 import { setReplyParser } from "./speak.ts";
 import { computerStatus } from "./computer/here.ts";
 
+import { Network } from "./publish/network.ts";
+
 export class App {
+  /** Account linking works before the first workspace exists. */
+  readonly network = new Network({ get keys() { return loadKeys(); }, set keys(keys) { saveKeys(keys); } });
   services: Services | null = null;
   private driver?: AgentDriver;
   constructor(options: { driver?: AgentDriver } = {}) { this.driver = options.driver; }
@@ -79,7 +83,7 @@ export class App {
       cloudUpdate: this.cloudBuild.update === true,
       worldModel: settings.worldModel ?? null,
       models: settings.models,
-      // What Opal thinks with: the setting, else Opus (or Sol); with another agent, what it chose last time.
+      // The fixed model, or the one used most recently when Opal follows the work.
       thinker: chiefModel(driver.name, null, settings.models.thinker) ?? this.services?.spend.thinker() ?? null,
       ears: settings.ears ?? "live",
       speaks: speaksOf(settings),

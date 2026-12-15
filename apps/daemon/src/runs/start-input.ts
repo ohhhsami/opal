@@ -31,6 +31,6 @@ export type StartInput = {
    */
   make?: boolean;
   /** How hard the agent thinks. Unset is a build's middle amount. */
-  effort?: Effort | (() => Effort);
+  effort?: Effort | (() => Effort | Promise<Effort>);
   /** Whether a chat turn is work for the owner, decided while it runs (runs/effort.ts). Unset: it is. Talk is no request. */
   asks?: Promise<boolean> };

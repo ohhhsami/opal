@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { chiefModel, helperModel, modelFor, modelLabel, tierOf } from "../src/runs/models.ts";
 
 describe("which model a run thinks with", () => {
-  it("puts Opal on Opus, never the agent's own default", () => {
-    expect(chiefModel("claude", null, null)).toBe("claude-opus-5-5");
-    expect(chiefModel("codex", null, null)).toBe("gpt-6.2-sol");
+  it("lets Opal follow the work unless a model is fixed", () => {
+    expect(chiefModel("claude", null, null)).toBeNull();
+    expect(chiefModel("codex", null, null)).toBeNull();
     expect(chiefModel("claude", null, "medium")).toBe("claude-sonnet-5-5");
     expect(chiefModel("claude", "max", "medium")).toBe("claude-fable-5-2");
     expect(chiefModel("acp", null, null)).toBeNull();

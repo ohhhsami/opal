@@ -1,5 +1,6 @@
-// The sign-in page: a passkey, nothing typed but a name the first time. With ?code= it links a copy of Egg.
+// The sign-in page: a passkey, with a name the first time. With ?code= it links Opal on this computer.
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import "./appearance.ts";
 
 type Account = { id: string; name: string };
 const root = document.getElementById("account")!;
@@ -22,53 +23,97 @@ async function call<T>(path: string, body: unknown = {}): Promise<T> {
   return json;
 }
 
-function draw(note = "", linked = false): void {
-  const mark = el("div", { class: "mark", "aria-hidden": "true" });
-  const says = el("p", { class: "note", role: "status" }, note);
-  const act = (label: string, run: () => Promise<void>, quiet = false): HTMLButtonElement => {
-    const button = el("button", { class: quiet ? "quiet" : "go" }, label);
-    button.onclick = () => {
-      button.disabled = true;
-      run().catch((e: Error) => draw(e.name === "NotAllowedError" ? "" : e.message));
-    };
-    return button;
-  };
+function button(label: string, primary = false, type = "button"): HTMLButtonElement {
+  return el("button", { class: `account-button account-${primary ? "primary" : "secondary"}`, type }, label);
+}
 
-  if (!account) {
-    const name = el("input", { class: "name", placeholder: "Name", autocomplete: "username webauthn", autocapitalize: "none", spellcheck: "false", maxlength: "24", "aria-label": "Name" });
-    const create = act("Create account", async () => {
-      const options = await call<never>("/account/register/options", { name: name.value });
-      const response = await startRegistration({ optionsJSON: options });
-      account = (await call<{ account: Account }>("/account/register/verify", { response })).account;
-      await arrived();
+function draw(view: "sign-in" | "register" = "sign-in", focus = false): void {
+  const title = el("h1", { id: "account-title", tabindex: "-1" });
+  const actions = el("div", { class: "account-actions" });
+  const status = el("p", { class: "account-status", role: "status" });
+  const context = el("p", { class: "account-context" });
+  const busy = (active: boolean) => {
+    for (const control of actions.querySelectorAll("button, input")) control.toggleAttribute("disabled", active);
+  };
+  const perform = async (run: () => Promise<void>) => {
+    if (actions.querySelector(":disabled")) return;
+    status.textContent = "";
+    const focused = document.activeElement;
+    busy(true);
+    try {
+      await run();
+    } catch (e) {
+      status.textContent = e instanceof Error
+        ? e.name === "NotAllowedError" ? "" : e.message
+        : "Something went wrong";
+    } finally {
+      busy(false);
+      if (focused instanceof HTMLElement && actions.contains(focused) && document.activeElement === document.body) focused.focus();
+    }
+  };
+  const action = (label: string, run: () => Promise<void>, primary = false) => {
+    const control = button(label, primary);
+    control.onclick = () => void perform(run);
+    actions.append(control);
+  };
+  let target: HTMLElement = title;
+
+  if (account) {
+    title.textContent = code ? "Link this computer" : account.name;
+    if (code) {
+      context.textContent = `Signed in as ${account.name}`;
+      action("Link to Opal", async () => {
+        location.href = (await call<{ back: string }>("/account/link/approve", { code })).back;
+      }, true);
+    }
+    action("Sign out", async () => {
+      await call("/account/sign-out");
+      account = null;
+      draw("sign-in", true);
+    }, !code);
+    if (!code) action("Sign out everywhere", async () => {
+      await call("/account/sign-out", { everywhere: true });
+      account = null;
+      draw("sign-in", true);
     });
-    const signIn = act("Sign in", async () => {
-      const options = await call<never>("/account/login/options");
+  } else if (view === "register") {
+    title.textContent = "Create an account";
+    const form = el("form", { class: "account-form" });
+    const name = el("input", { id: "account-name", class: "account-name", autocomplete: "username", autocapitalize: "none", spellcheck: "false", maxlength: "24", required: "" });
+    const back = button("Back to sign in");
+    form.append(el("label", { for: name.id }, "Name"), name, button("Create passkey", true, "submit"));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      void perform(async () => {
+        const options = await call<Parameters<typeof startRegistration>[0]["optionsJSON"]>("/account/register/options", { name: name.value });
+        const response = await startRegistration({ optionsJSON: options });
+        account = (await call<{ account: Account }>("/account/register/verify", { response })).account;
+        arrived();
+      });
+    };
+    back.onclick = () => draw("sign-in", true);
+    actions.append(form, back);
+    target = name;
+  } else {
+    title.textContent = "Sign in to Opal";
+    action("Sign in with a passkey", async () => {
+      const options = await call<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("/account/login/options");
       const response = await startAuthentication({ optionsJSON: options });
       account = (await call<{ account: Account }>("/account/login/verify", { response })).account;
-      await arrived();
+      arrived();
     }, true);
-    name.onkeydown = (e) => { if (e.key === "Enter") create.click(); };
-    root.replaceChildren(mark, el("h1", {}, "Opal"), name, create, signIn, says);
-    return;
+    const create = button("Create an account");
+    create.onclick = () => draw("register", true);
+    actions.append(create);
   }
-
-  const who = el("h1", {}, account.name);
-  if (linked) return void root.replaceChildren(mark, who, el("p", { class: "note" }, "Linked. Back to Opal."));
-  const out = act("Sign out", async () => { await call("/account/sign-out"); account = null; draw(); }, true);
-  const outAll = act("Sign out everywhere", async () => { await call("/account/sign-out", { everywhere: true }); account = null; draw(); }, true);
-  if (code) {
-    // Saying yes sends the browser back to Egg on this computer, carrying what only Egg can use.
-    const link = act("Link Opal on this computer", async () => { location.href = (await call<{ back: string }>("/account/link/approve", { code })).back; });
-    return void root.replaceChildren(mark, who, link, out, says);
-  }
-  root.replaceChildren(mark, who, out, outAll, says);
+  root.replaceChildren(title, ...(context.textContent ? [context] : []), actions, status);
+  if (focus) target.focus();
 }
 
 /** Signed in: on to where the visitor was going, if that is on this address. */
-async function arrived(): Promise<void> {
+function arrived(): void {
   if (next && next.startsWith("/") && !next.startsWith("//")) location.href = next;
-  else draw();
+  else draw("sign-in", true);
 }
 
 draw();

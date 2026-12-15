@@ -37,15 +37,33 @@ const answer = async (s: Services, words: string) => {
 };
 
 describe("the model a run thinks with", () => {
-  it("keeps Opal on Opus whatever the turn", async () => {
+  it("lets Opal choose a model from the turn", async () => {
     const { driver, s } = await open();
+    try {
+      await s.runs.start({ hatchling: "h_first", request: "Hi", origin: "chat", effort: "low" });
+      expect(driver.drives[0]).toMatchObject({ model: "claude-haiku-5-5", effort: "low" });
+    } finally { await s.stop(); }
+  });
+
+  it("honours a fixed Opal model while effort follows the task", async () => {
+    const { driver, s } = await open();
+    s.settings = { ...s.settings, models: { ...s.settings.models, thinker: "high" } };
     try {
       await s.runs.start({ hatchling: "h_first", request: "Hi", origin: "chat", effort: "low" });
       expect(driver.drives[0]).toMatchObject({ model: "claude-opus-5-5", effort: "low" });
     } finally { await s.stop(); }
   });
 
-  it("moves a helper's memory up once freely, by a summary, and never down", async () => {
+  it("uses the classifier for handed work rather than only the words", async () => {
+    const { driver, s } = await open();
+    s.judge = async () => [{ type: "choice", name: "turn", choice: "some", confidence: 0.9 }];
+    try {
+      await s.runs.start({ hatchling: "h_first", request: "Build it", origin: "schedule" });
+      expect(driver.drives[0]).toMatchObject({ model: "claude-sonnet-5-5", effort: "medium" });
+    } finally { await s.stop(); }
+  });
+
+  it("moves memory up and down with the task, preserving a summary", async () => {
     const { driver, s } = await open();
     try {
       await ask(s, "low");
@@ -55,26 +73,24 @@ describe("the model a run thinks with", () => {
         ["claude-haiku-5-5", null],
         // Summarised where it was made, then a new session on the next model with the summary.
         ["claude-haiku-5-5", "s1"], ["claude-opus-5-5", null],
-        ["claude-opus-5-5", "s3"],
+        ["claude-opus-5-5", "s3"], ["claude-haiku-5-5", null],
       ]);
       expect(driver.drives[1]).toMatchObject({ tools: 0, effort: "low" });
       expect(driver.drives[2]!.prompt).toContain("Notes 2.");
     } finally { await s.stop(); }
   });
 
-  it("asks before a second move, and before Fable", async () => {
+  it("moves automatically, and asks before Fable", async () => {
     const { driver, s } = await open();
     try {
       await ask(s, "low");
       await ask(s, "medium");
-      const stay = ask(s, "high");
-      await answer(s, "Stay on Sonnet 5.5");
-      await stay;
-      expect(driver.drives.at(-1)).toMatchObject({ model: "claude-sonnet-5-5", resume: "s3" });
+      await ask(s, "high");
+      expect(driver.drives.at(-1)).toMatchObject({ model: "claude-opus-5-5", resume: null });
       const fable = ask(s, "max");
       await answer(s, "Fable 5.2");
       await fable;
-      expect(driver.drives.slice(-2).map((d) => [d.model, d.resume])).toEqual([["claude-sonnet-5-5", "s4"], ["claude-fable-5-2", null]]);
+      expect(driver.drives.slice(-2).map((d) => [d.model, d.resume])).toEqual([["claude-opus-5-5", "s5"], ["claude-fable-5-2", null]]);
       const no = s.runs.start({ hatchling: "h_tidy", request: "Another app", origin: "schedule", memory: "fresh", effort: "max" });
       await answer(s, "Opus 5.5");
       await no;

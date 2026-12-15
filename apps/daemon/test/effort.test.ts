@@ -10,16 +10,16 @@ describe("how hard a turn is thought about", () => {
     expect(effortByWords("Build it")).toBe("high");
     expect(effortByWords("Okay, I just want to basically set up my own coffee shop and sell beans online")).toBe("high");
     expect(effortByWords("Okay so the numbers on the left are wrong, they should add the tax before the total")).toBe("medium");
-    expect(readTurn(async () => null, "male").effort()).toBe("low");
+    expect(await readTurn(async () => null, "male").effort()).toBe("low");
   });
   it("follows a judge that is sure, and the words when it is not", async () => {
     const sure = readTurn(judge("think", 0.9), "yes please", "Shall I build the coffee module?");
     const unsure = readTurn(judge("think", 0.3), "yes please");
-    expect(sure.effort()).toBe("low");
+
     await sure.asks;
-    expect(sure.effort()).toBe("high");
+    expect(await sure.effort()).toBe("high");
     await unsure.asks;
-    expect(unsure.effort()).toBe("low");
+    expect(await unsure.effort()).toBe("low");
   });
 });
 

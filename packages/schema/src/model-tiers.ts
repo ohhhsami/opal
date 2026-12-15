@@ -1,7 +1,5 @@
-// Which model a run thinks with (plan/05-agent-runtime.md, "Model choice"). The owner, 2026-12-04: Opal keeps one
-// model, Opus by default. A helper's follows the work: a clear instruction Haiku, some thinking Sonnet, real thinking
-// Opus, a complex application or website Fable, asked first. Codex the same, in OpenAI's names.
-// A setting is a tier word, so it keeps its meaning when the agent changes, or a model id, which is used as it is.
+// The task picks Opal's and helpers' model tier unless the owner fixes one (E2, E16).
+// A setting is a tier word or an exact model id.
 
 export type Tier = "low" | "medium" | "high" | "max";
 export const TIERS: readonly Tier[] = ["low", "medium", "high", "max"];
@@ -69,9 +67,9 @@ export function modelLabel(model: string): string {
   return model;
 }
 
-/** Opal's model: its own file, else the setting, else Opus (or Sol). Never the agent's own default. */
+/** Opal's fixed model, or null when it follows the work. */
 export function chiefModel(agent: string, own: string | null | undefined, setting: string | null | undefined): string | null {
-  return modelFor(agent, own) ?? modelFor(agent, setting) ?? modelFor(agent, "high");
+  return modelFor(agent, own) ?? modelFor(agent, setting);
 }
 
 /**

@@ -31,6 +31,7 @@ import { Pins } from "./pins.ts";
 import { Evolution } from "./evolution/evolution.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Bus } from "./hatchlings/bus.ts";
+import { LunaRouter } from "./runs/luna-router.ts";
 import { configuredJudge } from "./judges/provider.ts";
 import { type Judge } from "./judges/index.ts";
 import { AcpDriver } from "./runs/acp.ts";
@@ -192,6 +193,16 @@ export class Services {
     this.live = !options.fetcher;
   }
 
+  private readonly lunaRouter = new LunaRouter((u) => this.spend.add({ kind: "check", billed: "plan", ...u }));
+  /** Luna Instant routes subscription work; other judges keep their existing provider. */
+  readonly route: Judge = async (state, questions) => {
+    if (!this.driverProvided && !this.settings.byKey && this.settings.agent !== "fake") {
+      const answer = await this.lunaRouter.judge(state, questions);
+      if (answer) return answer;
+    }
+    return this.judge(state, questions);
+  };
+
   /** The judge is always paid for by a key, and looks after no module in particular. */
   private makeJudge(): Judge {
     return configuredJudge(this.keys, this.settings.models.judge, (u) => this.spend.add({ kind: "check", billed: "key", ...u }), this.fetcher);
@@ -224,6 +235,7 @@ export class Services {
 
   refreshDecisionApi(): void {
     this.keys = loadKeys();
+    this.lunaRouter.close();
     this.judge = this.makeJudge();
   }
 
@@ -294,7 +306,7 @@ export class Services {
     if (!(front && read)) say();
     // Whether the words are work, and how hard to think, are weighed while the words are placed, so they cost no extra wait.
     const last = read || this.lastReply(replyTo.thread);
-    const { effort, asks: judged } = readTurn(this.judge, request, last);
+    const { effort, asks: judged } = readTurn(this.route, request, last);
     // A goal is work whatever its words.
     const asks = goal ? undefined : judged;
     let d: Decision = { how: "stop" };
@@ -413,5 +425,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.lunaRouter.close(); this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

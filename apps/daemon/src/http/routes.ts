@@ -319,7 +319,7 @@ export function routes(r: Router, app: App): void {
   walletRoutes(r, s);
   loginRoutes(r, s);
   connectionRoutes(r, s);
-  publishRoutes(r, s);
+  publishRoutes(r, s, app);
   worldRoutes(r, s);
   creatureRoutes(r, s);
   characterRoutes(r, s);

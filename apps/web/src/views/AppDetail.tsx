@@ -3,12 +3,15 @@
 import { Icon } from "@egg/blocks";
 import type { CatalogEntry, Category, SourceApp } from "@egg/schema";
 import { useState, type ReactNode } from "react";
+import type { PersonalApp } from "./personal-apps.ts";
 import { INFO, type Apps, type Item } from "./useApps.ts";
 
 export type Picked =
   | { kind: "item"; item: Item }
   | { kind: "entry"; entry: CatalogEntry }
   | { kind: "composio-app"; app: SourceApp }
+  | { kind: "personal"; app: PersonalApp }
+  | { kind: "website"; site: string }
   | { kind: "composio" };
 
 export const CATEGORY: Record<Category, { label: string; icon: string; tone: string }> = {
@@ -76,6 +79,16 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     body = entry.kind === "key"
       ? form(entry, (entry.fields ?? []).map((f) => ({ id: f.id, label: f.label, secret: true })), entry.fields?.find((f) => f.hint)?.hint ?? "#")
       : <span className="apps-actions">{button("Connect", `catalog:${entry.slug}`, () => apps.connect(entry), "accent")}</span>;
+  } else if (picked.kind === "website" || picked.kind === "personal") {
+    const app = picked.kind === "personal" ? picked.app : null;
+    const site = picked.kind === "website" ? picked.site : picked.app.site;
+    head = { name: app?.name ?? site, how: "Website", icon: app?.icon ?? "globe", tone: app?.tone ?? "blue" };
+    body = apps.own ? (
+      <>
+        <p className="apps-empty">Sign in at {site} in Opal’s browser, then save the session.</p>
+        <span className="apps-actions">{button("Sign in", `site:${site}`, () => apps.signIn(site), "accent")}</span>
+      </>
+    ) : <p className="apps-empty">Website sign-in requires your own cloud.</p>;
   } else if (picked.kind === "composio-app") {
     const { app } = picked;
     head = { name: app.name, how: INFO.name, logo: app.logo, icon: "layout-grid", tone: "violet" };

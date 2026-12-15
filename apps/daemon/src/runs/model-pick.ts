@@ -1,11 +1,10 @@
 // This run's model, and moving a memory from one model to another (plan/05-agent-runtime.md, "Model choice").
 // A memory remembers the model it was made on. Moving it summarises it there and starts a new session on the next
-// model with the summary (the owner, 2026-12-04). The first move of a memory is free; a later move up is asked,
-// since each summary costs. Work never moves down by itself: it stays where it is. Fable or Astra is always asked.
+// model with the summary. Automatic work follows the tier in either direction. Fable or Astra is always asked.
 import type { Hatchling } from "@egg/schema";
 import type { Services } from "../services.ts";
 import type { DriveResult } from "./driver.ts";
-import { chiefModel, familyOf, helperModel, LADDER, modelFor, modelLabel, type Tier, TIERS, tierOf, vendorOf, VENDORS } from "./models.ts";
+import { familyOf, helperModel, LADDER, modelFor, modelLabel, type Tier, TIERS, vendorOf, VENDORS } from "./models.ts";
 import { tierOfWork } from "./effort.ts";
 
 /** How long a question about the model waits. Unanswered, the run goes on the safer way: Opus, or where it was. */
@@ -14,7 +13,6 @@ const ASK_MS = 5 * 60_000;
 /** `agent` is the brain that runs it: the one in Settings, or another vendor's when a limit sent the work there. */
 export type Pick = { model: string | null; tier: Tier; from: string | null; agent: string };
 
-const rank = (m: string | null | undefined) => { const t = tierOf(m); return t ? TIERS.indexOf(t) : -1; };
 
 async function yes(s: Services, run: string, by: string, question: string, go: string, stay: string): Promise<boolean> {
   s.runs.setStatus(run, "waiting");
@@ -27,22 +25,21 @@ async function yes(s: Services, run: string, by: string, question: string, go: s
  * Picks the model for this run. `tier` is the work's, when the turn was read; otherwise it is read now for a helper.
  * `from` is set when the memory moves: the model it was on, to be summarised there first.
  */
-export async function pickModel(s: Services, h: Hatchling, run: string, request: string, tier: Tier | undefined, memory: string, session: string | null, owner = false): Promise<Pick> {
+export async function pickModel(s: Services, h: Hatchling, run: string, request: string, tier: Tier | undefined, memory: string, session: string | null): Promise<Pick> {
   const was = session ? s.egg.db.meta(`model:${memory}`) ?? null : null;
-  const wanted = await want(s, h, run, request, tier, memory, session, was, owner);
+  const wanted = await want(s, h, run, request, tier);
   const pick = await standIn(s, wanted);
   return { ...pick, from: session && was && pick.model && was !== pick.model ? was : null };
 }
 
-async function want(s: Services, h: Hatchling, run: string, request: string, tier: Tier | undefined, memory: string, session: string | null, was: string | null, owner: boolean): Promise<Pick> {
+async function want(s: Services, h: Hatchling, run: string, request: string, tier: Tier | undefined): Promise<Pick> {
   const agent = s.driver.name;
   // A model runs on its own vendor's brain: Claude is never asked for one of Codex's.
   const move = (model: string | null, t: Tier): Pick => ({ model, tier: t, from: null, agent: agentOf(s, model) });
-  if (h.kind === "first") return move(chiefModel(agent, h.model, s.settings.models.thinker), tier ?? "high");
-  const fixed = helperModel(agent, h.model, s.settings.models.helper, "high");
+  const fixed = helperModel(agent, h.model, h.kind === "first" ? s.settings.models.thinker : s.settings.models.helper, "high");
   // A model the owner chose moves the memory without asking.
   if (fixed.fixed) return move(fixed.model, tier ?? "high");
-  let t = tier ?? await tierOfWork(s.judge, request);
+  let t = tier ?? await tierOfWork(s.route, request);
   let model = modelFor(agent, t);
   if (!model) return move(null, t);
   // Max held by a limit is not asked about: the work goes to the next best.
@@ -52,13 +49,6 @@ async function want(s: Services, h: Hatchling, run: string, request: string, tie
     if (!await yes(s, run, h.id, `${modelLabel(model)} for this?`, modelLabel(model), modelLabel(high))) { t = "high"; model = high; }
     else return move(model, t);
   }
-  if (!session || !was || was === model) return move(model, t);
-  // A memory made on another brain (Settings changed since, or a limit sent it there) comes to this one, unasked.
-  if (vendorOf(was) !== vendorOf(model)) return move(model, t);
-  // Down: the work stays on the stronger model, with no summary.
-  if (rank(model) <= rank(was) && !owner && !s.limits.until(was)) return move(was, t);
-  const moves = Number(s.egg.db.meta(`moves:${memory}`) ?? 0);
-  if (moves >= 1 && !owner && !s.limits.until(model) && !await yes(s, run, h.id, `Move to ${modelLabel(model)}? Memory gets summarised.`, `Move to ${modelLabel(model)}`, `Stay on ${modelLabel(was)}`)) return move(was, t);
   return move(model, t);
 }
 
