@@ -8,13 +8,13 @@ import { Engine } from "./engine/engine.ts";
 import { mountScene } from "./scene/mount.tsx";
 import type { ShellPath } from "./types.ts";
 
-type Props = { solarTint: number; covered?:boolean; path: ShellPath; drive: DriveProps; onFail: (error: unknown) => void; children: ReactNode };
+type Props = { solarTint: number; covered?:boolean; path: ShellPath; drive: DriveProps; onFirstBusReady?: ((ready: boolean) => void) | undefined; onFail: (error: unknown) => void; children: ReactNode };
 
 /**
  * The 3D paths. HTML-in-Canvas: panels are children of the one canvas and are drawn into the scene.
  * CSS 3D: panels sit in a layer over the canvas and follow the same camera with CSS transforms.
  */
-export default function SpatialRoom({ path, covered, solarTint, drive, onFail, children }: Props) {
+export default function SpatialRoom({ path, covered, solarTint, drive, onFirstBusReady, onFail, children }: Props) {
   const engine = useMemo(() => {
     const room = new Engine(path, prefersReducedMotion());
     room.arrivals.busReady = false;
@@ -26,9 +26,14 @@ export default function SpatialRoom({ path, covered, solarTint, drive, onFail, c
   useLayoutEffect(() => engine.setSolarTint(solarTint), [engine, solarTint]);
   const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
   useLayoutEffect(() => {
-    if (!snap.firstBus) return;
-    drive.onFirstBus?.(true);
-    return () => drive.onFirstBus?.(false);
+    onFirstBusReady?.(!!snap.firstBusReady || drive.reduced);
+  }, [snap.firstBusReady, drive.reduced, onFirstBusReady]);
+  const firstBusPlaying = useRef(false);
+  useLayoutEffect(() => {
+    const active = !!snap.firstBus;
+    if (firstBusPlaying.current === active) return;
+    firstBusPlaying.current = active;
+    drive.onFirstBus?.(active);
   }, [snap.firstBus, drive.onFirstBus]);
   const room = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);

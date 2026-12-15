@@ -106,7 +106,8 @@ describe("the first helper", () => {
     expect(e.arrivals.bus()).toBeNull();
     expect(e.arrivalOf("pip")?.grow).toBe(0);
     expect(e.snapshot.firstBus).toBeFalsy();
-    e.arrivals.firstBusReady = true;
+    e.markFirstBusReady();
+    expect(e.snapshot.firstBusReady).toBe(true);
     e.update(4016);
     expect(e.arrivals.firstBus()?.seconds).toBeCloseTo(0.016);
     expect(e.snapshot.firstBus).toBe(true);
@@ -124,17 +125,17 @@ describe("the first helper", () => {
     expect(e.snapshot.firstBus).toBe(false);
   });
 
-  it("gives navigation the camera immediately and does not resume the close-up", () => {
+  it("keeps the close-up through navigation", () => {
     const e = room();
     e.startMoment(arrival, 0);
     e.update(1000);
     e.navigate("page", "notes", 1000);
     e.update(1500);
-    expect(e.snapshot.firstBus).toBe(false);
+    expect(e.snapshot.firstBus).toBe(true);
     e.navigate("room", "room", 1500);
     e.update(2200);
     expect(e.arrivals.busy).toBe(true);
-    expect(e.camera.position.distanceTo(e.station.pos)).toBeLessThan(1e-6);
+    expect(e.camera.position.distanceTo(e.station.pos)).toBeGreaterThan(1);
   });
 
   it("leaves later rides wide and skips the whole ride with reduced motion", () => {

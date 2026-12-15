@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Moment, RoomObject } from "@egg/shell";
+import { useCanvasHeld } from "../stage/canvas-store.ts";
 import { setState, useStore } from "../state.ts";
 
 const subscribe = (changed: () => void) => {
@@ -24,6 +25,7 @@ export function firstRiders(objects: RoomObject[], arrivals: Moment[]): Moment[]
 export function useBus(workspace: string, objects: RoomObject[], speaking: boolean) {
   const arrivals = useStore(s => s.arrivals);
   const showing = useSyncExternalStore(subscribe, visible);
+  const drawing = useCanvasHeld();
   const key = `opal:first-bus:${workspace}`;
   const [waiting, setWaiting] = useState(() => {
     let saved = null;
@@ -31,6 +33,7 @@ export function useBus(workspace: string, objects: RoomObject[], speaking: boole
     return waitingForBus(saved, !objects.some(o => o.kind === "hatchling" && !o.orb));
   });
   const [ride, setRide] = useState<Moment[] | null>(null);
+  const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const started = useRef(false);
   const finish = useCallback(() => {
@@ -54,10 +57,10 @@ export function useBus(workspace: string, objects: RoomObject[], speaking: boole
   }, [waiting, ride, key]);
 
   useLayoutEffect(() => {
-    if (!waiting || started.current || (!ride && (!showing || speaking))) return;
+    if (!waiting || started.current || (!ride && (!ready || !showing || speaking || drawing))) return;
     const next = firstRiders(objects, arrivals).filter(rider => !ride?.some(item => item.object === rider.object));
     if (next.length) setRide([...(ride ?? []), ...next]);
-  }, [waiting, ride, showing, speaking, objects, arrivals]);
+  }, [waiting, ride, ready, showing, speaking, drawing, objects, arrivals]);
 
   const onArrival = (a: Moment, animates: boolean) => {
     if (a.firstBus && !animates) finish();
@@ -78,5 +81,6 @@ export function useBus(workspace: string, objects: RoomObject[], speaking: boole
     arrivals: ride ? [...ride, ...arrivals.filter(item => !ride.some(rider => rider.object === item.object))] : waiting ? [] : arrivals,
     onArrival,
     onFirstBus,
+    onFirstBusReady: setReady,
   };
 }

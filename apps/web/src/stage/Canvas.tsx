@@ -51,6 +51,18 @@ export function Canvas() {
   // Something that left the canvas is no longer picked.
   useEffect(() => { const there = new Set([...cards.map((x) => x.id), ...ink.map((k) => k.id), ...things.map((i) => i.id)]); if (picked.ids.some((id) => !there.has(id))) select(picked.ids.filter((id) => there.has(id))); }, [cards, ink, things]);
   useEffect(() => () => clearSelection(), []);
+  useEffect(() => {
+    const release = () => hold(false);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+      release();
+    };
+  }, []);
   const box = picked.ids.length ? selectionBox(picked.ids, ink, picked.live, things) : null;
   /** What kinds of thing are picked: it decides which handles the box has, and which keep proportions. */
   const kinds: Kind[] = picked.ids.map((id) => (isInk(id) ? "ink" : things.find((i) => i.id === id)?.kind ?? "card"));
@@ -140,8 +152,8 @@ export function Canvas() {
         const t = e.target as HTMLElement;
         const head = t.closest("[data-drag]");
         // Working inside a card counts as your hand on the canvas: the view is not moved out from under you.
-        hold(true);
         if (e.button !== 0 && e.button !== 1 && e.pointerType === "mouse") return;
+        hold(true);
         if (space.current || e.button === 1) {
           drag.current = { kind: "pan", x: e.clientX, y: e.clientY };
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

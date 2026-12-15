@@ -7,7 +7,7 @@ import { FIRST_BUS_GROUP, guestAt, type GuestFrame } from "./bus-guests.ts";
 import type { Living } from "./living.ts";
 
 /** A visit on the clock: when it starts (seconds), and who steps off, in order. `off` counts those already let go. */
-type Running = Visit & { t0: number; who: (string | null)[]; off: number; shot: boolean; guestsBoarded?: boolean };
+type Running = Visit & { t0: number; who: (string | null)[]; off: number; guestsBoarded?: boolean };
 
 export class Arrivals {
   private visits: Running[] = [];
@@ -26,7 +26,7 @@ export class Arrivals {
   }
 
   get waitingForFirstCast(): boolean {
-    return !this.firstBusReady && !!this.visits[0]?.shot;
+    return !this.firstBusReady && !!this.visits[0]?.firstBus;
   }
 
   /**
@@ -43,7 +43,7 @@ export class Arrivals {
     } else {
       const route = place();
       const t0 = last ? Math.max(now, last.t0 + visitS(last.asks, last.firstBus)) : now;
-      this.visits.push({ key, ...route, asks: [0], t0, who: [object], off: 0, shot: !!route.firstBus });
+      this.visits.push({ key, ...route, asks: [0], t0, who: [object], off: 0 });
     }
   }
 
@@ -52,7 +52,7 @@ export class Arrivals {
   private advance(now: number): void {
     const maxStep = 0.1;
     const first = this.visits[0];
-    if (first && (this.waitingForAssets || first.shot)) {
+    if (first && (this.waitingForAssets || first.firstBus)) {
       const lost = this.waitingForAssets ? Math.max(0, now - first.t0) : Math.max(0, now - this.now - maxStep);
       for (const v of this.visits) v.t0 += lost;
     }
@@ -88,16 +88,11 @@ export class Arrivals {
     this.visits = this.visits.filter((v) => now - v.t0 < visitS(v.asks, v.firstBus));
   }
 
-  /** Only the first group gets a close-up. Travelling away gives the camera back for good. */
+  /** Only the first group gets a close-up. */
   firstBus() {
     const v = this.visits[0];
-    if (!v?.shot || this.waitingForAssets) return null;
+    if (!v?.firstBus || this.waitingForAssets) return null;
     return { visit: v, seconds: this.now - v.t0 };
-  }
-
-  leaveShot(): void {
-    const v = this.visits[0];
-    if (v) v.shot = false;
   }
 
   /** The bus that is here now, if one is. */

@@ -81,7 +81,7 @@ export function Arrival({ engine, mats, prepareCast, renderer }: { engine: Engin
     void prepare().catch(error => console.warn("Opal could not prepare the first arrival", error)).finally(() => {
       if (!signal.aborted) {
         engine.arrivals.busReady = true;
-        engine.arrivals.firstBusReady = true;
+        engine.markFirstBusReady();
       }
     });
     return () => {

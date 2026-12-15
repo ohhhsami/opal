@@ -50,7 +50,15 @@ export const useCanvas = (): CanvasState => useSyncExternalStore((l) => { listen
 export const canvas = () => state;
 export const setView = (w: number, h: number) => { view = { w, h }; };
 /** Your finger or mouse is down on the canvas: nothing moves it but you. */
-export const hold = (down: boolean) => { holding = down; if (down) touched = Date.now(); };
+const handListeners = new Set<() => void>();
+const watchHand = (listener: () => void) => { handListeners.add(listener); return () => handListeners.delete(listener); };
+export const useCanvasHeld = (): boolean => useSyncExternalStore(watchHand, () => holding);
+export const hold = (down: boolean) => {
+  if (down) touched = Date.now();
+  if (holding === down) return;
+  holding = down;
+  for (const listener of handListeners) listener();
+};
 
 const placed = (): PlacedCard[] => Object.entries(state.pos).filter(([id]) => state.size[id]).map(([id, p]) => ({ id, ...p, ...state.size[id]! }));
 const visible = () => ({ x: -state.pan.x / state.zoom, y: -state.pan.y / state.zoom, w: view.w / state.zoom, h: view.h / state.zoom });

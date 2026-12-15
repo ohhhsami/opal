@@ -27,7 +27,7 @@ import type { Station } from "./stations.ts";
  * `reach` is how far to either side the room's areas spread. `boards` are the lines dealt out to each board, and
  * `tip` the line pointed at, counted through all the boards in order, or -1. `tvs` are the TVs set out.
  */
-export type SceneSnapshot = Snapshot & { firstBus?: boolean; solarTint: number; panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
+export type SceneSnapshot = Snapshot & { firstBus?: boolean; firstBusReady?: boolean; solarTint: number; panels: PanelEntry[]; reach: number; tip: number; tables: Table[]; boards: BoardRow[][]; tvs: TvPlace[]; booths: BoothPlace[] };
 
 type RunningMoment = Moment & { t0: number; dur: number };
 
@@ -227,7 +227,6 @@ export class Engine implements ShellCore {
     if (first || this.reduced) dur = 0;
     if (this.reduced && !first) this.roomEl?.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration: DUR.fade, easing: "ease-out" });
     this.station = station;
-    if (level !== "room") this.arrivals.leaveShot();
     this.level = level;
     this.key = key;
     this.camT0 = now;
@@ -263,6 +262,11 @@ export class Engine implements ShellCore {
   }
 
   // ---- moments -------------------------------------------------------------------------------
+
+  markFirstBusReady(): void {
+    this.arrivals.firstBusReady = true;
+    this.emit({ firstBusReady: true });
+  }
 
   startMoment(m: Moment, now = performance.now()): void {
     if (this.reduced) return;

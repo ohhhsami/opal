@@ -49,7 +49,14 @@ export class ElementTexture {
 
   /** Call every frame. Returns true when the texture object was replaced. */
   sync(cssW: number, cssH: number, dpr: number): boolean {
-    const size = this.canvas.getElementImageDefaultSize?.(this.el);
+    let size: ReturnType<NonNullable<CanvasWithGeometry["getElementImageDefaultSize"]>> | undefined;
+    try {
+      size = this.canvas.getElementImageDefaultSize?.(this.el);
+    } catch (error) {
+      // Chromium drops the paint record when a panel is hidden or before its first paint.
+      if (error instanceof DOMException && error.name === "InvalidStateError") return false;
+      throw error;
+    }
     const usable = (n: number | undefined): n is number => typeof n === "number" && Number.isFinite(n) && n >= 1;
     // Before the canvas buffer has its real size the browser reports sizes in a stretched grid.
     // A panel is never larger than its own device pixels, so that is the ceiling.

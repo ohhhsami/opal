@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { FlatRoom } from "./FlatRoom.tsx";
 import { detectPath } from "./detect.ts";
@@ -41,6 +41,8 @@ export type RoomProps = {
   onArrival?: (arrival: Moment, animates: boolean) => void;
   /** The first ride keeps the front of the room clear until the camera is back. */
   onFirstBus?: (showing: boolean) => void;
+  /** The first cast and bus are ready to show. Flat and reduced-motion rooms can cut straight to the arrival. */
+  onFirstBusReady?: (ready: boolean) => void;
   children: ReactNode;
 };
 
@@ -61,6 +63,11 @@ export function Room(props: RoomProps) {
   const [drop, setDrop] = useState(0);
   const path: ShellPath = CHAIN[Math.min(CHAIN.length - 1, CHAIN.indexOf(wanted) + drop)]!;
   const reduced = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+  const onFirstBusReady = props.onFirstBusReady;
+  useLayoutEffect(() => {
+    if (path === "flat") onFirstBusReady?.(true);
+    return () => onFirstBusReady?.(false);
+  }, [path, onFirstBusReady]);
 
   const objectsKey = JSON.stringify(objects);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +89,10 @@ export function Room(props: RoomProps) {
         <FlatRoom drive={drive}>{props.children}</FlatRoom>
       ) : (
         <Suspense fallback={<div className="egg-room" data-dark={dark || undefined} />}>
-          <SpatialRoom key={path} path={path} solarTint={props.solarTint ?? 0} covered={props.covered} drive={drive} onFail={() => setDrop((d) => d + 1)}>
+          <SpatialRoom key={path} path={path} solarTint={props.solarTint ?? 0} covered={props.covered} drive={drive} onFirstBusReady={onFirstBusReady} onFail={(error) => {
+            console.warn("Opal is switching room renderers", error);
+            setDrop((d) => d + 1);
+          }}>
             {props.children}
           </SpatialRoom>
         </Suspense>

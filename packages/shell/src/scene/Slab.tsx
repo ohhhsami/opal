@@ -104,7 +104,7 @@ export function Slab({ entry, engine, handle, dark, accent }: Props) {
     face.pointerOn.value = mo.pointer;
     // If the browser never hands over a drawing of the element, step down to the CSS 3D path.
     // Counted in drawn frames, so time spent in a hidden tab is not held against it.
-    if (!face.source.ok && waited.current >= 0 && ++waited.current > 150) {
+    if (!face.source.ok && m.visible && entry.props.slot !== "hidden" && waited.current >= 0 && ++waited.current > 150) {
       waited.current = -1;
       handle.fail(face.source.error ?? new Error("HTML-in-Canvas drew nothing"));
     }
