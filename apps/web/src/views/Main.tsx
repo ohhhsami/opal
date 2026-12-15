@@ -10,12 +10,14 @@ import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import type { Status } from "../App.tsx";
 import { toggleHands } from "../hands.ts";
-import { go, talkTo, toast, useStore } from "../state.ts";
+import { go, setState, talkTo, toast, useStore } from "../state.ts";
 import { CanvasPanel, TalkDock } from "../stage/Stage.tsx";
 import { CanvasButton } from "../stage/CanvasButton.tsx";
 import { ShowingCard } from "../stage/ShowingCard.tsx";
 import { useShowing } from "../stage/showing.ts";
 import { listenForMicSpace } from "../stage/space-shortcut.ts";
+import { forgetRefusal } from "../stage/voice-fallback.ts";
+import { keepSpeechWarm } from "../stage/warm-voice.ts";
 import { screenChanged, useVoiceSpeaking } from "../stage/voice.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { studioAccent } from "./studio-colours.ts";
@@ -87,6 +89,12 @@ function neighbours(roots: TreeNode[], id: string, keep: (p: Page) => boolean = 
 }
 
 export function Main({ status, dark, solarTint, onStatus }: { status: Status; dark: boolean; solarTint: number; onStatus: (s: Status) => void }) {
+  const hear = status.models.hear ?? "", speak = status.models.speak ?? "", voice = status.speakVoice ?? status.speaks?.voice ?? "af_heart";
+  useEffect(() => keepSpeechWarm(hear, speak, voice), [hear, speak, voice]);
+  useEffect(() => {
+    forgetRefusal();
+    setState({ voice: status.ears === "local" || status.keys.voice });
+  }, [status.ears, status.keys.voice, status.keys.chatgpt, status.keys.openai]);
   const definition = useStore((s) => s.definition);
   const nav = useStore((s) => s.nav);
   const growth = useStore((s) => s.growth);

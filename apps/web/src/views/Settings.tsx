@@ -160,7 +160,7 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     hold("cloudAgent", agent, () => send({ settings: { cloudAgent: agent } }, bySignIn ? "Sign each helper in to ChatGPT" : "Saved").then(() => { if (bySignIn) setChatgpt(true); }));
   };
   // What hears you: the hosted voice, which also speaks, or ears on this computer, which only listen.
-  const hears = (ears: "live" | "local") => hold("ears", ears, () => send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || status.keys.voice, speaks: st.speaks ?? null }); voiceChanged(); }));
+  const hears = (ears: "live" | "local") => hold("ears", ears, () => send({ settings: { ears } }).then((st) => { setState({ ears, voice: ears === "local" || st.keys.voice, speaks: st.speaks ?? null }); voiceChanged(); }));
   const talks = (on: boolean) => hold("speaks", on ? "on" : "off", () => send({ settings: { speaks: on } }).then((st) => { setState({ speaks: on ? st.speaks ?? null : null }); voiceChanged(); }));
   const keyRow = (id: "openai" | "anthropic", label: string) => (
     <Link icon="key-round" label={label} state={status.keys[id] ? "Key saved" : "No key"} ok={status.keys[id] ? true : null} action={open === id ? undefined : status.keys[id] ? "Replace" : "Add key"} onAction={() => { setKey(""); setOpen(id); }}>

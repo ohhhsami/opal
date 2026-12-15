@@ -31,6 +31,7 @@ import { Pins } from "./pins.ts";
 import { Evolution } from "./evolution/evolution.ts";
 import { Scheduler } from "./hatchlings/scheduler.ts";
 import { Bus } from "./hatchlings/bus.ts";
+import { LivePreparation } from "./voice/session.ts";
 import { LunaRouter } from "./runs/luna-router.ts";
 import { configuredJudge } from "./judges/provider.ts";
 import { type Judge } from "./judges/index.ts";
@@ -193,6 +194,7 @@ export class Services {
     this.live = !options.fetcher;
   }
 
+  readonly livePreparation = new LivePreparation();
   private readonly lunaRouter = new LunaRouter((u) => this.spend.add({ kind: "check", billed: "plan", ...u }));
   /** Luna Instant routes subscription work; other judges keep their existing provider. */
   readonly route: Judge = async (state, questions) => {
@@ -434,5 +436,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.lunaRouter.close(); this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { this.livePreparation.stop(); this.lunaRouter.close(); this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

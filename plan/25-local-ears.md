@@ -15,6 +15,8 @@ Settings, General has one switch, Voice: GPT-Live or This Mac. This Mac needs no
 
 Everything else is the same: the pill at the foot of the window, mute, end, the chime when it starts to listen, your words shown as you say them, typing with "/".
 
+**Keep both models warm** (E9, E10). As soon as the studio opens, load Silero, the transcriber and Kokoro in parallel, even with GPT-Live selected or Speaks off. The workers practise on silence and a short sentence that is never played. Each session gets its own detector, microphone, reply queue and playback. The model workers stay loaded across End voice and mode changes. Retry a stopped worker in the background. Only the selected voice listens and only Speaks permits local replies aloud.
+
 Until it can hear, the loading veil is up ([07-stage-voice-canvas.md](07-stage-voice-canvas.md), Connecting). Its ring shows how much of the small words model has been fetched, the first time. The large model and the voice load behind it and are not waited for.
 
 ## A turn
@@ -100,7 +102,7 @@ The setting is `ears` in `settings.json`: `live` (the default) or `local`. `spea
 
 ## Kept models
 
-The models are not in Opal's code. The first start of the voice on this computer fetches them, and no start after it fetches anything (owner, 2026-12-03).
+The models are not in Opal's code. The studio fetches them in the background once and uses the kept files after that.
 
 - The daemon fetches each file once into its own folder: `~/.egg/models` in use, `.staging/models` in staging (one set for every staging workspace), or `EGG_MODELS_DIR`. The page asks the daemon, at `/api/models/<host>/<path>`, and never outside: `kept.ts` turns the libraries' addresses before they load.
 - Two hosts only: `huggingface.co` for models and voices, `cdn.jsdelivr.net` for the runtime's wasm. A path is letters, digits and `@._+-` between slashes. Only Opal's own page may ask: an ask a browser marks as coming from another site is refused.
@@ -108,7 +110,7 @@ The models are not in Opal's code. The first start of the voice on this computer
 - A fetch belongs to the daemon, so closing or reloading the page does not stop it. A fetch that was cut, or a daemon that stopped, goes on from the last byte kept. The page reads a file while it comes in, so the ring follows the fetch.
 - A file a model does not have is remembered as missing. A later start asks outside for nothing.
 - A file that changed outside while a part of it was kept is let go and fetched whole on the next start.
-- The first start fetches 154 MB before it hears (WebGPU), then 2.1 GB and 326 MB behind it.
+- The first WebGPU start fetches 154 MB for hearing and 326 MB for speaking in parallel. The larger 2.1 GB transcriber loads behind the small one.
 
 ## Numbers
 

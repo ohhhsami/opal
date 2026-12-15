@@ -4,9 +4,10 @@
 import { mannerLine } from "@egg/schema";
 import { personalityNow } from "../hatchlings/character.ts";
 import { HttpError } from "../http/router.ts";
-import { codexLive } from "../runs/codex-live.ts";
+import { canTryCodexLive, codexLive, liveAccount } from "../runs/codex-live.ts";
 import { bundledCodex } from "../runs/codex-sign-in.ts";
 import type { Services } from "../services.ts";
+import { VoiceStandby } from "./codex-thread.ts";
 import { startCodexVoice, type PageTool } from "./codex-voice.ts";
 
 /** Why OpenAI said no, in a few plain words. Its own sentence when there is one, never a block of JSON. */
@@ -26,19 +27,56 @@ type Options = { model?: string; drawerModel?: string; hatchlingName?: string; m
 type Voice = { buildSessionConfig: (o: Options) => unknown; voiceInstructions: (o: Options) => string; drawerInstructions: (jobs?: string) => string; PAGE_TOOLS: PageTool[] };
 export type VoiceSession = { sdp: string; sessionId: string; via?: "codex"; calls?: string };
 
-/** True when there is a way to talk live: an OpenAI key, or a ChatGPT sign-in that opens it. */
-export const liveVoiceOpen = async (s: Services): Promise<boolean> => !!s.keys.openai || await codexLive();
+const jobsOf = (s: Services) => "Helper jobs: " + Object.values(s.egg.definition.hatchlings).map(h => `${s.talks.name(h.id)} (${h.id}): ${h.job}`).join("\n");
+
+/** Start the access check and the empty Codex thread together, whichever voice is selected. */
+export class LivePreparation {
+  readonly threads = new VoiceStandby();
+  private timer?: ReturnType<typeof setInterval>;
+  private account?: AbortSignal;
+
+  sync(s: Services, chatgpt: boolean): void {
+    const command = chatgpt && !s.keys.openai ? bundledCodex() : null;
+    if (!command) return this.stop();
+    const account = liveAccount();
+    if (!this.timer) {
+      this.account = account;
+      account.addEventListener("abort", this.stop, { once: true });
+      // The sign-in terminal invalidates this account. Recheck the cached result and the spare
+      // without launching a new login-status process on every tick.
+      this.timer = setInterval(() => this.sync(s, true), 60_000);
+      this.timer.unref();
+    }
+    const check = codexLive(command);
+    void check.then(ok => { if (!ok && this.account === account) this.threads.clear(); });
+    if (!canTryCodexLive()) return;
+    void import("@egg/voice/node").then(voice => {
+      if (this.account !== account || !canTryCodexLive()) return;
+      this.threads.prepare({ command, cwd: s.egg.dir, drawer: voice.drawerInstructions(jobsOf(s)), tools: voice.PAGE_TOOLS });
+    }).catch(() => { /* retry on the next check or start */ });
+  }
+
+  stop = () => {
+    this.account?.removeEventListener("abort", this.stop);
+    this.account = undefined;
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.threads.clear();
+  };
+}
 
 export async function createVoiceSession(s: Services, sdp: string, resume: Turn[] = [], delegation: "responses" | "client" = "responses"): Promise<VoiceSession> {
+  const account = liveAccount();
   const command = s.keys.openai ? null : bundledCodex();
   if (!s.keys.openai && !(command && await codexLive(command))) throw new Error("Add an OpenAI key in settings to talk by voice");
   const voice = (await import("@egg/voice/node")) as Voice;
   const def = s.egg.definition;
   const first = def.hatchlings.h_first;
   const eggSummary = `Workspace "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Opal and helpers: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
-  const helperJobs = "Helper jobs: " + Object.values(def.hatchlings).map(h => `${s.talks.name(h.id)} (${h.id}): ${h.job}`).join("\n");
+  const helperJobs = jobsOf(s);
   const options: Options = { model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation };
-  if (!s.keys.openai) return startCodexVoice({ command: command!, sdp, prompt: voice.voiceInstructions(options), drawer: voice.drawerInstructions(helperJobs), tools: voice.PAGE_TOOLS, resume, cwd: s.egg.dir });
+  if (account.aborted && !s.keys.openai) throw new Error("ChatGPT sign-in changed");
+  if (!s.keys.openai) return startCodexVoice({ command: command!, sdp, prompt: voice.voiceInstructions(options), drawer: voice.drawerInstructions(helperJobs), tools: voice.PAGE_TOOLS, resume, cwd: s.egg.dir }, s.livePreparation.threads, account);
   const session = voice.buildSessionConfig(options);
   const res = await fetch("https://api.openai.com/v1/live/sessions", {
     method: "POST", headers: { authorization: `Bearer ${s.keys.openai}`, "content-type": "application/json" },

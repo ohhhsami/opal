@@ -5,9 +5,9 @@
 // answers through `codexVoicePoll`. Codex's own transcript rides along, in case the voice's events say none.
 import { randomUUID } from "node:crypto";
 import { HttpError } from "../http/router.ts";
-import { openCodexRpc, type CodexRpc } from "../runs/codex-rpc.ts";
-
-export type PageTool = { name: string; description: string; parameters: Record<string, unknown> };
+import type { CodexRpc } from "../runs/codex-rpc.ts";
+import { openDrawer, type Drawer, type VoiceStandby } from "./codex-thread.ts";
+export { dynamicTool, type PageTool } from "./codex-thread.ts";
 export type ToolCall = { id: string; name: string; args: unknown };
 export type ToolAnswer = { id: string; result?: unknown; error?: string };
 export type Heard = { type: "user" | "assistant"; delta: string };
@@ -26,9 +26,6 @@ const IDLE_MS = 60_000;
 const reply = (text: string, success: boolean): Reply => ({ contentItems: [{ type: "inputText", text }], success });
 const asText = (result: unknown): string => (result === undefined ? '{"ok":true}' : typeof result === "string" ? result : JSON.stringify(result));
 
-/** Codex's tool form for a page tool. */
-export const dynamicTool = (t: PageTool) => ({ type: "function" as const, name: t.name, description: t.description, inputSchema: t.parameters });
-
 /** Codex's transcript notice as a line of the voice's transcript, or null. */
 export function heardOf(params: unknown): Heard | null {
   const p = params as { delta?: unknown; role?: unknown } | null;
@@ -36,10 +33,10 @@ export function heardOf(params: unknown): Heard | null {
   return { type: p.role === "user" ? "user" : "assistant", delta: p.delta };
 }
 
-export async function startCodexVoice(o: { command: string[]; sdp: string; prompt: string; drawer: string; tools: PageTool[]; resume: { role: "user" | "assistant"; text: string }[]; cwd: string }): Promise<{ sdp: string; sessionId: string; via: "codex"; calls: string }> {
-  const rpc = await openCodexRpc(o.command).catch(() => { throw new HttpError(502, "Codex did not start"); });
+export async function startCodexVoice(o: Drawer & { sdp: string; prompt: string; resume: { role: "user" | "assistant"; text: string }[] }, standby?: VoiceStandby, account?: AbortSignal): Promise<{ sdp: string; sessionId: string; via: "codex"; calls: string }> {
+  const { rpc, threadId } = await (standby ? standby.take(o) : openDrawer(o));
+  if (account?.aborted) { rpc.close(); throw new HttpError(409, "ChatGPT sign-in changed"); }
   const id = randomUUID();
-  let threadId = "";
   const live: Live = { rpc, threadId, calls: [], heard: [], open: new Map(), wake: null, seen: Date.now(), closed: false, idle: setInterval(() => { if (Date.now() - live.seen > IDLE_MS) stopCodexVoice(id); }, 15_000) };
   const wake = (): void => { live.wake?.(); live.wake = null; };
   rpc.onRequest(async (method, params) => {
@@ -67,17 +64,13 @@ export async function startCodexVoice(o: { command: string[]; sdp: string; promp
   answer.catch(() => undefined);
   lives.set(id, live);
   try {
-    const { thread } = await rpc.request<{ thread: { id: string } }>("thread/start", {
-      ephemeral: true, cwd: o.cwd, sandbox: "read-only", approvalPolicy: "never",
-      developerInstructions: o.drawer, dynamicTools: o.tools.map(dynamicTool), config: { model_reasoning_effort: "low" },
-    });
-    threadId = live.threadId = thread.id;
     const initialItems = o.resume.filter((t) => t.text.trim()).slice(-128).map((t) => ({ role: t.role, text: t.text.trim() }));
-    await rpc.request("thread/realtime/start", {
+    const starting = rpc.request("thread/realtime/start", {
       threadId, outputModality: "audio", transport: { type: "webrtc", sdp: o.sdp }, version: "v3", prompt: o.prompt,
       includeStartupContext: false, voiceSessionId: id, ...(initialItems.length ? { initialItems } : {}),
     });
-    return { sdp: await answer, sessionId: id, via: "codex", calls: `/api/voice/codex/${id}` };
+    const [sdp] = await Promise.all([answer, starting]);
+    return { sdp, sessionId: id, via: "codex", calls: `/api/voice/codex/${id}` };
   } catch (e) {
     stopCodexVoice(id);
     throw e instanceof HttpError ? e : new HttpError(502, `Voice did not start: ${(e as Error).message}`);

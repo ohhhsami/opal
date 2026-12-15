@@ -28,11 +28,14 @@ export function realtimeAnswer(rpc: Pick<CodexRpc, "onNotice">, threadId: () => 
   });
 }
 
-async function ask(command: string[]): Promise<boolean> {
+async function ask(command: string[], signal: AbortSignal): Promise<boolean> {
   const rpc = await openCodexRpc(command).catch(() => null);
   if (!rpc) return false;
+  const stop = () => rpc.close();
+  const deadline = setTimeout(stop, 25_000);
+  signal.addEventListener("abort", stop, { once: true });
   try {
-    if (!readAccount(await rpc.request("account/read", { refreshToken: false }))) return false;
+    if (signal.aborted || !readAccount(await rpc.request("account/read", { refreshToken: false }))) return false;
     const { thread } = await rpc.request<{ thread: { id: string } }>("thread/start", { ephemeral: true, sandbox: "read-only", approvalPolicy: "never" });
     const answer = realtimeAnswer(rpc, () => thread.id);
     await rpc.request("thread/realtime/start", { threadId: thread.id, outputModality: "audio", transport: { type: "webrtc", sdp: liveProbeOffer() }, version: "v3", includeStartupContext: false, prompt: "Say nothing." });
@@ -42,18 +45,33 @@ async function ask(command: string[]): Promise<boolean> {
   } catch {
     return false;
   } finally {
+    clearTimeout(deadline);
+    signal.removeEventListener("abort", stop);
     rpc.close();
   }
 }
 
-let known: { at: number; value: Promise<boolean> } | null = null;
-let last = false;
-/** True when live voice opens on the ChatGPT sign-in, so no OpenAI key is needed to talk. */
+let known: { at: number; value: Promise<boolean>; answer?: boolean } | null = null;
+let account = new AbortController();
+export const liveAccount = () => account.signal;
+
+/** The check belongs to this sign-in. Even a late answer cannot grant access to the next one. */
 export function codexLive(command: string[] | null = bundledCodex()): Promise<boolean> {
   if (!command || (process.env.VITEST && !process.env.CODEX_HOME)) return Promise.resolve(false);
-  if (!known || Date.now() - known.at > KEPT_MS) known = { at: Date.now(), value: ask(command).then((yes) => (last = yes)) };
+  if (!known || Date.now() - known.at > KEPT_MS) {
+    const value = ask(command, account.signal).then(yes => {
+      if (known?.value !== value) return false;
+      known.answer = yes;
+      return yes;
+    });
+    known = { at: Date.now(), value };
+  }
   return known.value;
 }
-/** The last answer, without asking. False until there is one. */
-export const codexLiveNow = (): boolean => last;
-export const forgetCodexLive = (): void => { known = null; last = false; };
+/** A pending check lets the page try Live. The session route awaits the actual result. */
+export const canTryCodexLive = (): boolean => !!known && known.answer !== false;
+export function forgetCodexLive(): void {
+  known = null;
+  account.abort();
+  account = new AbortController();
+}

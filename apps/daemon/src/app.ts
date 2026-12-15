@@ -8,7 +8,7 @@ import { basename, join } from "node:path";
 import { eggDir, EGGS_HOME, eggExists, IN_USE, loadKeys, loadSettings, saveKeys, saveSettings, speaksOf, budgetOn } from "./config.ts";
 import { Egg } from "./egg.ts";
 import { codexSignIn } from "./runs/codex-sign-in.ts";
-import { codexLive, codexLiveNow } from "./runs/codex-live.ts";
+import { codexLive, canTryCodexLive } from "./runs/codex-live.ts";
 import { chiefModel } from "./runs/models.ts";
 import type { AgentDriver } from "./runs/driver.ts";
 import { Services } from "./services.ts";
@@ -65,7 +65,8 @@ export class App {
     const driver = this.services?.driver ?? this.driver ?? Services.driverFor(settings);
     const chatgpt = (await codexSignIn()) === "chatgpt";
     // Whether the ChatGPT sign-in opens live voice is asked in the background, and told once known.
-    if (chatgpt && !keys.openai) void codexLive();
+    if (this.services) this.services.livePreparation.sync(this.services, chatgpt);
+    else if (chatgpt && !keys.openai) void codexLive();
     return {
       egg: this.services?.egg.name ?? null,
       workspaceId: this.services?.egg.id,
@@ -75,7 +76,7 @@ export class App {
       onboarding: !!settings.onboarding,
       agent: { name: driver.name, ...(await driver.available()) },
       decision,
-      keys: { voice: !!keys.openai || (chatgpt && codexLiveNow()), judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt },
+      keys: { voice: !!keys.openai || (chatgpt && canTryCodexLive()), judge: decision.saved[decision.provider], cloud: !!(keys.cloudUrl && keys.cloudToken), openai: !!keys.openai, anthropic: !!keys.anthropic, claudeToken: !!keys.claudeToken, chatgpt },
       // What cloud hatchlings think with, and how setting the cloud up is going.
       // What a cloud hatchling will think with: the owner's choice, else a subscription before a key.
       cloudAgent: settings.cloudAgent ?? (keys.claudeToken || keys.anthropic ? "claude" : keys.openai ? "codex" : null),
@@ -87,7 +88,7 @@ export class App {
       // The fixed model, or the one used most recently when Opal follows the work.
       thinker: chiefModel(driver.name, null, settings.models.thinker) ?? this.services?.spend.thinker() ?? null,
       ears: settings.ears ?? "live",
-      speaks: speaksOf(settings),
+      speaks: speaksOf(settings), speakVoice: settings.speakVoice,
       budget: budgetOn(settings),
       heartbeat: settings.heartbeat !== false,
       polish: settings.polish !== false,

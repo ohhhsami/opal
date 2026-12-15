@@ -27,12 +27,10 @@ import { applyStructure, previewStructure, redoEntry, timeline, undoEntry } from
 import { countUse, signal } from "../stage.ts";
 import { voicePrice } from "../spend/prices.ts";
 import { serveKept } from "../models/serve.ts";
-import { voiceCue } from "../voice/cue.ts";
-import { heardLine, spokenTurn } from "../voice/turn.ts";
-import { voiceTopic } from "../voice/topic.ts";
-import { createVoiceSession } from "../voice/session.ts";
-import { codexVoicePoll, codexVoiceText, stopCodexVoice, type Said, type ToolAnswer } from "../voice/codex-voice.ts";
-import { codexLiveNow } from "../runs/codex-live.ts";
+import { voiceRoutes } from "../voice/routes.ts";
+import { spokenTurn } from "../voice/turn.ts";
+import { codexSignIn } from "../runs/codex-sign-in.ts";
+import { canTryCodexLive } from "../runs/codex-live.ts";
 import { isTier } from "../runs/models.ts";
 import { giveComputer, letGo, profileOf, removeRoutine, type RoutineInput, saveRoutine } from "../hatchlings/profile.ts";
 import { roomNow } from "../hatchlings/room.ts";
@@ -114,11 +112,17 @@ export function routes(r: Router, app: App): void {
 
   // Everything the app needs to draw itself, in one call. After this it follows the event stream.
   r.get("/api/snapshot", async () => {
+    // A window reconnecting after a daemon restart may ask for its snapshot before /api/status.
+    const sv = s();
+    if (!sv.keys.openai && !canTryCodexLive()) {
+      const signedIn = await codexSignIn();
+      if (sv === app.services) sv.livePreparation.sync(sv, signedIn === "chatgpt");
+    }
     const e = egg();
     return {
       definition: e.definition, commit: e.store.commit, problems: e.store.problems, records: allRecords(e.db), seq: e.stream.head,
       stage: { ...s().stage.snapshot(), talks: s().talks.list() }, proposals: s().proposals.list("waiting"), approvals: s().cloud.approvals, growth: s().growth.all(), running: s().runs.running(), work: s().runs.workNow(), requests: s().runs.requests.inView(),
-      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai || codexLiveNow(), ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
+      cloud: s().cloud.connected, voice: s().settings.ears === "local" || !!s().keys.openai || canTryCodexLive(), ears: s().settings.ears, hear: s().settings.models.hear, speaks: speaksOf(s().settings), pins: s().pins.list(), nudges: s().nudges.list(),
     };
   });
 
@@ -340,21 +344,7 @@ export function routes(r: Router, app: App): void {
     await egg().store.userEdit([{ path: `hatchlings/${h.id}.json`, content: serialise(model === "auto" ? rest : { ...rest, model }) }], `${s().talks.name(h.id)} thinks with ${model === "auto" ? "the work's model" : model}`);
     s().runs.retarget(h.id);
   });
-  r.post("/api/voice/cue", async c => {
-    const { text, previous } = await c.body();
-    if (typeof text !== "string") return { cue: null };
-    return { cue: await voiceCue(s().judge, text, typeof previous === "string" ? previous : "") };
-  });
-  r.post("/api/voice/topic", async c => {
-    const { from, text, previous } = await c.body<{ from: string; text: string; previous?: string }>();
-    return { target: await voiceTopic(egg().definition, s().judge, from, text, previous) };
-  });
-  r.post("/api/voice/heard/:id", c => heardLine(s(), c.params.id!));
-  r.post("/api/voice/session", async (c) => { const b = await c.body<{ sdp: string; resume?: { role: "user" | "assistant"; text: string }[]; delegation?: "responses" | "client" }>(); return createVoiceSession(s(), b.sdp, b.resume, b.delegation); });
-  // Live voice through Codex: the page runs the tools Codex calls, answers here, and waits for the next.
-  r.post("/api/voice/codex/:id", async (c) => { const b = await c.body<{ answers?: ToolAnswer[] }>().catch(() => ({} as { answers?: ToolAnswer[] })); return codexVoicePoll(c.params.id!, Array.isArray(b.answers) ? b.answers : []); });
-  r.post("/api/voice/codex/:id/text", async (c) => ({ ok: await codexVoiceText(c.params.id!, await c.body<Said>()).catch(() => false) }));
-  r.post("/api/voice/codex/:id/stop", (c) => { stopCodexVoice(c.params.id!); return { ok: true }; });
+  voiceRoutes(r, s);
 
   // What the egg has used. The voice and its drawer run in the page, so the page tells what they used: seconds
   // of voice, or the drawer's tokens. Both are paid for by the OpenAI key, or by the ChatGPT plan when the voice runs

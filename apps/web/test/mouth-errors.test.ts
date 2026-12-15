@@ -1,5 +1,6 @@
 import { voiceCueId } from "@egg/schema";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { closeSpeechModels, speechModel } from "../src/stage/speech-models.ts";
 import { openMouth } from "../src/stage/mouth.ts";
 
 vi.mock("@egg/voice", () => ({
@@ -38,7 +39,7 @@ beforeEach(() => {
     async close() {}
   });
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { closeSpeechModels(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it("reports delayed synthesis, then clears it when the reply starts playing", async () => {
   const warn = vi.fn(), started = vi.fn();
@@ -96,4 +97,26 @@ it("plays both receipts to their natural end before their answers, including aft
       }
     }
   } finally { mouth.close(); }
+});
+
+it("reuses warm synthesis after End voice without playing a late reply in the new session", async () => {
+  const warm = speechModel("speak", "model", "voice");
+  await warm.loaded;
+  const open = () => openMouth("model", "voice", vi.fn(), vi.fn(), new AbortController().signal);
+  const first = await open();
+  first.say("Old reply");
+  await vi.advanceTimersByTimeAsync(0);
+  const old = reply;
+  first.close();
+  const second = await open();
+  second.say("New reply");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(speechModel("speak", "model", "voice")).toBe(warm);
+  old({ audio: new Float32Array(20) });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(sources).toHaveLength(0);
+  reply({ audio: new Float32Array(20) });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(second.said()).toBe("New reply");
+  second.close();
 });
