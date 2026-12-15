@@ -1,12 +1,12 @@
-import { appConnectionFacts, savedVoiceCueText, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
+import { savedVoiceCueText, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { speaksOf } from "../config.ts";
 import type { Services } from "../services.ts";
 import { HttpError } from "../http/router.ts";
-import { appMark, appStatus } from "../cloud/app-access.ts";
+import { appRevision, appStatus } from "../cloud/app-access.ts";
 import { quickVoice } from "./quick.ts";
 
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string, who = "h_first", context?: string, heard?: string): Promise<{ line: VoiceLine | null }> {
+export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string, who = "h_first", context?: string, heard?: string): Promise<{ line: VoiceLine | null; revision?: number }> {
   if (!uuid.test(turn.id) || !text || typeof turn.thread !== "string") throw new HttpError(400, "Invalid spoken turn");
   if (turn.thread !== s.stage.thread) throw new HttpError(409, "Conversation changed");
   const db = s.egg.db;
@@ -25,9 +25,9 @@ export async function spokenTurn(s: Services, turn: LocalVoiceTurn, text: string
   const previous = played.length ? "Earlier fast replies the user heard in this conversation: " + JSON.stringify(played) : "";
   const thinkerContext = [context, previous].filter(Boolean).join("\n\n") || undefined;
   void s.turn(text, who, thinkerContext, heard, false, [], false, turn.id, undefined, savedVoiceCueText(turn.receipt) ? turn.receipt : undefined).catch(() => s.egg.stream.emit({ type: "notice", text: "Could not start the reply" }));
-  const line = await fast;
-  if (line) db.setMeta(key, JSON.stringify(line));
-  return { line };
+  const reply = await fast;
+  if (reply) db.setMeta(key, JSON.stringify(reply.line));
+  return reply ?? { line: null };
 }
 
 /** The candidate belongs in history only if audio actually started. */
@@ -54,16 +54,14 @@ export async function hostedTurn(s: Services, b: { task: string; screen?: string
     typeof b.screen === "string" && b.screen ? "Current UI labels and data:\n" + b.screen.slice(0, 6500) : "",
     b.refs?.length ? `The user is referring to: ${b.refs.join(", ")}` : "",
   ].filter(Boolean).join("\n");
-  const account = s.reach.setupMark;
-  const mark = appMark(s);
-  const apps = appStatus(s, b.task);
-  await s.turn(b.task, hatchling, context, undefined, true, [], b.goal === true);
+  const [apps] = await Promise.all([appStatus(s, b.task), s.turn(b.task, hatchling, context, undefined, true, [], b.goal === true)]);
+  const current = apps.revision === appRevision(s) ? apps : await appStatus(s, b.task);
   const turn = s.runs.currentTurn(thread);
   const operation = turn?.hosted && turn.words === b.task
     ? s.runs.running(hatchling).find(r => s.runs.replyTo(r.id) === turn)?.id : undefined;
   return {
     pending: true,
-    ...(account !== s.reach.setupMark ? appConnectionFacts([], [], "", false) : await (mark === appMark(s) ? apps : appStatus(s, b.task))),
+    ...current,
     operation: operation ?? null,
     instruction: "Stop silently. Apps confirms the listed connections. Others are unknown. The requested work is pending. The reply is delivered separately. Do not retry or announce progress.",
   };

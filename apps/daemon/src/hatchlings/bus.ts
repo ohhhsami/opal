@@ -4,6 +4,7 @@
 import { accessWithin, ACCESS_ROWS, charterOf, type Definition, fieldOf, Hatchling, type Proposal, routinesOf, scopeWithin, serialise } from "@egg/schema";
 import { budgetOn } from "../config.ts";
 import { computerLimit } from "../runs/setup-queue.ts";
+import { appProblem, type AppWork } from "../runs/app-handoff.ts";
 import type { Services } from "../services.ts";
 import { twinOf } from "./grow.ts";
 import { askedName, newName, type Rng, topicNames } from "./names.ts";
@@ -20,13 +21,15 @@ export class Bus {
    * Validates a proposed hatchling file and raises the arrival card. The bus names the newcomer itself, new each
    * time; a name in the file is kept only when it is in `said`, the owner's own words that asked for it.
    */
-  request(file: unknown, requester: Hatchling, run?: string, said?: string, topics: readonly string[] = []): Proposal {
+  request(file: unknown, requester: Hatchling, run?: string, said?: string, topics: readonly string[] = [], work: AppWork = {}): Proposal {
     const def = this.s.egg.definition;
     const parsed = Hatchling.safeParse(file);
     if (!parsed.success) throw new Error(`Not a valid helper file: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
     const h = parsed.data;
     if (def.hatchlings[h.id]) throw new Error(`${h.id} already exists`);
     if (h.kind === "first") throw new Error("A workspace has one Opal");
+    const problem = appProblem(h, work, this.s.cloud.connected);
+    if (problem) throw new Error(problem);
     if (!scopeWithin(h.scope, requester.scope) || h.scope.definition === true) throw new Error("Its scope is wider than yours. Narrow it");
     const wider = accessWithin(charterOf(h).levels, charterOf(requester).levels);
     if (wider.length) throw new Error(`Its access is freer than yours for ${wider.map((r) => ACCESS_ROWS[r].label.toLowerCase()).join(", ")}. Narrow it`);

@@ -1,19 +1,22 @@
 // The GPT-Live engine: the voice contract over WebRTC. Responses delegation by default, client delegation by callback.
+import type { AppStatus } from "@egg/schema";
 import type { ConnectOptions, VoiceEngine, VoiceSession, VoiceStatus } from "./contract.ts";
 import { codexRelay, type CodexRelay } from "./codex-relay.ts";
 import { drawerRunner, type DrawerRunner } from "./gpt-live-drawer.ts";
 import { openLink, type Link, type LinkDeps, type ServerEvent } from "./gpt-live-link.ts";
 import { watchLevels, type LevelWatch } from "./levels.ts";
+import { hasApps, liveApps, SILENT } from "./live-apps.ts";
 import { routeRemote } from "./tone.ts";
 import { turnLog, type Turn } from "./turns.ts";
 
-/** A task the voice handed over under client delegation. It carries no text: read the transcript. */
-/** Put in front of every silent context update. */
-export const SILENT = "(On screen now. For you to know. Do not say it or reply to it.)";
+export { SILENT };
 
+/** A task the voice handed over under client delegation. It carries no text: read the transcript. */
 export type ClientDelegation = { id: string; think(text: string): void; say(text: string): void; instruct(text: string): void };
 
 export type GptLiveOptions = ConnectOptions & {
+  /** Subscribe before the WebRTC offer, through reconnects, until close. */
+  watchApps?: (update: (apps: AppStatus) => void) => () => void;
   /** Saved turns to seed the first session with, oldest first. */
   resume?: Turn[];
   /** Send `tools` to the drawer with `session.update` once the session starts. Off: the daemon's set stands. */
@@ -117,16 +120,39 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     send(`session.${kind}.append`, { delegation_id: delegationId, content });
   };
 
-  // The drawer and the speaking model have distinct contexts. Give the speaking
-  // model the same Apps facts, also when the drawer runs through Codex (E9, E10).
+  // The speaker and drawer have distinct contexts. Update both silently (E9, E10).
+  const apps = liveApps();
+  function tellSpeaker(facts: string) {
+    const size = APPEND_MAX_CHARS - SILENT.length - 1;
+    for (let i = 0; i < facts.length; i += size) append("thinking", SILENT + " " + facts.slice(i, i + size));
+  }
+  function updateApps(status: AppStatus) {
+    // Codex receives both updates directly from the daemon's stream.
+    if (!link || relay) return;
+    const text = SILENT + " " + status.facts;
+    tellSpeaker(status.facts);
+    send("response.item.create", { item: { type: "message", role: "developer", content: [{ type: "input_text", text }] } });
+  }
+  const unwatch = options.watchApps?.(status => {
+    if (!closing && apps.accept(status)) updateApps(status);
+  });
   const runTool = async (name: string, args: unknown) => {
     const from = link;
     const result = await options.onToolCall(name, args);
-    if (from === link && !closing && (name === "app_status" || name === "ask_thinker" || name === "answer_handoff") &&
-        result && typeof result === "object" && "facts" in result && typeof result.facts === "string") {
-      append("thinking", SILENT + " " + result.facts);
+    if (from !== link || closing || !["app_status", "ask_thinker", "answer_handoff"].includes(name)) return result;
+    const latest = apps.latest();
+    if (!hasApps(result)) {
+      if (result && typeof result === "object" && "facts" in result && typeof result.facts === "string") {
+        if (latest) return { ...result, ...latest };
+        tellSpeaker(result.facts);
+      }
+      return result;
     }
-    return result;
+    const current = apps.result(result);
+    // The drawer gets this as its function output. Never append the older answer
+    // to the speaker after a remove or sign-in change.
+    if (!relay && current === result && result.facts !== latest?.facts) tellSpeaker(result.facts);
+    return current;
   };
 
   function teardown() {
@@ -141,7 +167,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     link?.shut();
     link = null;
   }
-  const finish = (reason: string) => setStatus("closed", { reason });
+  const finish = (reason: string) => { unwatch?.(); setStatus("closed", { reason }); };
 
   function onMessage(event: ServerEvent, from: Link, run: DrawerRunner) {
     if (from !== link) return;
@@ -209,6 +235,7 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     const run = drawerRunner({
       send: (type, body) => void sendOn(next, type, body),
       onToolCall: runTool,
+      currentResult: apps.result,
       onEvent: emit,
       allowed: options.tools?.map((t) => t.name),
     });
@@ -218,13 +245,16 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     if (next.via === "codex" && next.calls) {
       channelHeard = false;
       relay = codexRelay({
-        calls: next.calls, fetch: deps.fetch, sleep: deps.sleep, onToolCall: runTool, onEvent: emit, allowed: options.tools?.map((t) => t.name),
+        calls: next.calls, fetch: deps.fetch, sleep: deps.sleep, onToolCall: runTool, currentResult: apps.result, onEvent: emit, allowed: options.tools?.map((t) => t.name),
         onHeard: (h) => { if (next !== link || channelHeard) return; turns.add(h.type, h.delta); emit({ type: h.type, delta: h.delta }); },
         onClosed: (reason) => dropped(next, reason),
       });
       const since = liveSince;
       planMeter = setInterval(() => options.onUsage?.({ seconds: (deps.now() - since) / 1000, plan: true }), PLAN_METER_MS);
     }
+    if (next.apps) apps.accept(next.apps);
+    const latest = apps.latest();
+    if (latest && latest.revision > (next.apps?.revision ?? -1)) updateApps(latest);
     for (const track of next.mic.getTracks()) track.enabled = !muted;
     if (muted && !relay) send("session.input_audio.mute");
     if (deps.AudioContext) {

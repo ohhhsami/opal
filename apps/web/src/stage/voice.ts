@@ -18,6 +18,7 @@ import { type Mouth, openMouth } from "./mouth.ts";
 import { voiceSnapshot } from "./voice-snapshot.ts";
 import { turnScreen } from "./screen.ts";
 import { hostedHandoff } from "./hosted-handoff.ts";
+import { watchVoiceApps } from "./voice-apps.ts";
 import { leadOf, sayOut } from "./narration.ts";
 import { forgetRefusal, LIVE_NEEDS_KEY, liveRefused, refuse } from "./voice-fallback.ts";
 
@@ -30,7 +31,6 @@ let voice: Voice = { status: "off", muted: false, draft: { user: "", hatchling: 
 /** The voice went off by itself: the reason is said once, and stays on the line until the next start. */
 const fail = (why: string) => { const said = why.charAt(0).toUpperCase() + why.slice(1); set({ failed: said }); toast(said); };
 let session: VoiceSession | null = null;
-addEventListener("egg:apps", e => session?.pushContext((e as CustomEvent<string>).detail));
 /** The ears on this computer, when they are what hears the user. They speak nothing: turns go to the thinker. */
 let ears: { setMuted(muted: boolean): void; close(): Promise<void>; micLevel(): number; bands(into: Float32Array): void } | null = null;
 /** The voice the local ears answer with, when they speak. */
@@ -227,7 +227,7 @@ function submitLocal(text: string, who: string, heard?: string, receipt?: VoiceC
   const reply = startLocalReply(turn.id, mouth, () => { void post("/api/voice/heard/" + turn.id).catch(() => undefined); }, receipt);
   const note = MISHEARD + (receipt ? " The user already received this acknowledgment: " + VOICE_CUES[receipt].text : "") + " Answer directly. The fast voice may already have answered from the recent conversation. Skip acknowledgments, restatements and progress narration. Give the result when confirmed, or the question or problem that needs the owner. If you must correct a spoken fact, begin with Correction.";
   void ask(text, note, who, heard, undefined, undefined, turn, screen).then(r => {
-    if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null);
+    if (currentLocalReply() === turn.id && speaker() === who && getState().thread === turn.thread) reply.offer(r?.line ?? null, r?.revision);
   });
 }
 
@@ -359,6 +359,7 @@ export async function startVoice(): Promise<void> {
   if (handoff && speaker() === "h_first" && !getState().nav.talk) recent.unshift({ role: "assistant", text: "Earlier conversation (background only): " + handoff.summary });
   try {
     const opened = await connectGptLive({
+      watchApps: watchVoiceApps,
       sessionUrl: "/api/voice/session", tools: PAGE_TOOLS, onToolCall: (name, args) => mine === gen ? hosted.tool(name, args) : Promise.reject(new Error("Voice session ended")), resume: recent,
       onUsage: (u) => meter(u.seconds, !!u.plan),
       onBackendUsage: (u) => void post("/api/spend", { kind: "canvas", ...u, page: onPage() }).catch(() => undefined),

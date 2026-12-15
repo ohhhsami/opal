@@ -98,10 +98,11 @@ export function lastYes(sql: Sql, run: string, action: string): string | null {
  * owner said yes to the site for what they asked there, not for one run of it, so it holds whether or not the run
  * that asked lived to use it (plan/47-logins.md).
  */
-export function yesInScope(sql: Sql, scope: string, action: string, now: Date, forMs: number): string | null {
+export function yesInScope(sql: Sql, scope: string, action: string, connection: string, now: Date, forMs: number): string | null {
   return sql.exec<{ at: string }>(
     `SELECT a.at FROM approvals a JOIN runs r ON r.id = a.run
-     WHERE r.scope = ? AND a.action = ? AND a.status = 'once' AND a.at > ? ORDER BY a.at DESC LIMIT 1`,
-    scope, action.trim().slice(0, 80), new Date(now.getTime() - forMs).toISOString(),
+     JOIN meta m ON m.k = 'apps.approval.' || a.id
+     WHERE r.scope = ? AND a.action = ? AND m.v = ? AND a.status = 'once' AND a.at > ? ORDER BY a.at DESC LIMIT 1`,
+    scope, action.trim().slice(0, 80), JSON.stringify(connection), new Date(now.getTime() - forMs).toISOString(),
   )[0]?.at ?? null;
 }

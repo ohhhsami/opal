@@ -20,7 +20,7 @@ export class Sources {
 
   /** Does one as the owner's account. Whether Opal may is decided before this: its app tool. */
   run(action: string, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
-    return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args, ...(readApp ? { readApp, stamp } : {}) });
+    return this.call<SourceRan>("POST", `/actions/${encodeURIComponent(action)}`, { args, readApp, stamp });
   }
 }
 
@@ -32,9 +32,9 @@ export function sourceRoutes(r: Router, services: () => Services): void {
     return { actions: await call(services().sources.actions(app, c.query.get("q") ?? "")) };
   });
   r.post("/api/apps/run", async c => {
-    const b = await c.body<{ action?: unknown; args?: unknown }>();
+    const b = await c.body<{ action?: unknown; args?: unknown; stamp?: unknown }>();
     if (typeof b.action !== "string" || !CONNECTION_ACTION.test(b.action)) throw new HttpError(400, "Choose a catalog action");
     const args = b.args && typeof b.args === "object" && !Array.isArray(b.args) ? b.args as Record<string, unknown> : {};
-    return call(services().sources.run(b.action, args));
+    return call(services().sources.run(b.action, args, undefined, typeof b.stamp === "string" ? b.stamp : undefined));
   });
 }

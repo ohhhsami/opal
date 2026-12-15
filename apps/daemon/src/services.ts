@@ -1,9 +1,11 @@
+import { appsChanged, stopApps } from "./cloud/app-access.ts";
 import { viewReply } from "./personal/view-reply.ts";
 import { PersonalWorkspace } from "./personal/service.ts";
 // Everything that runs around one open egg, wired together.
 import { NightMemory } from "./memory/night.ts";
 import type { Bubble, BubbleAttachment, ChannelName, Hatchling, Proposal } from "@egg/schema";
 import { Errands } from "./cloud/errands.ts";
+import { refreshSetups } from "./runs/setup-offer.ts";
 import { setupReply } from "./runs/setup-reply.ts";
 import { reconcileHelperSetups } from "./runs/setup-queue.ts";
 import { InStep } from "./cloud/in-step.ts";
@@ -173,6 +175,10 @@ export class Services {
     this.board = new BoardLines(this);
     // A hatchling hatches the first time it does anything: says something, draws a card, starts a run.
     egg.stream.subscribe((ev) => {
+      // A save can come from a closing Chrome window or another Mac. Resume
+      // paused work even when neither Settings nor the conversation is open.
+      if (ev.type === "apps" && ev.status.sitesChecked && ev.status.catalogChecked)
+        void refreshSetups(this, true).catch(() => undefined);
       if (ev.type === "bubble" && ev.bubble.who === "user") this.evolution.interrupt();
       const id = ev.type === "bubble" ? (ev.bubble.who === "hatchling" ? ev.bubble.hatchling ?? "h_first" : null) : ev.type === "card" ? ev.card.by ?? "h_first" : ev.type === "run" && ev.event.type === "status" && ev.event.status === "running" ? ev.hatchling : null;
       if (id) this.hatch(id);
@@ -246,6 +252,7 @@ export class Services {
   accountChanged(): void {
     if (this.cloud.own) return;
     this.heartbeat.apps.clear();
+    appsChanged(this);
     this.cloud.clearApprovals();
     reconcileHelperSetups(this, true);
     void this.logins.finish(false).catch(() => undefined);
@@ -258,7 +265,7 @@ export class Services {
     this.settings = loadSettings();
     this.refreshDecisionApi();
     if (previous.networkAccount?.id !== this.keys.networkAccount?.id) this.accountChanged();
-    if (previousReach !== this.reach.mark) this.heartbeat.apps.clear();
+    if (previousReach !== this.reach.mark) { this.heartbeat.apps.clear(); appsChanged(this); }
     if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) {
       reconcileHelperSetups(this, true);
       // Chat apps and apps live somewhere else now (cloud/reach.ts). What the shared worker kept for this copy goes.
@@ -444,5 +451,5 @@ export class Services {
       try { step(); } catch (e) { console.error("Opal: a step of opening the workspace failed", e); }
     }
   }
-  async stop(): Promise<void> { this.livePreparation.stop(); this.lunaRouter.close(); this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
+  async stop(): Promise<void> { stopApps(this); this.livePreparation.stop(); this.lunaRouter.close(); this.runs.requests.stopGoalRetries(); await this.personal.stop(); this.lookBack.stop(); this.errands.stop(); this.inStep.stop(); this.working.stop(); this.scheduler.stop(); this.withdraw.stop(); this.phone.close(); await this.logins.stop(); await this.night.stop(); await this.evolution.stop(); await this.runs.shutdown(); await this.driver.close?.(); for (const d of this.brains.values()) await d.close?.().catch(() => undefined); }
 }

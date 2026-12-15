@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AppStatus } from "@egg/schema";
 import type { VoiceEvent } from "../src/contract.ts";
 import { connectGptLive, type ClientDelegation, type GptLiveDeps, type GptLiveOptions } from "../src/gpt-live.ts";
 import { PAGE_TOOLS } from "../src/tools.ts";
@@ -40,7 +41,7 @@ class FakeChannel extends Emitter {
   }
 }
 
-function world(options: { refuse?: boolean } = {}) {
+function world(options: { refuse?: boolean; apps?: AppStatus } = {}) {
   const steps: string[] = [];
   const peers: FakePeer[] = [];
   const posts: { url: string; method: string; body: { sdp: string; resume?: { role: string; text: string }[] } }[] = [];
@@ -89,7 +90,7 @@ function world(options: { refuse?: boolean } = {}) {
       steps.push("post");
       posts.push({ url, method: init.method, body: JSON.parse(init.body) });
       if (options.refuse) return { ok: false, status: 503, json: async () => ({}) };
-      return { ok: true, status: 201, json: async () => ({ sdp: "answer-sdp", sessionId: `live_${peers.length}` }) };
+      return { ok: true, status: 201, json: async () => ({ sdp: "answer-sdp", sessionId: `live_${peers.length}`, apps: options.apps }) };
     },
     playRemote: () => async (fadeMs) => { steps.push(fadeMs ? `fade ${fadeMs}` : "stop audio"); },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -114,6 +115,9 @@ function world(options: { refuse?: boolean } = {}) {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const first: AppStatus = { revision: 1, facts: "Gmail original sign-in.", connectedApps: ["Gmail"], sitesChecked: true, catalogChecked: true };
+const removed = { ...first, revision: 2, facts: "Gmail removed.", connectedApps: [] };
+const replacement = { ...first, revision: 3, facts: "Gmail replacement sign-in." };
 const call = (call_id: string, name: string, args: object, delegation_id = "del_1") => ({
   type: "response.event",
   delegation_id,
@@ -204,6 +208,61 @@ describe("GPT-Live engine", () => {
     w.channel().receive(completed());
     await settle();
     expect(w.channel().types().slice(3)).toEqual(["response.item.create", "response.create"]);
+  });
+
+  it("applies a newer Apps snapshot to both models before going live, including reconnect", async () => {
+    const w = world({ apps: first });
+    let publish!: (status: AppStatus) => void;
+    const unwatch = vi.fn();
+    const seen: Sent[][] = [];
+    const opening = w.connect({
+      watchApps: cb => { publish = cb; return unwatch; },
+      onEvent: event => { if (event.type === "status" && event.status === "live") seen.push([...w.channel().sent]); },
+    });
+    publish(removed);
+    const session = await opening;
+    expect(seen[0]).toMatchObject([
+      { type: "session.thinking.append", content: expect.stringContaining(removed.facts) },
+      { type: "response.item.create", item: { role: "developer", content: [{ text: expect.stringContaining(removed.facts) }] } },
+    ]);
+    w.channel().fire("close");
+    publish(replacement);
+    publish(first);
+    await settle();
+    await settle();
+    expect(seen[1]).toMatchObject([
+      { type: "session.thinking.append", content: expect.stringContaining(replacement.facts) },
+      { type: "response.item.create", item: { role: "developer", content: [{ text: expect.stringContaining(replacement.facts) }] } },
+    ]);
+    await session.close();
+    expect(unwatch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["app_status", "ask_thinker", "answer_handoff"])("rejects a late %s answer after removing and reconnecting Gmail", async name => {
+    const w = world({ apps: first });
+    let publish!: (status: AppStatus) => void;
+    const pending = Promise.withResolvers<unknown>();
+    const session = await w.connect({
+      watchApps: cb => { publish = cb; return () => {}; },
+      onToolCall: () => pending.promise,
+    });
+    w.channel().receive(call("check", name, {}));
+    w.channel().receive(completed());
+    publish(removed);
+    publish(replacement);
+    publish(removed);
+    const receipt = name === "app_status" ? {} : { pending: true, operation: "work" };
+    pending.resolve({ ...receipt, ...first });
+    await settle();
+    const sent = w.channel().sent;
+    expect(sent.filter(e => e.type === "session.thinking.append").map(e => e.content)).toEqual([
+      expect.stringContaining(removed.facts), expect.stringContaining(replacement.facts),
+    ]);
+    const output = sent.find(e => (e.item as { call_id?: string })?.call_id === "check")?.item as { output: string };
+    expect(JSON.parse(output.output)).toEqual({ ...receipt, ...replacement });
+    expect(w.channel().types().includes("response.create")).toBe(name === "app_status");
+    expect(JSON.stringify(sent)).not.toContain(first.facts);
+    await session.close();
   });
 
   it("resumes after a wait when the response never reports its end", async () => {

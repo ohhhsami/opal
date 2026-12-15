@@ -1,5 +1,6 @@
 // Changes waiting for the user. Risky results become proposals; a run never needs blanket permission.
 import { viewFit } from "../personal/view-fit.ts";
+import { checkBindings } from "../cloud/app-access.ts";
 import { range } from "../personal/time.ts";
 import { newId, onThisMac, type Proposal } from "@egg/schema";
 import { applyOps } from "../data/ops.ts";
@@ -8,6 +9,7 @@ import { applyGrow, applyMerge, type Growth } from "./grow.ts";
 import { asksOf, setAsking } from "./approvals.ts";
 import { widenScope } from "./keepers.ts";
 import type { Services } from "../services.ts";
+import type { AppWork } from "../runs/app-handoff.ts";
 import { signal } from "../stage.ts";
 
 /** A proposal once answered. `failed`: why it could not go in. */
@@ -43,10 +45,14 @@ export class Proposals {
 
   /** A newcomer the owner let in starts on the job it was asked in for, and the owner's request goes with it. */
   private firstJob(p: Proposal, file: unknown): void {
-    const job = p.payload as { task?: string; queue?: string; title?: string; request?: string | null; thread?: string | null };
+    const job = p.payload as AppWork & { task?: string; queue?: string; title?: string; request?: string | null; thread?: string | null; talk?: string | null };
     const id = (file as { id?: string }).id;
     if (!job.task || !id) return;
-    const step = this.s.steps.queue({ hatchling: id, request: job.task, queue: job.queue, origin: "chat", source: "approval", busy: "beside", here: true, title: job.title, goal: job.request ? this.s.runs.requests.get(job.request)?.goal : undefined, talk: job.thread ?? undefined,
+    // Earlier cards kept the talk in thread, and no value at all for the stage.
+    const talk = (job.talk === undefined ? job.thread : job.talk) ?? undefined;
+    const thread = (job.request && this.s.runs.requests.threadOf(job.request)) || job.thread || undefined;
+    const step = this.s.steps.queue({ hatchling: id, request: job.task, queue: job.queue, origin: "chat", source: "approval", busy: "beside", here: true, title: job.title, goal: job.request ? this.s.runs.requests.get(job.request)?.goal : undefined, talk, thread,
+      appTask: job.appTask, bindings: job.bindings, appChange: job.appChange,
       extra: `You were brought in to do this for the user. Do it fully, then say in a sentence or two what you did. Your words go to the user.` }, job.request ?? undefined, undefined, "arrival:" + p.id);
     void this.s.steps.dispatch(step)
       .catch((e: Error) => this.s.egg.stream.emit({ type: "notice", text: e.message.slice(0, 120) }));
@@ -184,7 +190,17 @@ export class Proposals {
           await applyStructure(egg, (p.payload as { action: unknown }).action, p.hatchling);
           break;
         case "bus": {
-          const file = (p.payload as { hatchling: unknown }).hatchling;
+          const { hatchling: file, bindings, request } = p.payload as AppWork & { hatchling: unknown; request?: string };
+          if (bindings?.length) {
+            const state = await checkBindings(this.s, bindings);
+            const parent = request && this.s.runs.requests.get(request);
+            if (request && (!parent || parent.run !== p.run || parent.status === "dropped")) throw new Error("The original request changed.");
+            if (state === "unavailable") return { ...p, failed: "Couldn’t check app access. Try again shortly." };
+            if (state === "changed") {
+              if (request) this.s.runs.requests.reopen(request, "Check app access before continuing");
+              throw new Error("Check app access before bringing in this helper.");
+            }
+          }
           // A card raised mid-build may name collections the build has not landed yet: it arrives once it has.
           if (p.run && this.s.runs.inFlight(p.run)) {
             void this.s.bus.arrive(file, !!(p.payload as { task?: string }).task, this.s.runs.ended(p.run)).then(() => this.firstJob(p, file)).catch((e: Error) => {

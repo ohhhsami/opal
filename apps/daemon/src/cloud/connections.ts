@@ -4,7 +4,7 @@
 import type { CatalogEntry, ConnectionAdded, ConnectionsState } from "@egg/schema";
 import { HttpError, type Router } from "../http/router.ts";
 import type { Services } from "../services.ts";
-import { appConnections, appStatus, appsChanged } from "./app-access.ts";
+import { appConnections, appStatus, appsChanged, appsView } from "./app-access.ts";
 import { said } from "./wallet.ts";
 
 /** `cloud`: there is a worker to keep them, the owner's own or the shared one. */
@@ -27,6 +27,7 @@ export function connectionRoutes(r: Router, services: () => Services): void {
     return s!;
   };
   r.get("/api/connections", () => view());
+  r.get("/api/apps/access", () => appsView(services()));
   r.get("/api/apps/status", c => appStatus(services(), (c.query.get("name") ?? "").slice(0, 100)));
   r.get("/api/connections/catalog", (c) => call<{ apps: CatalogEntry[] }>("GET", `/catalog?q=${encodeURIComponent((c.query.get("q") ?? "").slice(0, 60))}`));
   r.post("/api/connections", async (c) => {

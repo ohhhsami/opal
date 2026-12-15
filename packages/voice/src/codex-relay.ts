@@ -24,6 +24,7 @@ export function codexRelay(o: {
   fetch: LinkDeps["fetch"];
   sleep: (ms: number) => Promise<void>;
   onToolCall: ToolCallHandler;
+  currentResult?: (value: unknown) => unknown;
   onEvent: (event: VoiceEvent) => void;
   /** Tool names the page can run. Others are refused. */
   allowed?: string[];
@@ -57,6 +58,8 @@ export function codexRelay(o: {
       const answers = pending.splice(0);
       let polled: { calls?: Call[]; heard?: Heard[]; closed?: boolean };
       try {
+        // Another call in the batch or a failed poll can hold an old result.
+        if (o.currentResult) for (const a of answers) if ("result" in a) a.result = o.currentResult(a.result);
         const response = await post(o.calls, { answers });
         if (!response.ok) throw new Error(String(response.status));
         polled = (await response.json()) as typeof polled;

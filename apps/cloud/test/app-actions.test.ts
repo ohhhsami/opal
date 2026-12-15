@@ -2,25 +2,26 @@ import { describe, expect, it } from "vitest";
 import type { Approval, SourceAction } from "@egg/schema";
 import type { Core } from "../src/core.ts";
 import { APP_CALLS, appCall, type Ask } from "../src/inside-apps.ts";
+import { appUses } from "../src/run/app-access.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
 import { memoryDb, pip } from "./db.ts";
 
 /** A hatchling's object with a run going, its Hub replaced by the stand-in. */
-function object() {
+function object(ok = true) {
   const sql = memoryDb();
   startRun(sql, { id: "run_1", trigger: "manual", task: "Answer my mail", base_commit: null }, new Date());
   sql.exec(`UPDATE runs SET status = 'running' WHERE id = 'run_1'`);
   const ran: SourceAction[] = [];
   const actions: SourceAction[] = ["Send Email", "Fetch Emails", "Odd"].map(name => ({
     action: "mail." + name.toLowerCase().replace(" ", "_"), name, app: "mail", appName: "Mail",
-    reads: name === "Fetch Emails", args: [], does: "",
+    stamp: "v1", reads: name === "Fetch Emails", args: [], does: "",
   }));
   const hub = {
-    appsSignedIn: () => [{ app: "mail", name: "Mail", logo: null }],
+    appAccess: () => ({ connections: [{ slug: "mail", name: "Mail", how: "link", state: "on", at: "v1" }], logins: [] }),
     appActions: () => actions.slice(0, 2),
     appAction: (slug: string) => actions.find(a => a.action === slug),
-    appRun: (a: SourceAction) => { ran.push(a); return { ok: true, data: "done" }; },
+    appRun: (a: SourceAction) => { ran.push(a); return { ok, data: ok ? "done" : "failed" }; },
   };
   const logged: string[] = [];
   const core = { identity: () => ({ hatchling: pip }), id: "h_mail", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
@@ -36,11 +37,35 @@ describe("a run acting in an app", () => {
     expect(first).toMatchObject({ ok: false, ask: { action: "Use Mail", status: "waiting" } });
     expect(o.cards[0]!.detail).toContain("is:unread");
     expect(o.ran).toHaveLength(0);
+    expect(appUses(o.sql, "run_1")).toEqual([]);
     decide(o.sql, o.cards[0]!.id, "once", new Date());
     expect(await o.call({ op: "run", action: "mail.fetch_emails", args: { query: "is:unread" }, approval: o.cards[0]!.id })).toMatchObject({ ok: true });
     expect(await o.call({ op: "run", action: "mail.fetch_emails", args: {} })).toMatchObject({ ok: true });
     expect(o.cards).toHaveLength(1);
     expect(o.ran).toHaveLength(2);
+    expect(appUses(o.sql, "run_1")).toEqual([{ kind: "direct", id: "mail", at: "v1" }]);
+  });
+
+  it("never counts failed reads, denied actions or discovery as use", async () => {
+    const o = object(false);
+    await o.call({ op: "list" });
+    await o.call({ op: "find", app: "mail" });
+    await o.call({ op: "run", action: "mail.fetch_emails" });
+    const id = o.cards[0]!.id;
+    decide(o.sql, id, "once", new Date());
+    expect(await o.call({ op: "run", action: "mail.fetch_emails", approval: id })).toEqual({ ok: false, error: "failed" });
+    expect(o.ran).toHaveLength(1);
+    expect(appUses(o.sql, "run_1")).toEqual([]);
+  });
+
+  it("refuses a different route or version before asking", async () => {
+    for (const appBindings of [[], [{ kind: "site", id: "mail", at: "v1" }], [{ kind: "direct", id: "mail", at: "old" }]]) {
+      const o = object();
+      o.sql.exec("INSERT INTO work_queue(id,run,trigger,payload) VALUES('one','run_1','conversation',?)", JSON.stringify({ appBindings }));
+      expect(await o.call({ op: "run", action: "mail.fetch_emails" })).toMatchObject({ error: expect.stringContaining("changed") });
+      expect(o.cards).toEqual([]);
+      expect(appUses(o.sql, "run_1")).toEqual([]);
+    }
   });
 
   it("asks before every change, shows the words, and spends each yes once", async () => {
@@ -89,7 +114,7 @@ describe("a run acting in an app", () => {
 
   it("lists and finds without asking, and refuses outside a run", async () => {
     const o = object();
-    expect(await o.call({ op: "list" })).toEqual({ ok: true, apps: [{ app: "mail", name: "Mail", logo: null }] });
+    expect(await o.call({ op: "list" })).toMatchObject({ ok: true, apps: [{ app: "mail", name: "Mail", at: "v1" }], sites: [], facts: expect.stringContaining("Mail is connected") });
     expect(await o.call({ op: "find", app: "mail", query: "send" })).toMatchObject({ ok: true, actions: [{ action: "mail.send_email" }, { action: "mail.fetch_emails" }] });
     expect(await o.call({ op: "run", action: "mail.unknown" })).toEqual({ ok: false, error: "No action mail.unknown. Find it first." });
     expect(o.cards).toHaveLength(0);

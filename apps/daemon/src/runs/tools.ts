@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { appStatus } from "../cloud/app-access.ts";
+import { appHandoff, appProblem, keepAppWork, type AppWork } from "./app-handoff.ts";
 import { designProblem } from "../data/design.ts";
 import { askPicture, type PictureAsk, pictureText } from "../data/picture-ask.ts";
 import { PICTURE_SHAPES, PICTURE_STYLES } from "../data/pictures.ts";
@@ -42,7 +43,7 @@ import { appTool } from "./app-tool.ts";
 import { helpersTool, INLINE_ROSTER, othersOf, roster } from "../hatchlings/roster.ts";
 
 /** `side` is set for a run beside the hatchling's own, `part` for one doing a part of a split turn, `make` for something made apart. */
-export type RunContext = { id: string; appTask?: boolean; pausedForSetup?: boolean; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
+export type RunContext = AppWork & { id: string; pausedForSetup?: boolean; checkCreature?: CheckCreature; memory?: string; hatchling: Hatchling; tree: string | null; cwd?: string; origin?: string; source?: ChatSource; thread?: string; here?: boolean; talk?: string; chain?: Chain; side?: boolean; part?: boolean; make?: boolean; builds?: boolean };
 
 /**
  * What something made apart (`makes.ts`) goes without: it hands nothing over, brings no one, talks to no one else, and
@@ -66,7 +67,7 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
   const name = (id: unknown) => egg.definition.collections[String(id)]?.name.toLowerCase() ?? "data";
 
   const results = resultTools(egg.dir, JSON.stringify([h.id, run.memory ?? run.id, h.scope.read]));
-  const ownerChat = run.origin === "chat" && (run.source ?? "chat") === "chat" && !run.make && !run.builds;
+  const ownerChat = run.origin === "chat" && ["chat", "approval", "task"].includes(run.source ?? "chat") && !run.make && !run.builds;
   const setup = ownerChat && !run.part ? setupOffers(s, run) : null;
   const available: EggTool[] = [
     results.reader, decisionTool(s, run.id),
@@ -266,15 +267,18 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
       description: `Asks the user to let a new helper join. Pass a whole helper file: {id:"h_…", name:null (Opal names it; a name only when the user asked for that very name), job, kind: keeper (with module: the module's id, for a new module it builds and looks after)|tidier|analyst|reviewer|grounder|researcher, module?, runs: local|cloud+local, scope:{read:[],write:[],definition:false,internet:false}, approval:{auto:[],ask:[]}, charter?:{responsibility:"what is handed to it", access:"what it does alone, asks first, never", outcome:"what it brings back and how", proactive:"how far past the ask it goes", levels:{row:"do|ask|never"} (what the app holds it to, rows: records.change, records.remove, money, structure, apps.read, apps.change, signin, pay, message, publish, post; only rows unlike its kind; never freer than yours)}, budget:{tokensPerRun,runsPerDay}, routines:[{id:"r_…", name, do, steps?:[], when:[${TRIGGERS}]}], createdBy, why}. Give topics: three short labels for the same subject the work serves, using synonyms or alternate wording. Put the clearest and most familiar first (Finance, Money, Budget; or Meal Plan, Food Plan, Menu). Opal makes and compares names from these labels. A helper may have several routines. Give it task: the work it should do first, whole, as delegate takes it: on the user's yes it arrives and starts on it, and the parent request tracks each step. For ordered work pass the prerequisite step ID in after. Give queue the short steps the owner needs to see. The user approves every arrival.`,
       shape: { hatchling: z.record(z.string(), z.unknown()), topics: z.array(z.string().trim().min(1).max(60)).length(3).optional(), task: z.string().optional(), title: z.string().max(28).optional(), queue: queueCopy },
       handler: async (a) => {
-        // The owner's own words go with it: a name in the file counts only when they asked for it.
-        const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request, Array.isArray(a.topics) ? a.topics : undefined);
         const task = typeof a.task === "string" ? a.task.trim() : "";
+        const work = await appHandoff(s, run, task);
+        if (run.pausedForSetup) return "Waiting for Apps. End this turn.";
+        if (work.appTask && !task) return "Include the app task for the new helper.";
+        // The owner's own words go with it: a name in the file counts only when they asked for it.
+        const p = s.bus.request(a.hatchling, h, run.id, s.runs.get(run.id)?.request, Array.isArray(a.topics) ? a.topics : undefined, work);
         if (!task) return `Arrival card raised (${p.id}). The user decides. Do not wait for it.`;
         // The request this run carries waits on the owner's yes, then goes to the newcomer with its first job.
         const name = (p.payload as { hatchling: { name?: string } }).hatchling.name ?? "the helper";
         s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
         const request = s.runs.requests.waitOn(run.id, `Waiting for you to let ${name} join`);
-        s.proposals.attach(p.id, { task, queue: a.queue, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.talk ?? null });
+        s.proposals.attach(p.id, { ...work, task, queue: a.queue, title: typeof a.title === "string" ? a.title : undefined, request, thread: run.thread, talk: run.talk ?? null });
         return `Arrival card raised (${p.id}). On the user's yes, ${name} arrives and starts on the task. Do not wait for it, and do not do the task yourself.`;
       },
     },
@@ -283,11 +287,15 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
       description: `Hands a piece of work to a helper that is already here, and does not wait: it starts at once beside whatever else is going on, its words come into this conversation, and the parent request tracks each step. For ordered work pass the prerequisite step ID in after. Write the full private task. Give queue the short steps the owner needs to see. Name it in one to three words. Helpers: ${roster(egg.definition, others, nameOf) || "none yet: call the bus for one, with the task"}.`,
       shape: { to: z.string(), task: z.string().min(1), after: z.string().describe("A prerequisite step ID. This step waits for its verified result.").optional(), queue: queueCopy, title: z.string().max(28).optional() },
       handler: async (a) => {
+        const task = String(a.task).trim();
+        const work = await appHandoff(s, run, task);
+        if (run.pausedForSetup) return "Waiting for Apps. End this turn.";
         const to = egg.definition.hatchlings[String(a.to)];
         if (!to || to.kind === "first") { const now = othersOf(egg.definition, h); return `No such helper here now: it may have left or merged into another. ${now.length ? `Here now: ${roster(egg.definition, now, nameOf)}. ` : ""}When none fits, call the bus for one, with the task.`; }
-        const task = String(a.task).trim();
+        const problem = appProblem(to, work, s.cloud.connected);
+        if (problem) return problem;
         const parent = s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
-        const step = s.steps.queue({ hatchling: to.id, request: task, queue: typeof a.queue === "string" ? a.queue : undefined,
+        const step = s.steps.queue({ ...work, hatchling: to.id, thread: run.thread, request: task, queue: typeof a.queue === "string" ? a.queue : undefined,
           origin: "chat", goal: parent ? s.runs.requests.get(parent)?.goal : undefined, source: run.source, replyTo: s.runs.replyTo(run.id), talk: run.talk, busy: "beside", here: true,
           title: typeof a.title === "string" ? stripEmoji(a.title).trim() : undefined,
           extra: `${s.talks.name(h.id)} hands you this from the user's conversation. Do it fully and report the result there.` },
@@ -385,8 +393,16 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
       description: "Gives a task to your other half: your own computer in the cloud, with a terminal, files, installed software and a real browser on the internet. Use it for anything this computer cannot do: browsing, research, downloads, installing and running programs, signing in to sites. Write the whole task, with what the user wants and why: it does not see this conversation. It does not wait: its answer comes back into this conversation when it ends. One task at a time.",
       shape: { task: z.string().min(1).max(4000), deliver: z.enum(["answer", "file", "data-ops", "definition-patch"]).describe("The result Opal must receive. Choose file for a saved document, data-ops for records, or definition-patch for workspace structure. Choose answer only for a reply.").default("answer") },
       handler: async (a) => {
+        const work = await appHandoff(s, run, String(a.task));
+        if (run.pausedForSetup) return "Waiting for Apps. End this turn.";
+        const helper = egg.definition.hatchlings[h.id];
+        if (!helper) return "This helper has left.";
+        const problem = appProblem(helper, work, s.cloud.connected);
+        if (problem) return problem;
         const talk = run.talk ?? (!run.here && h.kind !== "first" ? s.talks.helper(h.id) : undefined);
-        return s.errands.send(h, String(a.task), talk, run.thread, run.id, a.deliver as Expected | undefined);
+        if (work.appTask) s.runs.requests.forHandoff(run.id, run.talk ?? run.thread);
+        keepAppWork(s, { ...work, id: run.id });
+        return s.errands.send(helper, String(a.task), talk, run.thread, run.id, a.deliver as Expected | undefined, work.bindings ?? [], work.appChange);
       },
     },
     {
@@ -422,10 +438,12 @@ export function eggTools(s: Services, run: RunContext, localTools: EggTool[] = [
     appTool(s, run),
     // Past what a brief lists with jobs, the others are found by job (plan/06-hatchlings-and-bus.md).
     ...(others.length > INLINE_ROSTER ? [helpersTool(() => egg.definition, h, nameOf)] : []),
-    ...localTools,
+    ...localTools.map(tool => ({ ...tool, handler: async (...args: Parameters<EggTool["handler"]>) =>
+      run.appTask ? "Use the helper's cloud computer for connected app work." : tool.handler(...args) })),
   ];
   // After an access request the task is paused. Only the owner's verified setup may resume it.
-  const tools = !setup ? available : available.map<EggTool>(tool => ({
+  const allowed = h.kind === "first" ? available.filter(t => t.name !== "computer") : available;
+  const tools = !setup ? allowed : allowed.map<EggTool>(tool => ({
     ...tool, handler: async (...args) => run.pausedForSetup ? "Waiting for Apps. End this turn." : tool.handler(...args),
   }));
   // Opal delegates: with delegateOnly it neither changes data nor runs work of its own beside.

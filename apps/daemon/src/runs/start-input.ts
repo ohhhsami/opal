@@ -2,15 +2,14 @@ import type { BubbleAttachment, ChannelName, ChatSource, RunOrigin } from "@egg/
 import type { Chain } from "../talks.ts";
 import type { Effort } from "./effort.ts";
 import type { DialogueTurn } from "./run-registry.ts";
+import type { AppWork } from "./app-handoff.ts";
 
 /** `talk` is the conversation the turn belongs to, when it is not a thread. `chain` is set for a turn another hatchling's message started. `memory` names a session of its own, for work that is no part of any conversation. */
 /** What a new turn does to the one in flight: end it, put it down until the new one is done, or leave it and run beside it. */
 export type WhileBusy = "stop" | "pause" | "beside";
 /** `busy` says what a chat turn does to the turn in flight. Without it, it takes its place. */
-export type StartInput = {
+export type StartInput = AppWork & {
   due?: string; zone?: string; step?: string; intakeId?: string; replyTo?: DialogueTurn; voiceTurn?: string; hatchling: string; request: string; origin: RunOrigin; source?: ChatSource; extra?: string; thread?: string; growthPath?: string; silent?: boolean; talk?: string; chain?: Chain; memory?: string; busy?: WhileBusy; attachments?: BubbleAttachment[];
-  /** A resumed app task requires a handoff to a helper. */
-  appTask?: boolean;
   /** The owner wrote through this chat channel, and the answer goes back through it. */
   channel?: ChannelName;
   /** Opal builds this run itself, even when it only delegates: the unseen polish of a page's layout (plan/42-polish.md). */

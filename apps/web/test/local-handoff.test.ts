@@ -14,6 +14,7 @@ vi.mock("../src/stage/mouth.ts", () => ({ openMouth: vi.fn() }));
 
 it("handles the whole spoken exchange with the conversation closed", async () => {
   vi.stubGlobal("addEventListener", vi.fn());
+  vi.stubGlobal("removeEventListener", vi.fn());
   vi.stubGlobal("localStorage", { removeItem: vi.fn() });
   vi.stubGlobal("BroadcastChannel", undefined);
   const d = emptyDefinition();

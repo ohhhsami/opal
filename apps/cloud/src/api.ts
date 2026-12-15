@@ -1,5 +1,5 @@
 // The daemon-facing routes of one hatchling, after auth and after provisioning. One handler per CLOUD_ROUTES entry.
-import { type CloudRun, Digest, InboxAck, MAC_ID, webhookOf } from "@egg/schema";
+import { AppBinding, type CloudRun, CONNECTIONS_MAX, Digest, InboxAck, LOGINS_MAX, MAC_ID, webhookOf } from "@egg/schema";
 import { z } from "zod";
 import type { Core } from "./core.ts";
 import { errorText, fail, json, readJson } from "./http.ts";
@@ -10,7 +10,8 @@ import { startTeaching, stopTeaching, taughtSoFar, teaching } from "./machine/te
 import { terminal } from "./machine/terminal.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 import { safeKey, type Match } from "./routes.ts";
-import { enqueue, workFor, type ChatWork } from "./run/work-queue.ts";
+import { enqueue, workFor, type ChatWork, type DueWork } from "./run/work-queue.ts";
+import { appUses, bindingsFor } from "./run/app-access.ts";
 import { ackSummary, drainWork, flushReplies } from "./run/chat.ts";
 import { localOutcome } from "./run/delivery.ts";
 import { fire } from "./run/fire.ts";
@@ -22,7 +23,10 @@ import { hatchlingFrom, storeDigest } from "./store/digest.ts";
 import { ack, pull } from "./store/inbox.ts";
 import { cloudState } from "./state.ts";
 
-const RunBody = z.strictObject({ task: z.string().max(12_000).optional(), operation: z.string().regex(/^run_[a-z0-9_]{1,64}$/).optional(), scope: z.string().min(1).max(120).optional() });
+const RunBody = z.strictObject({
+  task: z.string().max(12_000).optional(), operation: z.string().regex(/^run_[a-z0-9_]{1,64}$/).optional(), scope: z.string().min(1).max(120).optional(),
+  appBindings: z.array(AppBinding).max(CONNECTIONS_MAX + LOGINS_MAX).optional(),
+});
 const TeachBody = z.strictObject({ op: z.enum(["start", "stop"]) });
 const TerminalBody = z.strictObject({ command: z.string().min(1).max(20_000) });
 /** `remark`: what the owner wrote with their answer, as in a chat. The run reads it with the answer. */
@@ -61,16 +65,23 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       return json({ ok: true, commit: info.commit, collections: info.collections, dropped: info.dropped });
     }
     case "state":
-      return json({ ...stateOf(core), operationReceipts:true });
+      return json({ ...stateOf(core), operationReceipts: true, appBindings: true });
     case "run": {
-      const body = RunBody.safeParse((await readJson(request)) ?? {});
+      const body = RunBody.safeParse(request.body ? await readJson(request) : {});
       if (!body.success) return bad(body.error);
       if (teaching(core)) return fail(409, "It is being taught. Run it when the lesson ends");
       // A routine the local half starts says so, so it counts against the day; anything else the owner asked for.
       const from = url.searchParams.get("from");
+      const { appBindings } = body.data;
+      if (appBindings && (from !== "conversation" || !body.data.operation)) return fail(400, "App bindings require a conversation operation");
       if (from === "conversation" && body.data.operation) {
         const id = body.data.operation;
-        enqueue(sql, id, "conversation", { routine: "", due: "", zone: "", task: body.data.task ?? "", ...(body.data.scope ? { scope: body.data.scope } : {}) });
+        const inserted = enqueue(sql, id, "conversation", { routine: "", due: "", zone: "", task: body.data.task ?? "", scope: body.data.scope, appBindings });
+        if (!inserted) {
+          const row = sql.exec<{ payload: string }>("SELECT payload FROM work_queue WHERE id=? AND trigger='conversation'", id)[0];
+          if (!row || JSON.stringify((JSON.parse(row.payload) as DueWork).appBindings) !== JSON.stringify(appBindings))
+            return fail(409, "This operation was already requested with different app access");
+        }
         await drainWork(core, hooks.loop);
         return json({ run: id });
       }
@@ -81,10 +92,10 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       const run = getRun(sql, route.params.run ?? "");
       if (!run) {
         const row = sql.exec<{state: string}>("SELECT state FROM work_queue WHERE id=? AND trigger='conversation'", route.params.run)[0];
-        if (row) return json({ id: route.params.run, status: row.state === "queued" ? "starting" : "done", outcome: row.state === "queued" ? null : row.state, answer: null, endedAt: null });
+        if (row) return json({ id: route.params.run, status: row.state === "queued" ? "starting" : "done", outcome: row.state === "queued" ? null : row.state, answer: null, endedAt: null, appUses: [] });
         return fail(404, "no such run");
       }
-      return json({ id: run.id, status: run.status, outcome: localOutcome(sql, run), answer: run.answer ?? null, endedAt: run.ended_at } satisfies CloudRun);
+      return json({ id: run.id, status: run.status, outcome: localOutcome(sql, run), answer: run.answer ?? null, endedAt: run.ended_at, appUses: appUses(sql, run.id) } satisfies CloudRun);
     }
     case "stop":
       return json({ stopped: await hooks.loop.stop("the owner stopped it") });
@@ -94,6 +105,10 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
       const page = pull(sql, core.id, after(url), undefined, mac ? { mac, claims: await core.hub().macMayTake(mac) } : undefined);
       for (const item of page.items) {
         if ("elsewhere" in item) continue;
+        if (url.searchParams.get("apps") === "1") {
+          item.appBindings = bindingsFor(sql, item.run);
+          item.appUses = appUses(sql, item.run);
+        }
         const work = workFor(sql,item.run);
         if (work?.trigger === "chat") item.request = { id:work.id, text:(JSON.parse(work.payload) as ChatWork).texts.join("\n") };
       }

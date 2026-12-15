@@ -51,7 +51,8 @@ it("starts the orb with Apps facts on the first question, then rechecks the actu
   expect(sessions[0]).toContain("Gmail is connected through a saved website sign-in");
   expect(sessions[0]).toContain("source of truth");
   expect(sessions[0]).toContain("GitHub is connected directly");
-  expect(sessions[0]).not.toMatch(/private\.example|fake-cloud-key|Linear|mail\.google\.com/);
+  expect(sessions[0]).toContain("Linear needs a new direct connection");
+  expect(sessions[0]).not.toMatch(/private\.example|fake-cloud-key|mail\.google\.com/);
   vi.spyOn(s, "route").mockResolvedValue(null);
   const prompts: string[] = [];
   const statuses: string[] = [];
@@ -80,7 +81,7 @@ it("gives voice, Opal and both helpers the same Apps state through a delegated i
   vi.spyOn(s, "route").mockResolvedValue(null);
   const all = s.egg.definition.hatchlings;
   const opal = all.h_first!;
-  all.h_mail = { ...opal, kind: "keeper", id: "h_mail", name: "Mail", runs: "cloud+local" };
+  all.h_mail = { ...opal, kind: "keeper", id: "h_mail", name: "Mail", runs: "cloud+local", scope: { ...opal.scope, internet: ["mail.google.com"] } };
   all.h_planner = { ...opal, kind: "keeper", id: "h_planner", name: "Planner", scope: { ...opal.scope, internet: false } };
   const statuses = () => Promise.all(Object.values(all).map(hatchling => {
     const tools = eggTools(s, { id: hatchling.id, hatchling, origin: "chat", tree: null });
@@ -169,8 +170,10 @@ it("switches Gmail sign-ins in one chat and ignores the first sign-in's late res
   await ask();
   expect(driver.prompts[0]).toContain("Sign-in version: " + first);
   const late = Promise.withResolvers<ReturnType<typeof view>>();
-  read.mockReturnValueOnce(late.promise);
+  const started = Promise.withResolvers<void>();
+  read.mockImplementationOnce(() => { started.resolve(); return late.promise; });
   const pending = appStatus(s, "Gmail");
+  await started.promise;
   read.mockResolvedValue(view());
   appsChanged(s);
   await ask();

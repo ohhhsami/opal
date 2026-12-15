@@ -1,6 +1,9 @@
+import { appHandoff, appProblem } from "../runs/app-handoff.ts";
+import { CHANGED, failedLookup, UNVERIFIED, verifyDelivery } from "./app-delivery.ts";
+import { checkBindings } from "./app-access.ts";
 import { accountStamp } from "../runs/setup-work.ts";
 import { createHash } from "node:crypto";
-import { newId, type BubbleAttachment, type CloudRun, type Hatchling } from "@egg/schema";
+import { newId, type AppBinding, type BubbleAttachment, type CloudRun, type Hatchling } from "@egg/schema";
 import { expectsMarkdown } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 import { saveAnswer } from "./save-answer.ts";
@@ -9,7 +12,7 @@ import type { Services } from "../services.ts";
 
 export type Expected = "answer" | "file" | "data-ops" | "definition-patch";
 
-type Errand = { hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; original?: string; account?: string; request?: string; waitingModel?: string; dispatching?: boolean; held?: boolean; overdue?: boolean; answer?: string; answeredAt?: number };
+type Errand = { bindings?: AppBinding[]; appChange?: boolean; hatchling: string; run: string; task: string; talk?: string; thread?: string; at: string; localRun?: string; growthPath?: string; expected?: Expected; operation?: string; original?: string; account?: string; request?: string; waitingModel?: string; dispatching?: boolean; held?: boolean; overdue?: boolean; answer?: string; answeredAt?: number };
 
 const KEY = "cloud:errands";
 const EVERY_MS = 10_000;
@@ -29,26 +32,37 @@ export class Errands {
   private save(list: Errand[]): void { this.s.egg.db.setMeta(KEY, JSON.stringify(list)); }
 
   /** Hands a task to the hatchling's cloud half. Answers what the tool says back to the agent. */
-  async send(h: Hatchling, task: string, talk?: string, thread = this.s.stage.thread, localRun?: string, expected: Expected = "answer"): Promise<string> {
+  async send(h: Hatchling, task: string, talk?: string, thread = this.s.stage.thread, localRun?: string, expected: Expected = "answer", bindings?: AppBinding[], appChange?: boolean): Promise<string> {
     if (h.runs !== "cloud+local") return "You have no computer in the cloud.";
     if (!this.s.cloud.connected) return "No cloud is connected, so your computer cannot be reached.";
     const ownerAsk = localRun ? this.s.runs.get(localRun)?.request : undefined;
     if (expectsMarkdown(task) || ownerAsk && expectsMarkdown(ownerAsk)) expected = "file";
     const request = localRun ? this.s.runs.requests.ofRun(localRun) : undefined;
+    const account = accountStamp(this.s);
+    const work = bindings ? { appTask: !!bindings.length, bindings, appChange } : await appHandoff(this.s, {}, task);
+    if (account !== accountStamp(this.s)) return "Account changed before dispatch.";
+    const problem = appProblem(h, work, this.s.cloud.connected);
+    if (problem) return problem;
+    const versions = work.bindings?.map(b => [b.kind, b.id, b.at]).sort() ?? [];
     const parent = request ?? localRun;
-    const original = parent ? "run_" + createHash("sha256").update(JSON.stringify([accountStamp(this.s),parent,h.id,task,expected])).digest("hex").slice(0,32) : newId("run");
+    const original = parent ? "run_" + createHash("sha256").update(JSON.stringify([account, parent, h.id, task, expected, ...versions])).digest("hex").slice(0,32) : newId("run");
     const operation = this.s.egg.db.meta("auth-retry:" + original) ?? original;
     const prior = this.s.egg.db.meta("handoff:" + operation);
-    if (prior) return prior;
+    if (prior) {
+      const used = JSON.parse(this.s.egg.db.meta("handoff-apps:" + operation) ?? "[]") as AppBinding[];
+      const verified = await checkBindings(this.s, [...work.bindings ?? [], ...used]);
+      if (account !== accountStamp(this.s) || verified === "changed") return CHANGED;
+      return verified === "current" ? prior : "App access is unavailable. Check again before continuing.";
+    }
     if (this.list().some(e => e.operation === operation)) return "Already accepted by your computer. The result comes back into this conversation.";
-    const e: Errand = { hatchling: h.id, run: operation, operation, original, request, account: accountStamp(this.s), dispatching: true, task, talk, thread, localRun, expected, at: new Date().toISOString() };
+    const e: Errand = { hatchling: h.id, run: operation, operation, original, request, account, bindings: work.bindings, appChange: work.appChange, dispatching: true, task, talk, thread, localRun, expected, at: new Date().toISOString() };
     this.s.egg.db.transaction(() => {
       this.save([...this.list(), e]);
       if (localRun) this.s.runs.requests.waitOn(localRun, "Waiting for your computer");
     });
     this.watch();
-    const problem = await this.dispatch(this.s.egg.definition.hatchlings[h.id] ?? h, e);
-    if (problem) return problem;
+    const refusal = await this.dispatch(this.s.egg.definition.hatchlings[h.id] ?? h, e);
+    if (refusal) return refusal;
     this.watch();
     return "Started on your computer. Tell the user in one sentence that it is working on it, then end your turn. Its answer comes back into this conversation when it ends.";
   }
@@ -86,7 +100,10 @@ export class Errands {
     this.sending.add(e.run);
     try {
       const task = e.growthPath ? e.task : framed(e.task, e.expected ?? "answer");
-      const begun = !wanted() ? { run: null, error: "Request or account changed." } : await this.s.cloud.runNow(h, task, "conversation", e.operation, e.localRun ? e.talk ?? e.thread : undefined, wanted).catch(error => {
+      const access = await checkBindings(this.s, e.bindings ?? []);
+      if (access === "unavailable") return "Waiting to verify the app connection. Delivery will resume automatically.";
+      const blocked = access === "changed" ? CHANGED : appProblem(h, { ...e, appTask: !!e.bindings?.length }, this.s.cloud.connected);
+      const begun = blocked ? { run: null, error: blocked } : !wanted() ? { run: null, error: "Request or account changed." } : await this.s.cloud.runNow(h, task, "conversation", e.operation, e.localRun ? e.talk ?? e.thread : undefined, wanted, e.bindings).catch(error => {
         // A rejected digest never reached dispatch. Waiting on the same credentials would leave the idea working forever.
         if (e.growthPath && error instanceof Error && /^Cloud (401|403|404):/.test(error.message))
           return { run: null, error: "Reconnect the helper’s cloud computer and try again." };
@@ -117,6 +134,27 @@ export class Errands {
     } finally { this.sending.delete(e.run); }
   }
 
+  // Recheck at the point of delivery too. Polling, file verification and the judge
+  // can all finish after a sign-in change. An outage keeps the original run queued.
+  private async mayDeliver(e: Errand, h: Hatchling | undefined, used: AppBinding[] = [], requireUse = true, failedRead = false) {
+    if (!e.bindings?.length && !used.length) return !e.account || e.account === accountStamp(this.s);
+    const access = requireUse ? await verifyDelivery(this.s, e.bindings, used)
+      : await checkBindings(this.s, [...e.bindings ?? [], ...used]);
+    if (access === "unavailable" || e.account && e.account !== accountStamp(this.s)) return false;
+    const wanted = e.answer !== undefined || this.current(e, h);
+    if (access === "current" && wanted && !failedRead) return true;
+    const note = access === "changed" || !wanted ? CHANGED : UNVERIFIED;
+    this.s.egg.db.transaction(() => {
+      if (wanted && e.answer === undefined) {
+        this.post(e, note);
+        if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, note);
+      }
+      if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", note);
+      this.save(this.list().filter(x => x.run !== e.run));
+    });
+    return false;
+  }
+
   /** Looks every few seconds while something is waiting. Called at start too, for errands from before a restart. */
   watch(): void {
     if (this.timer || !this.list().length) return;
@@ -135,7 +173,7 @@ export class Errands {
         const h = this.s.egg.definition.hatchlings[e.hatchling];
         if (e.account && e.account !== accountStamp(this.s) && !e.dispatching) continue;
         // Its answer is in: it stays listed until the helper has had its turn with it (wake.ts).
-        if (e.answer !== undefined) { if (wake(this.s, e) === "done") this.save(this.list().filter((x) => x.run !== e.run)); continue; }
+        if (e.answer !== undefined) { if (await this.mayDeliver(e, h, [], false) && wake(this.s, e) === "done") this.save(this.list().filter((x) => x.run !== e.run)); continue; }
         if ((e.dispatching || e.waitingModel) && !this.current(e, h)) {
           this.save(this.list().filter(row => row.operation !== e.operation));
           if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, "open", "Check access before continuing");
@@ -162,6 +200,7 @@ export class Errands {
         }
 
         if (h) {
+          if (e.account && e.account !== accountStamp(this.s)) continue;
           try { await this.s.cloud.pull(h); } catch { continue; }
           if (run?.outcome?.startsWith("pending:") || run?.outcome?.startsWith("held:")) {
             run = await this.read(e);
@@ -184,6 +223,8 @@ export class Errands {
         const missing = e.expected === "file" && !artifact || e.expected && e.expected !== "answer" && !receipts.some(r => r.kind === e.expected && r.outcome === "applied");
         const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
         const needsModelAccess = outcome.includes("Nothing to think with.") || outcome.startsWith("error: Model access needed.");
+        const failedRead = !!e.bindings?.length && !e.appChange && !needsModelAccess && failedLookup(run?.answer ?? "");
+        if (!await this.mayDeliver(e, h, run?.appUses, !needsModelAccess, failedRead)) continue;
         // A part Opal could not keep never hides the answer itself: the words still arrive, with what was lost.
         const said = run?.answer?.trim();
         const answerOnly = !e.expected || e.expected === "answer";
@@ -200,15 +241,19 @@ export class Errands {
         const delivered = !!h && (kept || !refused && !missing && outcome.startsWith("done") && (!!said || applied));
         // Connecting the model is the owner's to do: the page asks for it, and the helper has nothing to add.
         const left = !!h && !e.growthPath && !needsModelAccess && await leaves(this.s, e, answer, delivered, applied);
+        if (!await this.mayDeliver(e, h, run?.appUses, false)) continue;
         const complete = delivered && !left;
         this.s.egg.db.transaction(() => {
           this.post(e, answer, artifact, !!e.localRun && this.s.runs.requests.carries(e.localRun));
           // The worker rejected this before the agent started. A later explicit retry must not replay that refusal.
           if (e.operation && needsModelAccess) this.s.egg.db.setMeta("auth-retry:" + (e.original ?? e.operation), newId("run"));
-          else if (e.operation) this.s.egg.db.setMeta("handoff:" + e.operation, answer);
+          else if (e.operation) {
+            this.s.egg.db.setMeta("handoff:" + e.operation, answer);
+            if (run?.appUses?.length) this.s.egg.db.setMeta("handoff-apps:" + e.operation, JSON.stringify(run.appUses));
+          }
           if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, delivered ? undefined : answer);
           if (e.localRun) this.s.runs.requests.cloudResult(e.localRun, complete ? "done" : "open", complete ? null : needsModelAccess ? "Model access needed" : delivered ? "Still to do" : answer.slice(0, 280), answer, artifact?.id);
-          this.save(left ? this.list().map((x) => x.run === e.run ? { ...x, answer, answeredAt: Date.now() } : x) : this.list().filter((x) => x.run !== e.run));
+          this.save(left ? this.list().map((x) => x.run === e.run ? { ...x, bindings: run?.appUses?.length ? run.appUses : e.bindings, answer, answeredAt: Date.now() } : x) : this.list().filter((x) => x.run !== e.run));
         });
         if (left && wake(this.s, { ...e, answer, answeredAt: Date.now() }) === "done") this.save(this.list().filter((x) => x.run !== e.run));
       }

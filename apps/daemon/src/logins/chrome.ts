@@ -3,7 +3,7 @@
 // debugging port is open, and Google then refuses "Sign in with Google". Opal reads the session only after that window
 // has quit, from Chrome started again without a window on the same profile, which reopens the last tabs.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Browser, BrowserContext, BrowserType } from "playwright-core";
@@ -31,6 +31,9 @@ export type ChromeWindow = { exited: Promise<void>; quit(): Promise<void> };
 /** Chrome without a window, attached. */
 export type OpenChrome = { browser: Browser; context: BrowserContext; close(): Promise<void> };
 export type Chromes = {
+  /** The last manual sign-in saved by this profile. Contains only a version. */
+  binding(profile: string): string | null;
+  remember(profile: string, version: string | null): void;
   window(o: { profile: string; url: string }): Promise<ChromeWindow>;
   /** At `url`, or with no `url` on the tabs the window had when it quit. */
   headless(o: { profile: string; url?: string }): Promise<OpenChrome>;
@@ -75,6 +78,15 @@ function quitter(proc: ChildProcess): { exited: Promise<void>; quit(): Promise<v
 }
 
 export const chromes: Chromes = {
+  binding(profile) {
+    try { return readFileSync(join(profile, "opal-sign-in"), "utf8"); }
+    catch { return null; }
+  },
+  remember(profile, version) {
+    const file = join(profile, "opal-sign-in");
+    if (version === null) rmSync(file, { force: true });
+    else writeFileSync(file, version, { mode: 0o600 });
+  },
   async window({ profile, url }) {
     const path = prepare(profile, true);
     return quitter(spawn(path, [...common(profile), url], { stdio: "ignore" }));

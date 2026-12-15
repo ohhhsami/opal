@@ -8,7 +8,7 @@ import type { PersonalApp } from "./personal-apps.ts";
 import type { Apps, Item } from "./useApps.ts";
 
 export type Picked =
-  | { kind: "item"; item: Item }
+  | { kind: "item"; item: Item; replacement?: CatalogEntry }
   | { kind: "entry"; entry: CatalogEntry }
   | { kind: "personal"; app: PersonalApp }
   | { kind: "website"; site: string };
@@ -87,12 +87,16 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
   if (picked.kind === "item") {
     const { item } = picked;
     head = { name: item.name, how: item.again ? "Sign in again" : item.how, bad: item.again, logo: item.logo, icon: item.icon, tone: item.tone ?? "blue" };
+    const entry = picked.replacement;
     body = (
+      <>
+      {entry && form(entry, (entry.fields ?? []).map(f => ({ id: f.id, label: f.label, secret: true })), entry.fields?.find(f => f.hint)?.hint ?? "#")}
       <span className="apps-actions">
         {item.renew && button("Sign in again", item.key.startsWith("site:") ? item.key : `renew:${item.id}`, item.renew, item.again ? "accent" : undefined)}
         {item.remove && button("Remove", `remove:${item.key}`, () => apps.remove(item, onClose), "red")}
         {!item.again && button("Done", "done", onClose, "accent")}
       </span>
+      </>
     );
   } else if (picked.kind === "entry") {
     const { entry } = picked;

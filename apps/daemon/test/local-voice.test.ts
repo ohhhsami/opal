@@ -4,6 +4,7 @@ import { Services } from "../src/services.ts";
 import { heardLine, spokenTurn } from "../src/voice/turn.ts";
 import { voiceLine } from "../src/voice/quick.ts";
 import { loadSettings } from "../src/config.ts";
+import { appsChanged } from "../src/cloud/app-access.ts";
 import { newEgg } from "./fixture.ts";
 
 it("submits the thinker once, returns the screen answer in parallel, and records actual playback", async () => {
@@ -21,7 +22,7 @@ it("submits the thinker once, returns the screen answer in parallel, and records
     const b = spokenTurn(s, turn, "Which page am I on?");
     expect(started).toHaveBeenCalledTimes(1);
     expect(await b).toEqual({ line: null });
-    expect(await a).toEqual({ line: reply });
+    expect(await a).toEqual({ line: reply, revision: expect.any(Number) });
     const input = JSON.parse(String(vi.mocked(s.fetcher).mock.calls[0]?.[1]?.body)).input;
     expect(JSON.parse(input)).toMatchObject({ visible: turn.screen, receiptAlreadySpoken: "On it." });
     heardLine(s, turn.id);
@@ -32,6 +33,27 @@ it("submits the thinker once, returns the screen answer in parallel, and records
     expect(s.stage.snapshot().bubbles.find(b => b.who === "user")).toMatchObject({ spokenReply: reply, receipt: "request-2" });
     expect(egg.stream.since(0).some(e => e.type === "run" && e.voiceTurn === turn.id)).toBe(true);
   } finally { off(); await s.stop(); }
+});
+it("discards a spoken Gmail answer generated for an earlier sign-in", async () => {
+  const queued = Promise.withResolvers<Response>();
+  const s = new Services(await newEgg(false), { settings: { ...loadSettings(), agent: "fake", ears: "local", speaks: true }, keys: {} });
+  s.keys.openai = "fixture";
+  const fetcher = vi.spyOn(s, "fetcher").mockReturnValue(queued.promise);
+  vi.spyOn(s, "turn").mockResolvedValue(undefined);
+  let at = "first";
+  vi.spyOn(s.logins, "view").mockImplementation(async () => ({ cloud: true, open: null, logins: [{ site: "mail.google.com", domains: [], at }] }));
+  const turn = { id: crypto.randomUUID(), thread: s.stage.thread, page: "", record: "", focus: "" };
+  try {
+    const reply = spokenTurn(s, turn, "Is Gmail connected?");
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(String(fetcher.mock.calls[0]?.[1]?.body)).toContain("Sign-in version: first");
+    at = "replacement";
+    appsChanged(s);
+    const line = { kind: "answer", text: "The old account is connected." };
+    queued.resolve(Response.json({ status: "completed", output: [{ content: [{ type: "output_text", text: JSON.stringify(line) }] }] }));
+    expect(await reply).toEqual({ line: null });
+    expect(s.egg.db.meta("voice:turn:" + turn.id)).toBe("submitted");
+  } finally { await s.stop(); }
 });
 it("speaks the model's own words and drops unusable replies", () => {
   for (const kind of ["answer", "interim"]) {
@@ -87,7 +109,7 @@ it("uses the helper's recent talk and played words on the light Claude path", as
     for (let i = 0; i < 15; i++) s.stage.bubble("hatchling", "Unrelated invoice review " + i, { talk, source: "review" });
     const thinker = vi.spyOn(s, "turn").mockResolvedValue(undefined);
     s.settings.ears = "local";
-    expect(await spokenTurn(s, turn, "Which one again?", "h_garden")).toEqual({ line });
+    expect(await spokenTurn(s, turn, "Which one again?", "h_garden")).toEqual({ line, revision: expect.any(Number) });
     expect(thinker.mock.calls[0]?.[2]).toContain(line.text);
     const call = drive.mock.calls[0]![0];
     expect(call).toMatchObject({ model: LADDER.claude.low, effort: "low", textOnly: true, tools: [] });

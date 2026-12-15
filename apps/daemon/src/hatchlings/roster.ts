@@ -1,6 +1,6 @@
 // Who is here, as Opal and the helpers are told it. Read from the definition every time it is asked, so a helper
 // that joined, left, merged into another or took a new job shows as it is now (plan/06-hatchlings-and-bus.md).
-import { type Definition, type Hatchling, routinesOf } from "@egg/schema";
+import { charterOf, type Definition, type Hatchling, routinesOf } from "@egg/schema";
 
 /** What is handed to it, in the owner's words, when its charter says more than its job. */
 const handedOf = (h: Hatchling): string => (h.charter?.responsibility ?? "").replace(/\s+/g, " ").slice(0, 200);
@@ -22,7 +22,16 @@ function line(definition: Definition, h: Hatchling, nameOf: NameOf, job: boolean
   const module = h.module ? definition.egg.modules.find((m) => m.id === h.module) : undefined;
   const of = h.module ? ` of ${module ? `${module.name}, ${h.module}` : h.module}` : "";
   const handed = handedOf(h);
-  return `${h.id} (${nameOf(h.id)}, ${h.kind}${of}${job ? `: ${h.job}${handed ? `; handed: ${handed}` : ""}` : ""})`;
+  const cloud = h.runs === "cloud+local" ? cloudAccess(h) : "";
+  return `${h.id} (${nameOf(h.id)}, ${h.kind}${of}${job ? `: ${h.job}${handed ? `; handed: ${handed}` : ""}` : ""})${cloud}`;
+}
+
+function cloudAccess(h: Hatchling) {
+  const { levels } = charterOf(h);
+  const web = h.scope.internet;
+  const sites = levels.signin === "never" || levels["apps.read"] === "never" || !web ? "none" :
+    web === true ? "any" : web.length ? "listed" : "none";
+  return ` [cloud+local, apps.read ${levels["apps.read"]}, apps.change ${levels["apps.change"]}, sites ${sites}]`;
 }
 
 /** The list as it goes in a brief or a tool's description. */

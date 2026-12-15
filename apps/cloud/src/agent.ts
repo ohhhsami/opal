@@ -10,7 +10,8 @@ import { errorText, fail } from "./http.ts";
 import { approvalStatus, askApproval, propose, remember, supervise, type Proposed } from "./inside.ts";
 import { appCall, type AppAnswer, type AppAsk } from "./inside-apps.ts";
 import { payCall, type PayAnswer, type PayAsk } from "./inside-pay.ts";
-import { loginCall, type LoginAnswer, type LoginAsk } from "./inside-login.ts";
+import { forgetLogins, loginCall, type LoginAnswer, type LoginAsk } from "./inside-login.ts";
+import { openedLogins } from "./store/browser-logins.ts";
 import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
 import { Screen } from "./machine/screen.ts";
@@ -180,7 +181,7 @@ export class HatchlingAgent extends Agent<Env> {
   }
 
   async revokeLogin(run: string): Promise<void> {
-    if (activeRun(this.#sql)?.id === run) await this.#loop.stop("Website sign-in removed");
+    if (activeRun(this.#sql)?.id === run) await this.#loop.stop("Website sign-in changed");
   }
 
   /** A run signing in to a site with the session the owner saved: plan/47-logins.md. */
@@ -294,6 +295,9 @@ export class HatchlingAgent extends Agent<Env> {
     const now = new Date();
     for (const card of expireApprovals(this.#sql, now)) this.#log("approval", `Expired unanswered: ${card.action}`, card.run);
     await machine.keepAwake();
+    if (!activeRun(this.#sql) && openedLogins(this.#sql).length) {
+      await forgetLogins(this.#core).catch(cause => this.#log("error", errorText(cause)));
+    }
     if (!activeRun(this.#sql)) {
       if (this.#watched()) machine.touch();
       else if (machine.idleFor(now) >= IDLE_MS) {

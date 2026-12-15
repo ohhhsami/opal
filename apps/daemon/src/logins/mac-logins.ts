@@ -4,7 +4,7 @@
 // When a helper finds a session has run out, or every 12 hours, the same is done at the site. One Chrome at a time.
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { domainOf, inDomains, SESSION_MAX, sessionFor, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
+import { domainOf, inDomains, SESSION_MAX, sessionFor, siteBinding, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
 import { CONFIG_DIR } from "../config.ts";
 import { appsChanged } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
@@ -24,12 +24,12 @@ export class MacLogins {
   private chromes: Chromes;
   private base: string;
 
-  /** Keep the legacy personal profile. Shared sign-ins get a separate Chrome profile per account. */
-  private get profile(): string {
-    if (this.s.cloud.own) return this.base;
-    const id = this.s.keys.networkAccount?.id;
-    if (!this.s.cloud.connected || !id) throw new Error("Sign in to Opal first");
-    return this.base + "-" + createHash("sha256").update(id).digest("hex");
+  // A sign-in for one site must not change the cookies renewed for another
+  // site on the same provider domain. Keep each profile local to its owner (E9).
+  private profile(site: string): string {
+    const owner = this.s.cloud.own ? this.s.reach.setupMark : this.s.keys.networkAccount?.id;
+    if (!this.s.cloud.connected || !owner) throw new Error("Sign in to Opal first");
+    return this.base + "-" + createHash("sha256").update(JSON.stringify([owner, site])).digest("hex");
   }
   private open: Open | null = null;
   private failed: string | null = null;
@@ -55,8 +55,10 @@ export class MacLogins {
     return result;
   }
 
+  localState() { return { open: this.open?.site ?? null, failed: this.failed }; }
+
   async view(): Promise<LoginsView> {
-    const base = { open: this.open?.site ?? null, failed: this.failed };
+    const base = this.localState();
     if (!this.s.cloud.connected) return { cloud: false, logins: [], ...base };
     if (!this.s.cloud.own && !this.s.reach.begun) return { cloud: true, logins: [], ...base };
     const { logins } = await this.s.cloud.call<LoginsState>("GET", "/logins");
@@ -67,11 +69,14 @@ export class MacLogins {
   async begin(raw: string): Promise<void> {
     const site = siteOf(raw);
     if (!site) throw new Error("Not a site");
-    const profile = this.profile;
+    const profile = this.profile(site);
     if (this.open) await this.finish(false);
     this.failed = null;
     await this.one(async () => {
-      if (profile !== this.profile) return;
+      if (profile !== this.profile(site)) return;
+      // Even a cancelled window may have switched accounts. Only a successful
+      // save authorizes this profile to renew the session again.
+      this.chromes.remember(profile, null);
       const window = await this.chromes.window({ profile, url: `https://${site}` });
       const open: Open = { profile, site, window, done: false };
       this.open = open;
@@ -85,11 +90,13 @@ export class MacLogins {
     open.done = true;
     try {
       await open.window.quit();
-      if (!keep || !this.s.cloud.connected || open.profile !== this.profile) return;
+      if (!keep || !this.s.cloud.connected || open.profile !== this.profile(open.site)) return;
       const got = await this.one(() => this.read(open.site, open.profile)).catch((e: Error) => { this.failed = e.message.slice(0, 160); return null; });
-      if (!got || !this.s.cloud.connected || open.profile !== this.profile) return;
+      if (!got || !this.s.cloud.connected || open.profile !== this.profile(open.site)) return;
       if (!got.session.cookies.length) { this.failed = "Nothing to keep: not signed in"; return; }
-      await this.put(open.site, got).catch((e: Error) => { this.failed = e.message.slice(0, 160); throw e; });
+      const saved = await this.put(open.site, got).catch((e: Error) => { this.failed = e.message.slice(0, 160); throw e; });
+      const login = saved.logins.find(l => l.site === open.site);
+      if (login) this.chromes.remember(open.profile, siteBinding(login).at);
     } finally {
       if (this.open === open) this.open = null;
     }
@@ -110,18 +117,22 @@ export class MacLogins {
   renew(site: string): Promise<boolean> {
     return this.one(async () => {
       if (this.open || !this.s.cloud.connected) return false;
-      const profile = this.profile;
+      const profile = this.profile(site);
       const login = (await this.s.cloud.call<LoginsState>("GET", "/logins")).logins.find((l) => l.site === site);
-      if (!login || profile !== this.profile) return false;
-      const chrome = await this.chromes.headless({ profile: this.profile, url: `https://${site}` });
+      if (!login || profile !== this.profile(site)) return false;
+      // Never take the Hub's latest version as evidence that this Mac saved it.
+      if (this.chromes.binding(profile) !== siteBinding(login).at) return false;
+      const chrome = await this.chromes.headless({ profile, url: `https://${site}` });
       try {
         await settle(chrome);
         const page = chrome.context.pages().find((p) => inDomains(hostOf(p.url()), login.domains)) ?? chrome.context.pages()[0];
         if (!page || await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
         const got = await snap(chrome, site, login.domains);
-        if (!got.session.cookies.length || profile !== this.profile) return false;
-        await this.put(site, got, login.at);
-        return true;
+        if (!got.session.cookies.length || profile !== this.profile(site)) return false;
+        if (this.chromes.binding(profile) !== siteBinding(login).at) return false;
+        const saved = await this.put(site, got, login.at);
+        const renewed = saved.logins.find(l => l.site === site);
+        return !!renewed && siteBinding(renewed).at === siteBinding(login).at;
       } finally {
         await chrome.close();
       }

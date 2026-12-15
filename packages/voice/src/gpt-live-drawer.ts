@@ -32,6 +32,7 @@ function parseArgs(raw: unknown): unknown {
 export function drawerRunner(options: {
   send: (type: string, body?: Record<string, unknown>) => void;
   onToolCall: ToolCallHandler;
+  currentResult?: (value: unknown) => unknown;
   onEvent: (event: VoiceEvent) => void;
   /** Tool names the page can run. Others are refused. */
   allowed?: string[];
@@ -69,7 +70,8 @@ export function drawerRunner(options: {
       if (options.allowed && !options.allowed.includes(name)) throw new Error(`unknown tool: ${name}`);
       const args = parseArgs(call.arguments);
       options.onEvent({ type: "tool", phase: "start", id, name, args });
-      const result = await options.onToolCall(name, args);
+      const value = await options.onToolCall(name, args);
+      const result = alive && options.currentResult ? options.currentResult(value) : value;
       const round = rounds.get(key);
       if (round && (name === "ask_thinker" || name === "answer_handoff") && pendingReply(result)) round.pending = true;
       output = asText(result);

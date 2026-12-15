@@ -1,7 +1,7 @@
 // Logins on the Mac (plan/47-logins.md): the window the owner signs in to is left alone, and its session is read
 // once it quits, from Chrome without a window, cut to the site's domains. Cancel keeps nothing. A session is renewed
 // from the same profile without a window.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LoginSession } from "@egg/schema";
 import type { Chromes, OpenChrome } from "../src/logins/chrome.ts";
 import { MacLogins } from "../src/logins/mac-logins.ts";
@@ -18,12 +18,15 @@ function chrome(urls: string[], password = false) {
     locator: () => ({ count: async () => (password ? 1 : 0) }),
   }));
   let quit = () => undefined as void;
+  const markers = new Map<string, string>();
   const opened = {
     profiles: [] as string[],
     launched: [] as { url?: string; headless: boolean }[], quits: 0, closed: 0, fail: null as string | null,
     /** The owner quits Chrome. */
     quit: () => quit(),
     chromes: {
+      binding: (profile) => markers.get(profile) ?? null,
+      remember: (profile, version) => { if (version) markers.set(profile, version); else markers.delete(profile); },
       window: async ({ url, profile }) => {
         opened.profiles.push(profile);
         opened.launched.push({ url, headless: false });
@@ -48,6 +51,7 @@ function mac(c: ReturnType<typeof chrome>, saved: string[] = []) {
   const puts: { path: string; body: { domains: string[]; session: LoginSession } }[] = [];
   const meta = new Map<string, string>();
   const services = {
+    reach: { setupMark: "fixture" },
     cloud: {
       connected: true, own: true,
       call: async (method: string, path: string, body?: unknown) => {
@@ -144,10 +148,37 @@ describe("signing in on the Mac", () => {
 });
 
 describe("renewing", () => {
+  it("renews only a version this profile saved, including after a different Mac signs in", async () => {
+    const c = chrome(["https://shop.example/"]);
+    const site = "shop.example";
+    const { m, services, puts } = mac(c, [site]);
+    expect(await m.renew(site)).toBe(false);
+    await m.begin(site);
+    await m.finish(true);
+    const saved = "2026-12-06T10:00:00.000Z";
+    const remote = vi.spyOn(services.cloud, "call");
+    remote.mockResolvedValueOnce({ logins: [{ site, domains: [site], at: "new", binding: saved }] });
+    expect(await m.renew(site)).toBe(true);
+    remote.mockResolvedValueOnce({ logins: [{ site, domains: [site], at: "newer", binding: "other" }] });
+    expect(await m.renew(site)).toBe(false);
+    await m.begin(site);
+    await m.finish(false);
+    expect(await m.renew(site)).toBe(false);
+    expect(puts).toHaveLength(2);
+    await m.begin("mail.google.com");
+    await m.finish(false);
+    await m.begin("calendar.google.com");
+    await m.finish(false);
+    expect(c.profiles.at(-1)).not.toEqual(c.profiles.at(-2));
+  });
+
   it("opens the same Chrome without a window and sends a fresh session for the saved domains", async () => {
     const c = chrome(["https://shop.example/"]);
     const { m, puts, meta } = mac(c, ["shop.example"]);
     expect(await m.renew("unknown.example")).toBe(false);
+    await m.begin("shop.example");
+    await m.finish(true);
+    puts.length = 0;
     expect(await m.renew("shop.example")).toBe(true);
     expect(c.launched.at(-1)).toEqual({ url: "https://shop.example", headless: true });
     expect(puts[0]!.body.domains).toEqual(["shop.example"]);
@@ -160,6 +191,9 @@ describe("renewing", () => {
   it("sends nothing when the Mac's Chrome is signed out too, or the window is open", async () => {
     const out = chrome(["https://shop.example/login"], true);
     const one = mac(out, ["shop.example"]);
+    await one.m.begin("shop.example");
+    await one.m.finish(true);
+    one.puts.length = 0;
     expect(await one.m.renew("shop.example")).toBe(false);
     expect(one.puts).toHaveLength(0);
     const c = chrome(["https://shop.example/"]);

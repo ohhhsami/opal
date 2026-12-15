@@ -1,3 +1,7 @@
+import { editable } from "./editable.ts";
+export { editable } from "./editable.ts";
+import { verifyDelivery, CHANGED, UNVERIFIED } from "./app-delivery.ts";
+import { accountStamp } from "../runs/setup-work.ts";
 import { modelSetup, computerIssue } from "../runs/setup-queue.ts";
 import { fileDelivery } from "../personal/filing.ts";
 import { accessForPrompt, checkAccess, cloudModel, missingModel } from "./model-access.ts";
@@ -6,7 +10,7 @@ import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
 import { checkFiles } from "@egg/checker";
-import { type Approval, CLAUDE_TOKEN, type Definition, type CloudAgent, type CloudModel, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
+import { type Approval, CLAUDE_TOKEN, type AppBinding, type CloudAgent, type CloudModel, type ModelCredential, type CloudState, DataOpsPayload, DefinitionPatchPayload, type Digest, FilePayload, FindingPayload, type Hatchling, type InboxAck, InboxItem, QuestionPayload, scopeAllows, serialise } from "@egg/schema";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,7 +20,7 @@ import { DESIGN_HOW, undesigned } from "../data/design.ts";
 
 import { recordsOf } from "../data/records.ts";
 import { indexFilesSoon } from "../data/search-files.ts";
-import { allowedDirs, destructiveReasons, outsideScope } from "../definition/classify.ts";
+import { destructiveReasons, outsideScope } from "../definition/classify.ts";
 import { safePath, writeFiles } from "../definition/files.ts";
 import { itemTitles } from "../definition/items.ts";
 import type { Services } from "../services.ts";
@@ -191,9 +195,11 @@ export class LocalHalf {
    * Sends the egg as it is now, then starts a run. Every run the local half starts goes through here. A routine
    * says so, so it counts against the day's runs there; what the owner asked for never does.
    */
-  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string, scope?: string, wanted?: () => boolean): Promise<{ run: string | null; error?: string }> {
+  async runNow(h: Hatchling, task?: string, source: boolean | "conversation" = false, operation?: string, scope?: string, wanted?: () => boolean, appBindings?: AppBinding[]): Promise<{ run: string | null; error?: string }> {
     const state = await this.helperState(h.id).catch(() => null);
     if (wanted && !wanted()) return { run: null, error: "Request or account changed." };
+    if (appBindings?.length && !state) throw new Error("Cloud status unavailable.");
+    if (appBindings?.length && !state?.appBindings) return { run: null, error: "Update the cloud computer to verify app connections." };
     const thinker = state?.machine?.thinksWith;
     const noStoredChoice = !!state?.machine && !thinker && !state.machine.signedIn?.length && !Object.keys(this.held()).length;
     const choice = h.kind === "first" ? undefined : cloudModel(this.s.settings, this.s.keys);
@@ -203,7 +209,7 @@ export class LocalHalf {
     }
     await this.call("PUT", `/h/${h.id}/digest`, this.digest(h));
     if (wanted && !wanted()) return { run: null, error: "Request or account changed." };
-    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation, scope }).catch(error => {
+    const begun = await this.call<{ run: string | null; error?: string }>("POST", `/h/${h.id}/run${source === "conversation" ? "?from=conversation" : source ? "?from=routine" : ""}`, task === undefined ? {} : { task, operation, scope, ...(appBindings?.length ? { appBindings } : {}) }).catch(error => {
       if (error instanceof Error && /^Cloud (400|401|403|404|409|422|429):/.test(error.message)) return { run: null, error: error.message };
       if (operation && !state?.operationReceipts) return { run:null, error:"Delivery is unknown on this worker. Check its activity before retrying." };
       throw error;
@@ -289,14 +295,16 @@ export class LocalHalf {
   private async receive(h: Hatchling): Promise<Outcome[]> {
     if (!this.connected) throw new Error("The cloud is disconnected.");
     const db = this.s.egg.db;
+    const owner = accountStamp(this.s);
     await this.sendReceipts(h.id);
     const cursorKey = `inbox:${h.id}`;
     const cursor = Number(db.meta(cursorKey) ?? 0);
     // Naming this Mac: each item is applied by one Mac, the one the owner is at (plan/23-channels.md, "Several Macs").
-    const { items } = await this.call<{ items: unknown[] }>("GET", `/h/${h.id}/inbox?after=${cursor}&mac=${this.s.phone.mac()}`);
+    const { items } = await this.call<{ items: unknown[] }>("GET", `/h/${h.id}/inbox?after=${cursor}&mac=${this.s.phone.mac()}&apps=1`);
     const results: Outcome[] = [];
     let expected = cursor;
     for (const raw of items) {
+      if (owner !== accountStamp(this.s)) throw new Error("Cloud account changed.");
       const parsed = InboxItem.safeParse(raw);
       const seq = Number((raw as { seq?: number } | null)?.seq);
       if (seq !== ++expected) throw new Error("The cloud inbox returned an unexpected sequence.");
@@ -326,6 +334,13 @@ export class LocalHalf {
           }
           if (file.length !== payload.data.size) throw new Error("The cloud file download was incomplete.");
         }
+      }
+      // Inbox nudges can arrive before the final answer, including on another Mac.
+      const access = await verifyDelivery(this.s, item.appBindings, item.appUses);
+      if (access === "unavailable" || owner !== accountStamp(this.s)) throw new Error("Check app access again.");
+      if (access !== "current") {
+        db.transaction(() => finish({ seq, outcome: "stale", note: access === "changed" ? CHANGED : UNVERIFIED }));
+        continue;
       }
       if (item.request && item.kind === "file" && ["markdown","file"].includes(expectedResult(item.request.text))) {
         const result = db.transaction(() => this.apply(h,item,file));
@@ -469,31 +484,4 @@ export function plainRefusal(error: Error): string {
   if (!issue) return error.message.slice(0, 280);
   const where = (issue.path ?? []).filter((p) => typeof p === "string").join(" ") || "result";
   return `Its ${where} did not fit: ${(issue.message ?? "not accepted").replace(/\.$/, "")}.`.slice(0, 280);
-}
-
-/**
- * The definition files a hatchling may change: its module's pages, the views of what it reads, and the modules
- * list when it may add pages. A hatchling with no module sees every file in the folders it may change.
- */
-export function editable(h: Hatchling, def: Definition, files: Record<string, string>): Record<string, string> {
-  const dirs = allowedDirs(h);
-  if (!dirs.length) return {};
-  const moduleOf = (id: string, seen = new Set<string>()): string | undefined => {
-    const p = def.pages[id];
-    if (!p || seen.has(id)) return undefined;
-    seen.add(id);
-    return p.module ?? (p.parent ? moduleOf(p.parent, seen) : undefined);
-  };
-  const reads = (collection: string) => scopeAllows(h.scope.read, collection);
-  const out: Record<string, string> = {};
-  for (const [path, content] of Object.entries(files)) {
-    const [dir, file] = path.split("/");
-    if (path === "egg.json") { if (dirs.includes("pages")) out[path] = content; continue; }
-    if (!file || !dirs.includes(dir!) || dir === "collections") continue;
-    const id = file.replace(/\.json$/, "");
-    if (dir === "pages" && h.module && moduleOf(id) !== h.module) continue;
-    if (dir === "views" && def.views[id] && !reads(def.views[id]!.collection)) continue;
-    out[path] = content;
-  }
-  return out;
 }

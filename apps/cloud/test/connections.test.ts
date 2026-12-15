@@ -84,8 +84,10 @@ function connections(over: Partial<World> = {}) {
   const sealed = new Map<string, string>();
   let now = NOW;
   const sql = memoryDb();
+  let changes = 0;
   const c = new Connections({
     sql, fetcher: s.fetcher, catalog: OWN, now: () => now,
+    changed: () => { changes++; },
     seal: async (name, value) => { sealed.set(name, value); return { iv: name, ct: `sealed:${name}` }; },
     open: async (name, box) => (box.iv === name ? sealed.get(name) ?? null : null),
   });
@@ -97,7 +99,7 @@ function connections(over: Partial<World> = {}) {
     s.w.challenge = link.searchParams.get("code_challenge");
     return { link, back: await c.back(link.searchParams.get("state")!, "code_1", ISSUER) };
   };
-  return { c, ...s, sql, sealed, signIn, later: (ms: number) => { now = new Date(now.getTime() + ms); } };
+  return { c, ...s, sql, sealed, signIn, changes: () => changes, later: (ms: number) => { now = new Date(now.getTime() + ms); } };
 }
 
 describe("the catalog", () => {
@@ -237,6 +239,37 @@ describe("using a connected app", () => {
     expect(await o.c.action("other.create_issue")).toBeNull();
   });
 
+  it("gives same-tick replacement and deletion distinct versions and invalidates legacy sessions", async () => {
+    const o = connections({ era: "legacy" });
+    await o.signIn();
+    const old = (await o.c.action("tracker.list_issues"))!;
+    const session = o.w.session;
+    await o.signIn();
+    expect(await o.c.action(old.action, old.stamp)).toBeNull();
+    await expect(o.c.actions("tracker", "", old.stamp)).rejects.toThrow("changed");
+    const replacement = (await o.c.action(old.action))!;
+    expect(o.w.session).not.toBe(session);
+    expect((await o.c.actions("tracker", "list"))[0]!.stamp).toBe(replacement.stamp);
+    expect(await o.c.run(replacement, {}, undefined, old.stamp)).toMatchObject({ ok: false, data: expect.stringContaining("changed") });
+    o.c.remove("tracker");
+    await o.signIn();
+    const after = (await o.c.action(old.action))!;
+    expect(new Set([old.stamp, replacement.stamp, after.stamp]).size).toBe(3);
+    expect(o.changes()).toBe(4);
+  });
+
+  it("does not restore a removed app when its pending sign-in comes back", async () => {
+    const o = connections();
+    const pending = await o.c.add({ slug: "tracker" }, ORIGIN);
+    const link = new URL((pending as { link: string }).link);
+    await o.signIn();
+    o.w.challenge = link.searchParams.get("code_challenge");
+    o.c.remove("tracker");
+    expect(await o.c.back(link.searchParams.get("state")!, "code_1", ISSUER)).toMatchObject({ error: expect.stringContaining("changed") });
+    expect(o.c.list()).toEqual([]);
+    expect(o.changes()).toBe(2);
+  });
+
   it("refuses an earlier action after an account reconnect", async () => {
     const o = connections();
     await o.signIn();
@@ -259,6 +292,7 @@ describe("using a connected app", () => {
     o.w.refreshes = false;
     expect(await o.c.run(list, { team: "a" })).toEqual({ ok: false, data: "Tracker needs signing in again. The owner does it in Settings, Apps." });
     expect(o.c.list()[0]!.state).toBe("again");
+    expect(o.changes()).toBe(2);
     expect(o.c.signedIn()).toEqual([]);
   });
 
@@ -273,7 +307,7 @@ describe("using a connected app", () => {
   it("resolves actions exclusively through the connected catalog app", async () => {
     const o = connections();
     await o.signIn();
-    expect(o.c.signedIn()).toEqual([{ app: "tracker", name: "Tracker", logo: null }]);
+    expect(o.c.signedIn()).toEqual([{ app: "tracker", name: "Tracker", logo: null, stamp: NOW.toISOString() }]);
     expect(await o.c.action("GMAIL_SEND_EMAIL")).toBeNull();
     const a = await o.c.action("tracker.list_issues") as SourceAction;
     expect(await o.c.run(a, { team: "x" })).toEqual({ ok: true, data: 'ran list_issues {"team":"x"}' });

@@ -68,7 +68,7 @@ export function voiceInstructions(options: SessionOptions = {}): string {
 }
 
 /** The drawing rules, for the fast model behind the voice. */
-export function drawerInstructions(helperJobs?: string): string {
+export function drawerInstructions(helperJobs?: string, appFacts?: string): string {
   return [
     "You are the drawer behind a helper's voice. You act only through tools, on the user's screen.",
     HANDOFF_RULE,
@@ -95,6 +95,7 @@ export function drawerInstructions(helperJobs?: string): string {
     "- Never put a wall of text on the screen. A card is read at a glance: a title, then a few points, each a label of a few words with an icon and a tone. Several things to say are several points or several cards, not sentences in a row.",
     "- Before repeating an action, check whether it already happened.",
     "- Never narrate tool calls. After a successful ask_thinker, stop silently. The voice handles acknowledgment and the answer arrives separately. For other tools, give the voice one short sentence with the confirmed result or problem. No ids, URLs or code.",
+    ...(appFacts ? [appFacts] : []),
   ].join("\n");
 }
 
@@ -121,7 +122,7 @@ export function buildSessionConfig(options: SessionOptions = {}) {
           type: "responses" as const,
           responses: {
             model: options.drawerModel ?? DRAWER_MODEL,
-            instructions: [drawerInstructions(options.helperJobs), options.appFacts].filter(Boolean).join("\n"),
+            instructions: drawerInstructions(options.helperJobs, options.appFacts),
             tools: options.tools ?? PAGE_TOOLS,
             tool_choice: "auto" as const,
             parallel_tool_calls: options.parallelToolCalls ?? true,

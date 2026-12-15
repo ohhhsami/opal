@@ -29,6 +29,7 @@ export * from "./sources.ts";
 export * from "./wallet.ts";
 export * from "./logins.ts";
 export * from "./personal-websites.ts";
+export * from "./app-access.ts";
 export * from "./connections.ts";
 export * from "./links.ts";
 export * from "./cloud.ts";

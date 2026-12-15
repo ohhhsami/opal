@@ -5,10 +5,11 @@ import { fail, json, readJson } from "../http.ts";
 import type { Place } from "../copy.ts";
 import type { Match } from "../routes.ts";
 
-const NAMES = new Set(["logins", "loginPut", "loginDelete"]);
+const NAMES = new Set(["appAccess", "logins", "loginPut", "loginDelete"]);
 
 export async function loginsAsked(route: Match, request: Request, { hub }: Place): Promise<Response | null> {
   if (!NAMES.has(route.name)) return null;
+  if (route.name === "appAccess") return json(await hub.appAccess());
   const site = route.params.site ?? "";
   if (route.name === "logins") return json(await hub.logins());
   if (route.name === "loginDelete") return json(await hub.loginRemove(site));

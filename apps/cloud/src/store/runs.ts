@@ -65,6 +65,7 @@ export function startRun(sql: Sql, run: Pick<Run, "id" | "trigger" | "task" | "b
     `INSERT INTO runs (id, at, day, trigger, task, base_commit, status, scope) VALUES (?, ?, ?, ?, ?, ?, 'starting', ?)`,
     run.id, now.toISOString(), dayOf(now), run.trigger, run.task, run.base_commit, run.scope ?? null,
   );
+  setMeta(sql, "apps.uses." + run.id, []);
 }
 
 export function setRun(sql: Sql, id: string, set: Partial<Pick<Run, "status" | "log_offset" | "attempts">>): void {

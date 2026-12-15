@@ -70,6 +70,7 @@ export const CLOUD_ROUTES = {
   loginPut: "PUT /logins/:site",        // body LoginPut. Seals the site's session, replacing the one before. -> LoginsState
   loginDelete: "DELETE /logins/:site",  // forgets a site's session. -> LoginsState
   catalog: "GET /catalog?q=",           // -> { apps: CatalogEntry[] }: Opal's own catalog of apps: plan/58-connections.md
+  appAccess: "GET /apps/access",       // Both lists from the same Hub snapshot.
   connections: "GET /connections",      // -> ConnectionsState
   connectionAdd: "POST /connections",   // body ConnectionAdd. -> ConnectionAdded: a sign-in page for the owner's browser, or the state
   connectionKey: "PUT /connections/:slug", // body ConnectionKey: a key listing's fields. -> ConnectionsState
@@ -113,6 +114,7 @@ export type Nudge =
   | { type: "chat"; channel: ChannelName; id: string }
   | { type: "answer" }
   | { type: "people" }
+  | { type: "apps" }
   | { type: "call" }
   /** A helper found a saved session run out: the Mac renews it from its own Chrome. plan/47-logins.md */
   | { type: "login"; site: string }
@@ -152,6 +154,7 @@ export type Provision = z.infer<typeof Provision>;
 
 export type CloudState = {
   operationReceipts?: boolean;
+  appBindings?: boolean;
   hatchling: string;
   status: "asleep" | "waking" | "idle" | "running" | "waiting-approval" | "over-budget" | "error";
   nextRun: string | null;
@@ -167,7 +170,7 @@ export type CloudState = {
 };
 
 /** One run as the local half reads it. `answer` is the agent's last words; `outcome` starts with "done" when it finished. */
-export type CloudRun = { id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
+export type CloudRun = { appUses?: import("./app-access.ts").AppBinding[]; id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
 export type LibraryFile = { local?: boolean; id?: string; key: string; name: string; size: number; at: string; mime?: string };

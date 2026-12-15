@@ -79,6 +79,7 @@ async function actions(route: Match, request: Request, url: URL, hub: DurableObj
     if (!action) return fail(404, "No such action");
     const body = (await readJson(request, 256 * 1024)) as { args?: unknown; readApp?: unknown; stamp?: unknown } | null;
     if (body?.readApp !== undefined && typeof body.readApp !== "string") return fail(400, "Name the app to read");
+    if (body?.stamp !== undefined && typeof body.stamp !== "string") return fail(400, "Check this app connection again");
     const args = body?.args && typeof body.args === "object" && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
     return json(await hub.appRun(action, args, body?.readApp, typeof body?.stamp === "string" ? body.stamp : undefined));
   } catch (cause) {

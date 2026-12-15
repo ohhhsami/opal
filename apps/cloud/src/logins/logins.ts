@@ -1,6 +1,6 @@
 // Logins, for the Hub (plan/47-logins.md). Each site's session is sealed under a seal name of its own, with the
 // domains it covers beside it. It is opened only for a login the owner said Once to. Never a password.
-import { LOGINS_MAX, sessionFor, siteOf, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
+import { LOGINS_MAX, sessionFor, siteBinding, siteOf, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
 
@@ -9,17 +9,20 @@ export type LoginsDeps = {
   seal(name: string, value: string): Promise<Sealed>;
   open(name: string, sealed: Sealed): Promise<string | null>;
   now(): Date;
+  changed(): void;
+  stop(helper: string, run: string): Promise<void>;
 };
-type Row = { site: string; domains: string; at: string; iv: string; ct: string };
+type Row = { site: string; domains: string; at: string; binding: string | null; iv: string; ct: string };
 
 const sealName = (site: string): string => `login:${site}`;
-const shown = (r: Row): LoginShown => ({ site: r.site, domains: JSON.parse(r.domains) as string[], at: r.at });
+const shown = (r: Row): LoginShown => ({ site: r.site, domains: JSON.parse(r.domains) as string[], at: r.at, ...(r.binding ? { binding: r.binding } : {}) });
 
 export function migrateLogins(sql: Sql): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS login_clock (id INTEGER PRIMARY KEY, ms INTEGER NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS login_renewals (site TEXT PRIMARY KEY, previous TEXT NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS login_users (site TEXT, helper TEXT, run TEXT, PRIMARY KEY(site,helper))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS logins (site TEXT PRIMARY KEY, domains TEXT NOT NULL, at TEXT NOT NULL, iv TEXT NOT NULL, ct TEXT NOT NULL)`);
+  try { sql.exec("ALTER TABLE logins ADD COLUMN binding TEXT"); } catch { /* already there */ }
 }
 
 export class Logins {
@@ -29,12 +32,12 @@ export class Logins {
     migrateLogins(deps.sql);
   }
 
-  list(): LoginShown[] { return this.#d.sql.exec<Row>(`SELECT site, domains, at FROM logins ORDER BY site`).map(shown); }
+  list(): LoginShown[] { return this.#d.sql.exec<Row>(`SELECT site, domains, at, binding FROM logins ORDER BY site`).map(shown); }
 
   state(): LoginsState { return { logins: this.list() }; }
 
   find(site: string): LoginShown | null {
-    const row = this.#d.sql.exec<Row>(`SELECT site, domains, at FROM logins WHERE site = ?`, site)[0];
+    const row = this.#d.sql.exec<Row>(`SELECT site, domains, at, binding FROM logins WHERE site = ?`, site)[0];
     return row ? shown(row) : null;
   }
 
@@ -66,27 +69,38 @@ export class Logins {
     sql.exec("INSERT OR REPLACE INTO login_clock (id, ms) VALUES (1, ?)", ms);
     if (input.renewing) sql.exec("INSERT OR REPLACE INTO login_renewals (site, previous) VALUES (?, ?)", site, input.renewing);
     else sql.exec("DELETE FROM login_renewals WHERE site = ?", site);
-    sql.exec(`INSERT OR REPLACE INTO logins (site, domains, at, iv, ct) VALUES (?, ?, ?, ?, ?)`,
-      site, JSON.stringify(domains), new Date(ms).toISOString(), sealed.iv, sealed.ct);
-    return this.state();
+    // Renewals advance the saved session version while preserving the manual sign-in (E9).
+    const binding = input.renewing ? known?.binding ?? input.renewing : null;
+    const at = new Date(ms).toISOString();
+    sql.exec(`INSERT OR REPLACE INTO logins (site, domains, at, binding, iv, ct) VALUES (?, ?, ?, ?, ?, ?)`,
+      site, JSON.stringify(domains), at, binding, sealed.iv, sealed.ct);
+    // This Mac may only renew the sign-in it saved. Never return a later Mac's binding.
+    const saved = this.state();
+    this.#d.changed();
+    if (known && !input.renewing) {
+      await this.#stopUsers(site);
+      const current = this.find(site);
+      if (!current || siteBinding(current).at !== at) return { error: "This sign-in changed while saving. Try again." };
+    }
+    return saved;
   }
 
-  remove(site: string): LoginsState {
+  async revoke(site: string): Promise<LoginsState> {
     this.#d.sql.exec("DELETE FROM login_renewals WHERE site = ?", site);
     this.#d.sql.exec(`DELETE FROM logins WHERE site = ?`, site);
+    this.#d.changed();
+    await this.#stopUsers(site);
     return this.state();
   }
 
   /** Stop only a run that actually received this site's sign-in. A later run is independent. */
-  async revoke(site: string, stop: (helper: string, run: string) => Promise<void>): Promise<LoginsState> {
-    this.remove(site);
+  async #stopUsers(site: string): Promise<void> {
     const sql = this.#d.sql;
     const users = sql.exec<{ helper: string; run: string }>("SELECT helper, run FROM login_users WHERE site = ?", site);
     await Promise.all(users.map(async ({ helper, run }) => {
-      await stop(helper, run);
+      await this.#d.stop(helper, run);
       sql.exec("DELETE FROM login_users WHERE site = ? AND helper = ? AND run = ?", site, helper, run);
     }));
-    return this.state();
   }
 
   /** The session itself. Only the run's side calls this, after the owner's Once. */

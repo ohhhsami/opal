@@ -1,4 +1,5 @@
 // One WebRTC link to a GPT-Live session: microphone up, voice down, JSON events on a data channel.
+import type { AppStatus } from "@egg/schema";
 import type { Turn } from "./turns.ts";
 
 export type TrackLike = { enabled: boolean; stop(): void };
@@ -31,6 +32,8 @@ export type ServerEvent = { type: string; [key: string]: unknown };
 
 export type Link = {
   sessionId: string;
+  /** The Apps snapshot already in both initial prompts. */
+  apps?: AppStatus;
   /** "codex" when the daemon opened it through Codex on the ChatGPT sign-in. Its tools then come by `calls`. */
   via?: "codex";
   /** Where the page answers Codex's tool calls and waits for the next. */
@@ -100,7 +103,8 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
   };
 
   try {
-    for (const track of mic.getTracks()) pc.addTrack(track, mic);
+    // The caller enables audio only after any newer Apps update has been delivered.
+    for (const track of mic.getTracks()) { track.enabled = false; pc.addTrack(track, mic); }
     pc.addEventListener("track", (event) => {
       const stream = event.streams?.[0];
       if (!stream || remote) return;
@@ -143,7 +147,7 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
       const why = await Promise.resolve().then(() => response.json()).then((j: unknown) => { const e = (j as { error?: unknown } | null)?.error; return typeof e === "string" ? e : ""; }, () => "");
       throw new Error(why || `voice session refused (${response.status})`);
     }
-    const answer = (await response.json()) as { sdp?: string; sessionId?: string; via?: unknown; calls?: unknown };
+    const answer = (await response.json()) as { sdp?: string; sessionId?: string; via?: unknown; calls?: unknown; apps?: AppStatus };
     if (!answer.sdp) throw new Error("voice session returned no answer");
     await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
     // Through Codex the daemon already knows the session started: an open channel is enough.
@@ -158,6 +162,7 @@ export async function openLink(request: { sessionUrl: string; micDeviceId?: stri
 
     return {
       sessionId: answer.sessionId || startedId,
+      apps: answer.apps,
       ...(viaCodex ? { via: "codex" as const, ...(typeof answer.calls === "string" ? { calls: answer.calls } : {}) } : {}),
       mic,
       remote: () => remote,

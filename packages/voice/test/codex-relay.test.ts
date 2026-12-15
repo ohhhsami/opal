@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { VoiceEvent } from "../src/contract.ts";
 import { codexRelay } from "../src/codex-relay.ts";
-import { connectGptLive, type GptLiveDeps } from "../src/gpt-live.ts";
+import { connectGptLive, type GptLiveDeps, type GptLiveOptions } from "../src/gpt-live.ts";
+import type { AppStatus } from "@egg/schema";
 
 type Fn = (event: { data?: unknown }) => void;
 type Post = { url: string; body: Record<string, unknown> };
@@ -87,7 +88,7 @@ describe("GPT-Live through Codex", () => {
       RTCPeerConnection: Peer, getUserMedia: async () => ({ getTracks: () => [{ enabled: true, stop() {} }] }),
       fetch: d.fetch, playRemote: () => () => {}, sleep: async () => {}, now: () => Date.now(),
     };
-    const connect = () => connectGptLive({ sessionUrl: "/api/voice/session", onEvent: (e) => events.push(e), onToolCall: async name => name === "ask_thinker" ? { pending: true, facts: "Gmail is connected." } : { ok: 1 }, onUsage: (u) => usage.push(u), autoReconnect: false }, deps);
+    const connect = (options: Partial<GptLiveOptions> = {}) => connectGptLive({ sessionUrl: "/api/voice/session", onEvent: (e) => events.push(e), onToolCall: async name => name === "ask_thinker" ? { pending: true, facts: "Gmail is connected." } : { ok: 1 }, onUsage: (u) => usage.push(u), autoReconnect: false, ...options }, deps);
     return { d, events, usage, connect, sent: () => channel.sent };
   }
 
@@ -98,6 +99,26 @@ describe("GPT-Live through Codex", () => {
     expect(w.d.posts.find(p => p.url.endsWith("/text"))?.body).toMatchObject({
       role: "developer", text: expect.stringContaining("Gmail is connected."),
     });
+    await session.close();
+    w.d.release();
+  });
+
+  it("rechecks queued Apps answers after a parallel Codex tool delayed the poll", async () => {
+    const first = { revision: 10, facts: "First account", connectedApps: ["Gmail"], sitesChecked: true, catalogChecked: true };
+    const later = { ...first, revision: 11, facts: "Replacement account" };
+    const wait = Promise.withResolvers<unknown>();
+    let publish!: (status: AppStatus) => void;
+    const w = world([{ calls: [{ id: "check", name: "app_status", args: {} }, { id: "draw", name: "add_card", args: {} }] }]);
+    const session = await w.connect({
+      watchApps: cb => { publish = cb; return () => {}; },
+      onToolCall: async name => name === "app_status" ? first : wait.promise,
+    });
+    await tick();
+    publish(later);
+    wait.resolve({ ok: true });
+    await tick();
+    expect(w.d.posts.filter(p => p.url.endsWith("/text"))).toHaveLength(0);
+    expect(w.d.posts.at(-1)!.body.answers).toEqual([{ id: "check", result: later }, { id: "draw", result: { ok: true } }]);
     await session.close();
     w.d.release();
   });

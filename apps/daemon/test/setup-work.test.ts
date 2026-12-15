@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { appsChanged } from "../src/cloud/app-access.ts";
 import { loadSettings } from "../src/config.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { refreshSetups } from "../src/runs/setup-offer.ts";
@@ -114,4 +115,17 @@ it("a direct OK opens only the outstanding guide and does not grant or launch an
   s.stage.bubble("hatchling", "Another question?");
   expect(setupReply(s, thread, "OK")).toBe(false);
   expect(driver.prompts).toHaveLength(1);
+});
+
+it("resumes once on a remote sign-in while Apps and the original chat are closed", async () => {
+  const { s, driver, thread, id, ready } = await task();
+  s.stage.newThread();
+  ready();
+  appsChanged(s);
+  appsChanged(s);
+  await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("open"), { timeout: 10000 });
+  expect(driver.prompts).toHaveLength(2);
+  expect(driver.prompts[1]).toContain("site_open for mail.google.com");
+  expect(s.runs.requests.threadOf(id)).toBe(thread);
+  expect(waitingSetups(s)).toEqual([]);
 });

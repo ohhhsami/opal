@@ -6,6 +6,7 @@ import { CUA_DRIVER } from "../programs/catalog.ts";
 import { profilePriorities } from "../personal/profile.ts";
 import { heartbeatAppNames, isHeartbeatApp } from "../hatchlings/heartbeat-apps.ts";
 import { appMark } from "../cloud/app-access.ts";
+import { bindApp, keepAppWork } from "./app-handoff.ts";
 import type { Services } from "../services.ts";
 import { pauseForSetup } from "./setup-work.ts";
 import { joinSetup, activeSetup, enqueueSetup, finishSetup, refreshPending, setupId, setupKinds, type SetupKind } from "./setup-queue.ts";
@@ -58,8 +59,8 @@ async function heartbeatSetup(s: Services, name: string): Promise<Resolution> {
   return guide(`Let Heartbeat check ${label}?`, { kind: "heartbeat" }, ...(!on ? [enable] : []), ...(!row.enabled ? [allow] : []));
 }
 
-export function refreshSetups(s: Services) {
-  return refreshPending(s, resolveSetup);
+export function refreshSetups(s: Services, appTasksOnly = false) {
+  return refreshPending(s, resolveSetup, appTasksOnly);
 }
 
 async function resolveSetup(s: Services, kind: SetupKind, name: string): Promise<Resolution> {
@@ -115,10 +116,14 @@ export function setupOffers(s: Services, run: RunContext) {
     }
     return "A setup guide is already in this turn.";
   };
-  const check = async (kind: SetupKind, name: string, resume: boolean) => {
+  const check = async (kind: SetupKind, name: string, resume: boolean, change: boolean) => {
     const mark = appMark(s);
     const previous = setupId(s, kind, name);
     const blocked = resume && (kind === "app" || kind === "site");
+    if (blocked) {
+      run.appTask = true;
+      if (change) run.appChange = true;
+    }
     let result: Resolution;
     try { result = await resolveSetup(s, kind, name); }
     catch {
@@ -133,8 +138,11 @@ export function setupOffers(s: Services, run: RunContext) {
       result = guide("Finish signing in to " + site + "?", { kind: "app", name: site }, "Finish signing in and select “Save my sign in” in Apps.");
     }
     if ("ready" in result) {
-      if (blocked) run.appTask = true;
-      finishSetup(s, kind, name, result.ready);
+      if (blocked) {
+        if (result.binding) bindApp(run, result.binding);
+        keepAppWork(s, run);
+      }
+      finishSetup(s, kind, name, result.ready, result.binding);
       return result.ready;
     }
     return show(result, kind, name, resume);
@@ -142,8 +150,9 @@ export function setupOffers(s: Services, run: RunContext) {
   const tool: EggTool = {
     name: "offer_setup", label: () => "checking setup",
     description: "When an app, Opal chat channel or feature would directly help the owner's current request, check its real setup and offer the missing steps. Pass the app or channel name. Use only the app name. Use kind app for current connection status, including saved website sign-ins. Set resume=true for a requested task blocked on this connection. Omit for advice, status questions and optional suggestions. Check again after the owner signs in. For periodic app checks use kind heartbeat and the app name. Use site for a website login by hostname, cloud for a helper’s cloud computer, computer to use apps on this Mac, and polish for periodic page layout review. Already configured or unavailable capabilities produce no offer. Answer what you can now.",
-    shape: { kind: z.enum(setupKinds), resume: z.boolean().optional(), name: z.string().trim().min(1).max(60).optional() },
-    handler: async args => check(z.enum(setupKinds).parse(args.kind), String(args.name ?? "").trim().slice(0, 60), args.resume === true),
+    shape: { kind: z.enum(setupKinds), resume: z.boolean().optional(), name: z.string().trim().min(1).max(60).optional(),
+      action: z.enum(["read", "change"]).optional().describe("For requested app work, specify read or change. This grants no permission.") },
+    handler: async args => check(z.enum(setupKinds).parse(args.kind), String(args.name ?? "").trim().slice(0, 60), args.resume === true, args.action === "change"),
   };
   return { tool };
 }

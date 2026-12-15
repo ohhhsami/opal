@@ -32,13 +32,14 @@ export type ConnectionsDeps = {
   fetcher: typeof fetch;
   catalog: Listing[];
   now(): Date;
+  changed(): void;
 };
 type Row = { slug: string; name: string; how: ConnectionHow; url: string; state: "on" | "again"; era: Era | null; at: string; iv: string; ct: string };
 type Kept =
   | { kind: "oauth"; tokens: Tokens; client: Client; tokenUrl: string; resource: string }
   | { kind: "key"; headers: Record<string, string> }
   | { kind: "none" };
-type Pending = { slug: string; name: string; how: ConnectionHow; url: string; verifier: string; client: Client; tokenUrl: string; issuer: string; resource: string; back: string };
+type Pending = { slug: string; name: string; how: ConnectionHow; url: string; verifier: string; client: Client; tokenUrl: string; issuer: string; resource: string; back: string; before: number };
 
 /** How long a sign-in may take, from Add to coming back. */
 export const PENDING_MS = 10 * 60_000;
@@ -52,12 +53,14 @@ const sealName = (slug: string): string => `connection:${slug}`;
 const stateName = (state: string): string => `connect-state:${state}`;
 const shown = (r: Row): ConnectionShown => ({ slug: r.slug, name: r.name, how: r.how, state: r.state, at: r.at, ...(r.how === "address" ? { url: r.url } : {}) });
 const again = (name: string): string => `${name} needs signing in again. The owner does it in Settings, Apps.`;
+const changed = { error: "The app connection has changed" };
 type Json = Record<string, unknown>;
 const asRecord = (x: unknown): Json | null => (x && typeof x === "object" && !Array.isArray(x) ? (x as Json) : null);
 
 export function migrateConnections(sql: Sql): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connections (slug TEXT PRIMARY KEY, name TEXT NOT NULL, how TEXT NOT NULL, url TEXT NOT NULL, state TEXT NOT NULL, era TEXT, at TEXT NOT NULL, iv TEXT NOT NULL, ct TEXT NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS connection_pending (state TEXT PRIMARY KEY, at INTEGER NOT NULL, iv TEXT NOT NULL, ct TEXT NOT NULL)`);
+  sql.exec("CREATE TABLE IF NOT EXISTS connection_clock (slug TEXT PRIMARY KEY, ms INTEGER NOT NULL)");
 }
 
 /** One of an MCP server's tools as an action. It reads only when the server says it only reads. */
@@ -93,11 +96,11 @@ export function catalogOf(listings: Listing[], query: string): CatalogEntry[] {
 
 export class Connections {
   readonly #d: ConnectionsDeps;
-  readonly #mcp: McpClient;
+  // Legacy MCP servers can keep account state in a session. A probe or a new account gets a fresh client.
+  readonly #clients = new Map<string, McpClient>();
   readonly #tools = new Map<string, { at: number; actions: SourceAction[] }>();
   constructor(deps: ConnectionsDeps) {
     this.#d = deps;
-    this.#mcp = new McpClient(deps.fetcher);
     migrateConnections(deps.sql);
   }
 
@@ -106,7 +109,7 @@ export class Connections {
   list(): ConnectionShown[] { return this.#rows().map(shown); }
   state(): ConnectionsState { return { connections: this.list() }; }
   has(slug: string): boolean { return !!this.#row(slug); }
-  signedIn(): SourceApp[] { return this.#rows().filter((r) => r.state === "on").map((r) => ({ app: r.slug, name: r.name, logo: null })); }
+  signedIn(): SourceApp[] { return this.#rows().filter((r) => r.state === "on").map((r) => ({ app: r.slug, name: r.name, logo: null, stamp: r.at })); }
 
   /** Starts connecting: the app's sign-in page, or connected at once when its server asks for none. */
   async add(input: ConnectionAdd, origin: string): Promise<ConnectionAdded | { error: string }> {
@@ -115,10 +118,10 @@ export class Connections {
     if (listing.auth.kind === "key") return { error: "Needs its key" };
     const how: ConnectionHow = "slug" in input ? "link" : "address";
     if (!this.has(listing.slug) && this.#rows().length >= CONNECTIONS_MAX) return { error: `${CONNECTIONS_MAX} apps is the most` };
-    const probe = await this.#mcp.request({ url: listing.url, headers: {}, era: null }, "tools/list");
+    const before = this.#version(listing.slug);
+    const probe = await new McpClient(this.#d.fetcher).request({ url: listing.url, headers: {}, era: null }, "tools/list");
     if (probe.ok) {
-      await this.#save(listing, how, { kind: "none" }, probe.era);
-      return this.state();
+      return await this.#save(listing, how, { kind: "none" }, probe.era, before) ? this.state() : changed;
     }
     if (!("unauthorized" in probe)) return { error: `${listing.name}: ${probe.error}` };
     const found = await discover(this.#d.fetcher, listing.url, probe.challenge);
@@ -128,7 +131,7 @@ export class Connections {
     if (!client) return { error: `${listing.name} does not support this sign-in method.` };
     const verifier = randomText(48);
     const state = randomText(24);
-    const pending: Pending = { slug: listing.slug, name: listing.name, how, url: listing.url, verifier, client, tokenUrl: found.server.token, issuer: found.server.issuer, resource: found.resource, back };
+    const pending: Pending = { slug: listing.slug, name: listing.name, how, url: listing.url, verifier, client, tokenUrl: found.server.token, issuer: found.server.issuer, resource: found.resource, back, before };
     const now = this.#d.now().getTime();
     this.#d.sql.exec(`DELETE FROM connection_pending WHERE at < ?`, now - PENDING_MS);
     const sealed = await this.#d.seal(stateName(state), JSON.stringify(pending));
@@ -146,12 +149,13 @@ export class Connections {
     const text = await this.#d.open(stateName(state), { iv: row.iv, ct: row.ct });
     if (!text) return { error: "Not connected" };
     const p = JSON.parse(text) as Pending;
+    if (this.#version(p.slug) !== p.before) return changed;
     if (iss && iss.replace(/\/$/, "") !== p.issuer.replace(/\/$/, "")) return { error: "Not connected" };
     const tokens = await tokenRequest(this.#d.fetcher, p.tokenUrl, p.client, p.resource, { grant_type: "authorization_code", code, redirect_uri: p.back, code_verifier: p.verifier }, now);
     if ("error" in tokens) return { error: `Not connected: ${tokens.error}`.slice(0, 200) };
     const listing: Listing = { slug: p.slug, name: p.name, category: "other", url: p.url, auth: { kind: "link" } };
-    await this.#save(listing, p.how, { kind: "oauth", tokens, client: p.client, tokenUrl: p.tokenUrl, resource: p.resource }, this.#row(p.slug)?.era ?? null);
-    return { name: p.name };
+    const saved = await this.#save(listing, p.how, { kind: "oauth", tokens, client: p.client, tokenUrl: p.tokenUrl, resource: p.resource }, this.#row(p.slug)?.era ?? null, p.before);
+    return saved ? { name: p.name } : changed;
   }
 
   /** A key listing: the key goes in its header. Checked with the server before it is kept. */
@@ -165,31 +169,36 @@ export class Connections {
       if (!value || /[\r\n]/.test(value)) return { error: `Fill in ${f.label}` };
       headers[f.header] = `${f.prefix ?? ""}${value}`;
     }
-    const probe = await this.#mcp.request({ url: listing.url, headers, era: null }, "tools/list");
+    const before = this.#version(slug);
+    const probe = await new McpClient(this.#d.fetcher).request({ url: listing.url, headers, era: null }, "tools/list");
     if (!probe.ok) return { error: "unauthorized" in probe ? `${listing.name} refused the key` : `${listing.name}: ${probe.error}` };
-    await this.#save(listing, "key", { kind: "key", headers }, probe.era);
-    return this.state();
+    return await this.#save(listing, "key", { kind: "key", headers }, probe.era, before) ? this.state() : changed;
   }
 
   remove(slug: string): ConnectionsState {
+    if (this.has(slug)) this.#advance(slug);
     this.#d.sql.exec(`DELETE FROM connections WHERE slug = ?`, slug);
     this.#tools.delete(slug);
+    this.#clients.delete(slug);
+    this.#d.changed();
     return this.state();
   }
 
   /** What can be done in a connected app, those matching the words first. */
-  async actions(slug: string, query: string): Promise<SourceAction[]> {
+  async actions(slug: string, query: string, expected?: string): Promise<SourceAction[]> {
+    if (expected && this.#row(slug)?.at !== expected) throw new Error(changed.error);
     const all = await this.#list(slug);
+    if (expected && this.#row(slug)?.at !== expected) throw new Error(changed.error);
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return all.slice(0, FOUND);
     const score = (a: SourceAction): number => words.filter((w) => `${a.action} ${a.name} ${a.does}`.toLowerCase().includes(w)).length;
     return all.map((a) => [a, score(a)] as const).filter(([, s]) => s > 0).sort((x, y) => y[1] - x[1]).map(([a]) => a).slice(0, FOUND);
   }
 
-  async action(id: string): Promise<SourceAction | null> {
+  async action(id: string, expected?: string): Promise<SourceAction | null> {
     const m = CONNECTION_ACTION.exec(id);
     const row = m && this.#row(m[1]!);
-    if (!row || row.state !== "on") return null;
+    if (!row || row.state !== "on" || (expected && expected !== row.at)) return null;
     const found = (await this.#list(row.slug)).find(a => a.action === id);
     return found && this.#row(row.slug)?.at === row.at ? { ...found, stamp: row.at } : null;
   }
@@ -198,7 +207,7 @@ export class Connections {
     const m = CONNECTION_ACTION.exec(action.action);
     const row = m ? this.#row(m[1]!) : null;
     if (!m || !row) return { ok: false, data: `Direct actions for ${action.appName} are unavailable. Check for a saved website sign-in.` };
-    if (row.state !== "on" || (action.stamp && action.stamp !== row.at) ||
+    if (row.state !== "on" || (action.stamp && action.stamp !== row.at) || (stamp !== undefined && stamp !== row.at) ||
         (readApp && (readApp !== row.slug || row.at !== stamp || !action.reads))) {
       return { ok: false, data: "The app connection has changed" };
     }
@@ -211,6 +220,7 @@ export class Connections {
   async #list(slug: string): Promise<SourceAction[]> {
     const row = this.#row(slug);
     if (!row) throw new Error(`No catalog connection for ${slug}. Check for a saved website sign-in.`);
+    if (row.state !== "on") throw new Error(again(row.name));
     const kept = this.#tools.get(slug);
     const now = this.#d.now().getTime();
     if (kept && kept.at > now - TOOLS_MS) return kept.actions;
@@ -222,11 +232,12 @@ export class Connections {
       const tools = Array.isArray(reply.result.tools) ? reply.result.tools : [];
       for (const t of tools) {
         const a = asRecord(t) ? toolAction(slug, row.name, t as Json) : null;
-        if (a) actions.push(a);
+        if (a) actions.push({ ...a, stamp: row.at });
       }
       cursor = typeof reply.result.nextCursor === "string" ? reply.result.nextCursor : null;
       if (!cursor) break;
     }
+    if (this.#row(slug)?.at !== row.at) throw new Error(changed.error);
     this.#tools.set(slug, { at: now, actions });
     return actions;
   }
@@ -244,12 +255,14 @@ export class Connections {
     }
     const current = () => this.#row(row.slug)?.at === row.at;
     if (!current()) return { ok: false, error: "The app connection has changed" };
-    let reply = await this.#mcp.request({ url: row.url, headers: headersOf(kept), era: row.era }, method, params);
+    const client = this.#clients.get(row.slug) ?? new McpClient(this.#d.fetcher);
+    this.#clients.set(row.slug, client);
+    let reply = await client.request({ url: row.url, headers: headersOf(kept), era: row.era }, method, params);
     if (!reply.ok && "unauthorized" in reply && kept.kind === "oauth") {
       const renewed = await this.#refresh(row, kept);
       if (!renewed || !current()) return reply;
-      this.#mcp.forget(row.url);
-      reply = await this.#mcp.request({ url: row.url, headers: headersOf(renewed), era: row.era }, method, params);
+      client.forget(row.url);
+      reply = await client.request({ url: row.url, headers: headersOf(renewed), era: row.era }, method, params);
     }
     if (!current()) return { ok: false, error: "The app connection has changed" };
     if (!reply.ok && "unauthorized" in reply) this.#mark(row.slug, "again");
@@ -269,13 +282,35 @@ export class Connections {
     return next;
   }
 
-  #mark(slug: string, state: "on" | "again"): void { this.#d.sql.exec(`UPDATE connections SET state = ? WHERE slug = ?`, state, slug); }
+  #mark(slug: string, state: "on" | "again"): void {
+    this.#d.sql.exec(`UPDATE connections SET state = ? WHERE slug = ?`, state, slug);
+    this.#d.changed();
+  }
 
-  async #save(listing: Listing, how: ConnectionHow, kept: Kept, era: Era | null): Promise<void> {
+  // Deletion advances the same clock as a save, even if there is no row when a late OAuth callback arrives.
+  #version(slug: string): number {
+    const version = this.#d.sql.exec<{ ms: number }>("SELECT ms FROM connection_clock WHERE slug = ?", slug)[0];
+    if (version) return version.ms;
+    const legacy = this.#row(slug);
+    return legacy ? Date.parse(legacy.at) : 0;
+  }
+
+  #advance(slug: string): string {
+    const ms = Math.max(this.#d.now().getTime(), this.#version(slug) + 1);
+    this.#d.sql.exec("INSERT OR REPLACE INTO connection_clock (slug, ms) VALUES (?, ?)", slug, ms);
+    return new Date(ms).toISOString();
+  }
+
+  async #save(listing: Listing, how: ConnectionHow, kept: Kept, era: Era | null, before: number): Promise<boolean> {
     const sealed = await this.#d.seal(sealName(listing.slug), JSON.stringify(kept));
+    if (this.#version(listing.slug) !== before) return false;
+    const at = this.#advance(listing.slug);
     this.#d.sql.exec(`INSERT OR REPLACE INTO connections (slug, name, how, url, state, era, at, iv, ct) VALUES (?, ?, ?, ?, 'on', ?, ?, ?, ?)`,
-      listing.slug, listing.name, how, listing.url, era, this.#d.now().toISOString(), sealed.iv, sealed.ct);
+      listing.slug, listing.name, how, listing.url, era, at, sealed.iv, sealed.ct);
     this.#tools.delete(listing.slug);
+    this.#clients.delete(listing.slug);
+    this.#d.changed();
+    return true;
   }
 
   #rows(): Row[] { return this.#d.sql.exec<Row>(`SELECT * FROM connections ORDER BY name`); }

@@ -1,8 +1,8 @@
 // The voice session is created through the daemon. There is no client token: the key stays here.
 // The page posts its WebRTC offer; the daemon adds the session config and returns OpenAI's answer.
 // With no key, and a ChatGPT sign-in that opens live voice, the offer goes through Codex instead (codex-voice.ts).
-import { appStatus } from "../cloud/app-access.ts";
-import { mannerLine } from "@egg/schema";
+import { appRevision, appStatus } from "../cloud/app-access.ts";
+import { mannerLine, type AppStatus } from "@egg/schema";
 import { personalityNow } from "../hatchlings/character.ts";
 import { HttpError } from "../http/router.ts";
 import { canTryCodexLive, codexLive, liveAccount } from "../runs/codex-live.ts";
@@ -25,8 +25,8 @@ export function voiceError(status: number, body: string): string {
 
 type Turn = { role: "user" | "assistant"; text: string };
 type Options = { appFacts: string; model?: string; drawerModel?: string; hatchlingName?: string; manner?: string; eggSummary?: string; helperJobs?: string; resume?: Turn[]; delegation?: "responses" | "client" };
-type Voice = { buildSessionConfig: (o: Options) => unknown; voiceInstructions: (o: Options) => string; drawerInstructions: (jobs?: string) => string; PAGE_TOOLS: PageTool[] };
-export type VoiceSession = { sdp: string; sessionId: string; via?: "codex"; calls?: string };
+type Voice = { buildSessionConfig: (o: Options) => unknown; voiceInstructions: (o: Options) => string; drawerInstructions: (jobs?: string, appFacts?: string) => string; PAGE_TOOLS: PageTool[] };
+export type VoiceSession = { sdp: string; sessionId: string; via?: "codex"; calls?: string; apps: AppStatus };
 
 const jobsOf = (s: Services) => "Helper jobs: " + Object.values(s.egg.definition.hatchlings).map(h => `${s.talks.name(h.id)} (${h.id}): ${h.job}`).join("\n");
 
@@ -51,9 +51,10 @@ export class LivePreparation {
     const check = codexLive(command);
     void check.then(ok => { if (!ok && this.account === account) this.threads.clear(); });
     if (!canTryCodexLive()) return;
-    void import("@egg/voice/node").then(voice => {
-      if (this.account !== account || !canTryCodexLive()) return;
-      this.threads.prepare({ command, cwd: s.egg.dir, drawer: voice.drawerInstructions(jobsOf(s)), tools: voice.PAGE_TOOLS });
+    void Promise.all([import("@egg/voice/node"), appStatus(s)]).then(([voice, apps]) => {
+      if (this.account !== account || !canTryCodexLive() || apps.revision !== appRevision(s)) return;
+      // The standby key includes the drawer prompt. A new sign-in retires the old spare (E9).
+      this.threads.prepare({ command, cwd: s.egg.dir, drawer: voice.drawerInstructions(jobsOf(s), apps.facts), tools: voice.PAGE_TOOLS });
     }).catch(() => { /* retry on the next check or start */ });
   }
 
@@ -75,9 +76,19 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
   const first = def.hatchlings.h_first;
   const eggSummary = `Workspace "${def.egg.name}". Collections: ${Object.values(def.collections).map((c) => `${c.name} (${c.id})`).join(", ") || "none yet"}. Pages: ${Object.values(def.pages).map((p) => `${p.title} (${p.id})`).join(", ") || "none yet"}. Opal and helpers: ${Object.values(def.hatchlings).map((h) => `${s.talks.name(h.id)} (${h.id})`).join(", ")}.`;
   const helperJobs = jobsOf(s);
-  const options: Options = { appFacts: (await appStatus(s)).facts, model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation };
+  let apps = await appStatus(s);
+  // An account change can invalidate a read before the Codex subscription exists.
+  if (apps.revision !== appRevision(s)) apps = await appStatus(s);
+  const options: Options = { appFacts: apps.facts, model: s.settings.models.voice, drawerModel: s.settings.models.drawer, hatchlingName: first?.name ?? undefined, manner: first ? mannerLine(personalityNow(s, first)) : "", eggSummary, helperJobs, resume, delegation };
   if (account.aborted && !s.keys.openai) throw new Error("ChatGPT sign-in changed");
-  if (!s.keys.openai) return startCodexVoice({ command: command!, sdp, prompt: voice.voiceInstructions(options), drawer: voice.drawerInstructions(helperJobs), tools: voice.PAGE_TOOLS, resume, cwd: s.egg.dir }, s.livePreparation.threads, account);
+  if (!s.keys.openai) {
+    const opened = await startCodexVoice({
+      command: command!, sdp, apps, prompt: voice.voiceInstructions(options), drawer: voice.drawerInstructions(helperJobs, apps.facts),
+      tools: voice.PAGE_TOOLS, resume, cwd: s.egg.dir,
+      watchApps: push => s.egg.stream.subscribe(event => { if (event.type === "apps") push(event.status); }),
+    }, s.livePreparation.threads, account);
+    return { ...opened, apps };
+  }
   const session = voice.buildSessionConfig(options);
   const res = await fetch("https://api.openai.com/v1/live/sessions", {
     method: "POST", headers: { authorization: `Bearer ${s.keys.openai}`, "content-type": "application/json" },
@@ -85,5 +96,5 @@ export async function createVoiceSession(s: Services, sdp: string, resume: Turn[
   });
   if (!res.ok) throw new HttpError(res.status === 401 || res.status === 429 ? 402 : 502, voiceError(res.status, await res.text()));
   const json = (await res.json()) as { session: { id: string }; transport: { sdp: string } };
-  return { sdp: json.transport.sdp, sessionId: json.session.id };
+  return { sdp: json.transport.sdp, sessionId: json.session.id, apps };
 }

@@ -127,6 +127,7 @@ export class Hub extends DurableObject<Env> {
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
       fetcher: (input, init) => fetch(input, init),
       catalog: CATALOG,
+      changed: () => this.nudge({ type: "apps" }),
       now: () => new Date(),
     });
     this.#wallet = new Wallet({
@@ -137,6 +138,12 @@ export class Hub extends DurableObject<Env> {
     });
     this.#logins = new Logins({
       sql: this.#sql,
+      changed: () => this.nudge({ type: "apps" }),
+      stop: async (helper, run) => {
+        const mine = this.#copyId();
+        if (mine === undefined) throw new Error("Could not verify the helper account");
+        await this.env.HATCHLING.getByName(helperObject(mine, helper)).revokeLogin(run);
+      },
       seal: (name, value) => seal(env.EGG_VAULT_KEY, name, value),
       open: (name, sealed) => open(env.EGG_VAULT_KEY, name, sealed),
       now: () => new Date(),
@@ -318,16 +325,20 @@ export class Hub extends DurableObject<Env> {
   }
 
   appsSignedIn(): SourceApp[] { return this.#connections.signedIn(); }
-  appActions(app: string, query: string): Promise<SourceAction[]> {
-    return this.#connections.actions(app, query.trim().slice(0, 120));
+  appActions(app: string, query: string, expected?: string): Promise<SourceAction[]> {
+    return this.#connections.actions(app, query.trim().slice(0, 120), expected);
   }
-  appAction(action: string): Promise<SourceAction | null> { return this.#connections.action(action); }
+  appAction(action: string, expected?: string): Promise<SourceAction | null> { return this.#connections.action(action, expected); }
   appRun(action: SourceAction, args: Record<string, unknown>, readApp?: string, stamp?: string): Promise<SourceRan> {
     return this.#connections.run(action, args, readApp, stamp);
   }
 
   // Apps from Opal's own catalog: plan/58-connections.md. A sign-in is opened only to call the app.
 
+  /** Both lists in one synchronous Hub turn, before another save or removal can run. */
+  appAccess(): ConnectionsState & LoginsState {
+    return { connections: this.#connections.list(), logins: this.#logins.list() };
+  }
   connections(): ConnectionsState { return this.#connections.state(); }
   connectionAdd(input: ConnectionAdd, origin: string): Promise<ConnectionAdded | { error: string }> { return this.#connections.add(input, origin); }
   connectionKey(slug: string, fields: Record<string, string>): Promise<ConnectionsState | { error: string }> { return this.#connections.putKey(slug, fields); }
@@ -352,13 +363,7 @@ export class Hub extends DurableObject<Env> {
   logins(): LoginsState { return this.#logins.state(); }
   login(site: string) { return this.#logins.current(site); }
   loginPut(site: string, input: LoginPut): Promise<LoginsState | { error: string }> { return this.#logins.put(site, input); }
-  loginRemove(site: string): Promise<LoginsState> {
-    const mine = this.#copyId();
-    return this.#logins.revoke(site, async (helper, run) => {
-      if (mine === undefined) throw new Error("Could not verify the helper account");
-      await this.env.HATCHLING.getByName(helperObject(mine, helper)).revokeLogin(run);
-    });
-  }
+  loginRemove(site: string): Promise<LoginsState> { return this.#logins.revoke(site); }
   loginOpen(site: string, user: { helper: string; run: string; version?: string }): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> { return this.#logins.open(site, user); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */

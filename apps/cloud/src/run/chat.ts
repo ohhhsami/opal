@@ -1,4 +1,5 @@
 import { enqueue, nextWork, workFor, type ChatWork, type DueWork } from "./work-queue.ts";
+import { currentAppUses } from "./app-access.ts";
 // A message from the owner's phone, answered by the cloud half because the local half did not take it.
 // Each message is a run. The run's last words are the reply. What it proposes waits in the inbox for the Mac.
 import { expectedResult, newId, type ChannelName, type InboxAck } from "@egg/schema";
@@ -102,12 +103,23 @@ export async function afterRun(core: Core, loop: RunLoop, run: Run): Promise<voi
     const route: ChatWork = work ? JSON.parse(work.payload) : { channel: chatChannel(sql) };
     const expectation = expectedResult(route.texts?.join("\n") ?? "");
     const file = expectation === "file" || expectation === "markdown";
-    const receipt = file && sql.exec<{note: string}>("SELECT note FROM inbox WHERE run=? AND kind='file' AND note LIKE 'Verified file_%' ORDER BY seq DESC LIMIT 1",run.id)[0];
-    const last = getMeta<Result & { run: string }>(sql, "run.result");
-    const answered = run.outcome?.startsWith("done") && (run.answer || last?.run === run.id && last.text);
-    if (work) sql.exec("UPDATE work_queue SET verification=? WHERE id=?", file ? receipt ? "verified" : "unverified" : expectation === "answer" && answered ? "answered" : "unverified",work.id);
-    const reply = file ? receipt ? receipt.note : sql.exec("SELECT seq FROM inbox WHERE run=? AND kind='file' AND acked_at IS NULL",run.id).length
-      ? "The file is waiting for verification on your Mac." : "The requested file is missing." : chatReply(sql, run);
+    const current = await currentAppUses(core, run.id);
+    let verification = "unverified";
+    let reply: string;
+    if (!current) {
+      reply = "I couldn’t verify the same app connection. Please ask again.";
+    } else if (file) {
+      const receipt = sql.exec<{ note: string }>("SELECT note FROM inbox WHERE run=? AND kind='file' AND note LIKE 'Verified file_%' ORDER BY seq DESC LIMIT 1", run.id)[0];
+      if (receipt) verification = "verified";
+      reply = receipt?.note ?? (sql.exec("SELECT seq FROM inbox WHERE run=? AND kind='file' AND acked_at IS NULL", run.id).length
+        ? "The file is waiting for verification on your Mac." : "The requested file is missing.");
+    } else {
+      const last = getMeta<Result & { run: string }>(sql, "run.result");
+      const answered = run.outcome?.startsWith("done") && (run.answer || last?.run === run.id && last.text);
+      if (expectation === "answer" && answered) verification = "answered";
+      reply = chatReply(sql, run);
+    }
+    if (work) sql.exec("UPDATE work_queue SET verification=? WHERE id=?", verification, work.id);
     if (!work?.delivery || work.delivery === "unknown" && route.request) {
       if (work) sql.exec("UPDATE work_queue SET delivery='unknown' WHERE id=?", work.id);
       const sent = await core.say(reply, true, route.channel, route.request, "reply").catch(() => null);
@@ -148,6 +160,7 @@ export async function sayNow(core: Core, text: string): Promise<{ ok: boolean; e
   if (n >= SAYS_PER_RUN) return { ok: false, error: "Enough for one run. Put the rest in your final answer." };
   const line = text.trim().slice(0, 2000);
   if (!line) return { ok: false, error: "text: say something" };
+  if (!(await currentAppUses(core, run.id)) || activeRun(core.sql)?.id !== run.id) return { ok: false, error: "Could not verify the current run and app connections." };
   setMeta(core.sql, "chat.said", { run: run.id, n: n + 1 });
   const work = workFor(core.sql, run.id);
   const route = work ? JSON.parse(work.payload) as ChatWork : undefined;

@@ -1,10 +1,11 @@
+import type { AppBinding } from "@egg/schema";
 // Keep the owner's unfinished step, never a credential or a new permission (E7, E9).
 import { createHash } from "node:crypto";
 import type { Services } from "../services.ts";
 import type { RunContext } from "./tools.ts";
 
 export const WAITING_APP = "Waiting for app access";
-export type SetupWork = { request: string; run: string; account?: string; talk?: string; here?: boolean };
+export type SetupWork = { request: string; run: string; appChange?: boolean; account?: string; talk?: string; here?: boolean };
 
 export function accountStamp(s: Services): string {
   // The worker mark includes private keys. Only persist a fingerprint.
@@ -16,7 +17,7 @@ export function pauseForSetup(s: Services, run: RunContext): SetupWork | undefin
   const id = requests.forHandoff(run.id, run.talk ?? run.thread);
   if (!id || requests.get(id)?.status !== "working") return;
   if (!requests.waitForSetup(id, run.id)) return;
-  return { request: id, run: run.id, talk: run.talk, here: run.here,
+  return { request: id, run: run.id, appChange: run.appChange, talk: run.talk, here: run.here,
     account: s.cloud.connected || s.reach.begun ? accountStamp(s) : undefined };
 }
 
@@ -30,7 +31,7 @@ export function releaseWork(s: Services, work: SetupWork, reason: string) {
   if (currentWork(s, work)) s.runs.requests.reopen(work.request, reason);
 }
 
-export function resumeAfterSetup(s: Services, work: SetupWork, status: string) {
+export function resumeAfterSetup(s: Services, work: SetupWork, status: string, binding?: AppBinding) {
   const r = currentWork(s, work);
   if (!r) return;
   const thread = s.runs.requests.threadOf(r.id);
@@ -45,7 +46,7 @@ export function resumeAfterSetup(s: Services, work: SetupWork, status: string) {
   // The guide was consumed synchronously. Start beside other work, in the original conversation.
   const failed = () => releaseWork(s, work, "Ready to continue");
   void s.runs.start({
-    origin: "chat", source: "chat", appTask: true, hatchling: r.hatchling, thread, talk: work.talk, here: work.here,
+    origin: "chat", source: "chat", appTask: true, appChange: work.appChange, bindings: binding ? [binding] : undefined, hatchling: r.hatchling, thread, talk: work.talk, here: work.here,
     request: r.text, topic: r.topic ?? undefined, again: r.id, busy: "beside",
     extra: `Apps found a connection for this paused request. Delegate the work to a helper if you are Opal. ${status}
 Resume only the unfinished step. Check current permission before acting. Do not repeat completed work or assume any approval for changes, sending, scheduling or payment. Verify the result.`,

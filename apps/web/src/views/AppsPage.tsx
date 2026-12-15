@@ -74,7 +74,7 @@ export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; 
   const now = picked?.kind === "personal" && picked.app.site !== openSite
     ? personalConnection(picked.app, apps.items)
     : items.find((i) => i.key === keyOf(picked) || i.id === pickedId);
-  const shown: Picked | null = now ? { kind: "item", item: now } : picked?.kind === "item" ? null : picked;
+  const shown: Picked | null = now ? { kind: "item", item: now, replacement: now.again ? catalog.find(c => c.slug === now.id && c.kind === "key") : undefined } : picked?.kind === "item" ? null : picked;
   const on = keyOf(shown);
   const closeDetail = () => { apps.clearError(); setPicked(null); };
 

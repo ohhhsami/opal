@@ -335,6 +335,7 @@ export type StreamEvent = { seq: number; at: string } & (
   | { type: "pins"; pins: Pin[] }
   /** What the owner still needs to set up, including helper model access. */
   | { type: "setup.open"; id: string; thread: string }
+  | { type: "apps"; status: import("./app-access.ts").AppStatus }
   | { type: "setups"; setups: SetupRequest[] }
   /** What the heartbeat raised that is still open, whole each time. */
   | { type: "nudges"; nudges: Suggestion[] }

@@ -1,8 +1,14 @@
-import type { LoginsView } from "@egg/schema";
+import { appConnectionFacts, type ConnectionShown, type LoginsView } from "@egg/schema";
 import { fileURLToPath } from "node:url";
 import { chromium, type Page } from "playwright-core";
 import { createServer } from "vite";
 import { expect, it } from "vitest";
+
+function snapshot(websites: LoginsView, connections: ConnectionShown[] = []) {
+  return { catalog: { cloud: true, own: true, connections }, websites, status: {
+    ...appConnectionFacts(connections, websites.logins), revision: Date.now(), catalogChecked: true, sitesChecked: true,
+  } };
+}
 
 async function withApps(skip: () => void, run: (tab: Page, url: string) => Promise<void>, fixture = "test/fixtures/app-sign-in.html") {
   const browser = await chromium.launch({ channel: "chrome" }).catch((e: Error) => {
@@ -27,7 +33,7 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
   await withApps(skip, async (tab, url) => {
     const logins: LoginsView = { cloud: true, logins: [], open: null, failed: null };
     await tab.addInitScript(() => addEventListener("egg:apps", e => {
-      document.documentElement.dataset.voiceApps = (e as CustomEvent<string>).detail;
+      document.documentElement.dataset.voiceApps = (e as CustomEvent<{facts: string}>).detail.facts;
     }));
     const voiceApps = () => tab.evaluate(() => document.documentElement.dataset.voiceApps);
     const site = "mail.google.com";
@@ -35,7 +41,7 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await tab.route("**/api/**", route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
-      if (path === "/api/connections") return route.fulfill({ json: { cloud: true, connections: [] } });
+      if (path === "/api/apps/access") return route.fulfill({ json: snapshot(logins) });
       if (path === "/api/connections/catalog") return route.fulfill({ json: { apps: [["Notion", "notes"], ["Todoist", "work"], ["Dropbox", "files"]].map(([name, category]) => ({ slug: name.toLowerCase(), name, category, kind: "link" })) } });
       if (path === "/api/logins/browser") {
         logins.open = req.method() === "POST" ? req.postDataJSON().site : null;
@@ -116,7 +122,7 @@ it("shows one saved Calendar and never requests provider setup or suggestions", 
     await tab.route("**/api/**", route => {
       const { pathname } = new URL(route.request().url());
       switch (pathname) {
-        case "/api/connections": return route.fulfill({ json: { cloud: true, own: true, connections: [] } });
+        case "/api/apps/access": return route.fulfill({ json: snapshot({ cloud: true, logins: [{ site: "calendar.google.com", domains: ["google.com"], at: "A" }], open: null, failed: null }) });
         case "/api/connections/catalog": return route.fulfill({ json: { apps: [] } });
         case "/api/logins": return route.fulfill({ json: { cloud: true, logins: [{ site: "calendar.google.com" }], open: null, failed: null } });
         default: unexpected.push(pathname); return route.abort();
@@ -153,6 +159,7 @@ it("opens the sixth approval from Chats and leaves connection to the owner", asy
     await tab.route("**/api/**", route => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
+      if (path === "/api/apps/access") return route.fulfill({ json: snapshot({ cloud: true, logins: [], open: null, failed: null }) });
       if (path === "/api/setup/requests/refresh") refreshes++;
       else if (req.method() !== "GET") changes.push(req.method() + " " + path);
       return route.fulfill({ json: { cloud: true, connections: [], apps: [], logins: [] } });
@@ -198,4 +205,38 @@ it("opens the right helper sign-in and brings back a hidden task to answer it", 
     await tab.getByRole("button", { name: "Send answer" }).click();
     await expect.poll(() => answers).toEqual([{ text: "Shop B" }]);
   }, "test/fixtures/setup-bell.html");
+});
+
+it("replaces an expired key in Apps and publishes only the new version to voice", async ({ skip }) => {
+  await withApps(skip, async (tab, url) => {
+    const app: ConnectionShown = { name: "GitHub", slug: "github", how: "key", state: "again", at: "first" };
+    const submissions: object[] = [];
+    await tab.addInitScript(() => addEventListener("egg:apps", e => {
+      document.documentElement.dataset.voiceApps = (e as CustomEvent<{ facts: string }>).detail.facts;
+    }));
+    const facts = () => tab.evaluate(() => document.documentElement.dataset.voiceApps);
+    await tab.route("**/api/**", route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (path === "/api/apps/access") return route.fulfill({ json: snapshot({ cloud: true, logins: [], open: null, failed: null }, [app]) });
+      if (path === "/api/connections/catalog") return route.fulfill({ json: { apps: [
+        { name: app.name, slug: app.slug, category: "work", kind: "key", fields: [{ id: "token", label: "API key" }] },
+      ] } });
+      if (path === "/api/connections/github" && req.method() === "PUT") {
+        submissions.push(req.postDataJSON());
+        Object.assign(app, { state: "on", at: "second" });
+      }
+      return route.fulfill({ json: { connections: [app] } });
+    });
+    await tab.goto(url, { timeout: 30000 });
+    await expect.poll(facts).toContain("GitHub needs a new direct connection");
+    await tab.getByRole("button", { name: /GitHub Sign in again/ }).click();
+    const dialog = tab.getByRole("dialog", { name: "GitHub" });
+    await dialog.getByLabel("API key").fill("fixture-secret");
+    await dialog.getByRole("button", { name: "Connect", exact: true }).click();
+    await dialog.getByRole("img", { name: "Connected" }).waitFor();
+    expect(submissions).toEqual([{ fields: { token: "fixture-secret" } }]);
+    await expect.poll(facts).toContain("Direct version: second");
+    expect(await facts()).not.toContain("fixture-secret");
+  });
 });

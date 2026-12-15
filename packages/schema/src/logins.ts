@@ -4,6 +4,16 @@ import { z } from "zod";
 
 /** The most logins kept. */
 export const LOGINS_MAX = 30;
+
+/** Use the same host rules when selecting a helper and when its cloud browser visits a site. */
+export function hostMatches(pattern: string, host: string): boolean {
+  const p = pattern.trim().toLowerCase();
+  const h = host.toLowerCase();
+  if (!p) return false;
+  if (p === "*") return true;
+  if (p.startsWith("*.")) return h.endsWith(p.slice(1)) && h.length > p.length - 1;
+  return h === p || h.endsWith(`.${p}`);
+}
 /** The most a session may weigh, as JSON. */
 export const SESSION_MAX = 512 * 1024;
 
@@ -52,7 +62,8 @@ export const LoginPut = z.strictObject({ renewing: z.string().max(40).optional()
 export type LoginPut = z.infer<typeof LoginPut>;
 
 /** What may be shown of a login: never the session. `at`: when it was last saved. */
-export type LoginShown = { site: string; domains: string[]; at: string };
+/** A renewal keeps the original manual sign-in version in binding. */
+export type LoginShown = { binding?: string; site: string; domains: string[]; at: string };
 export type LoginsState = { logins: LoginShown[] };
 /** Website logins in Settings, Apps: the sites kept, the site whose window is open on the Mac, and why the last save did not keep. */
 export type LoginsView = LoginsState & { cloud: boolean; open: string | null; failed: string | null };

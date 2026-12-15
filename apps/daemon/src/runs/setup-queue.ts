@@ -1,6 +1,6 @@
 // Setup can outlive a thread. Keep the original request so the bell can follow it from a prerequisite
 // (e.g. sign in to Opal) to the actual app, without ever connecting on the owner's behalf (E9).
-import { API_KEY, newId, personalWebsite, siteOf, type CloudModel, type SetupRequest } from "@egg/schema";
+import { API_KEY, newId, personalWebsite, siteOf, type AppBinding, type CloudModel, type SetupRequest } from "@egg/schema";
 import { appMark } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 import { currentWork, releaseWork, resumeAfterSetup, type SetupWork } from "./setup-work.ts";
@@ -139,18 +139,20 @@ export function skipSetup(s: Services, id: string) {
   if (removed) for (const work of jobs(removed)) releaseWork(s, work, "Setup postponed");
 }
 
-export function finishSetup(s: Services, kind: SetupKind, name: string, ready: string) {
+export function finishSetup(s: Services, kind: SetupKind, name: string, ready: string, binding?: AppBinding) {
   const list = pending(s);
   const found = list.find(p => key(p.kind, p.name) === key(kind, name));
-  if (!found) return;
+  if (!found || (found.kind === "site" && binding?.kind === "direct")) return;
   save(s, list.filter(p => p !== found));
-  for (const work of jobs(found)) resumeAfterSetup(s, work, ready);
+  for (const work of jobs(found)) resumeAfterSetup(s, work, ready, binding);
 }
 
-export async function refreshPending(s: Services, resolve: (s: Services, kind: SetupKind, name: string) => Promise<Resolution>) {
-  const changes = new Map<string, SetupRequest | string>();
+export async function refreshPending(s: Services, resolve: (s: Services, kind: SetupKind, name: string) => Promise<Resolution>, appTasksOnly = false) {
+  if (appTasksOnly && !s.egg.db.meta(KEY)) return;
+  const changes = new Map<string, SetupRequest | { ready: string; binding?: AppBinding }>();
   const mark = appMark(s);
   for (const { kind, name, card, work } of pending(s)) {
+    if (appTasksOnly && (!work || kind !== "app" && kind !== "site")) continue;
     if (kind === "helper-computer" || kind === "helper-quota") continue;
     if (kind === "helper-model") {
       // The same state read as the helper sheet updates the card. A failed read proves nothing.
@@ -159,7 +161,7 @@ export async function refreshPending(s: Services, resolve: (s: Services, kind: S
     }
     const result = await resolve(s, kind, name).catch(() => null);
     if (!result || typeof result === "string") continue;
-    changes.set(card.id, "ready" in result ? result.ready : { ...card, ...result, title: work ? result.title.replace(/\?$/, "") + " to continue?" : result.title });
+    changes.set(card.id, "ready" in result ? result : { ...card, ...result, title: work ? result.title.replace(/\?$/, "") + " to continue?" : result.title });
   }
   if (!changes.size || mark !== appMark(s)) return;
   // A newer request or a dismissal wins over a slow status check.
@@ -168,8 +170,8 @@ export async function refreshPending(s: Services, resolve: (s: Services, kind: S
   const next = current.flatMap(p => {
     const card = changes.get(p.card.id);
     if (p.work && !jobs(p).some(w => currentWork(s, w))) return [];
-    if (typeof card !== "string") return [{ ...p, card: card ?? p.card }];
-    for (const work of jobs(p)) resume.push(() => resumeAfterSetup(s, work, card));
+    if (!card || !("ready" in card)) return [{ ...p, card: card ?? p.card }];
+    for (const work of jobs(p)) resume.push(() => resumeAfterSetup(s, work, card.ready, card.binding));
     return [];
   });
   if (JSON.stringify(next) !== JSON.stringify(current)) save(s, next);

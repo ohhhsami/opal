@@ -3,6 +3,7 @@
 import { errorText } from "../http.ts";
 import { INTERNAL_HOST } from "../net/policy.ts";
 import { getMeta, setMeta, type Sql } from "../store/sql.ts";
+import { openedLogins } from "../store/browser-logins.ts";
 import { archiveCommand, type BackupRecord, streamToR2, unpackCommand } from "./backup.ts";
 import { BACKUP_EXCLUDE, BIN, BOOTSTRAP, BUILD_LOG, EGG_DIR, ENTRYPOINT, FIRST_ENTRYPOINT, LIBRARY, MANAGED_IMAGE, USER, WORKSPACE, machineEnv } from "./env.ts";
 import { buildFailure } from "./build-log.ts";
@@ -256,7 +257,8 @@ export class Machine {
 
   /** Backs up /workspace to R2. This is the long-term copy and the floor when a snapshot is missing. */
   backup(): Promise<void> {
-    return this.#exclusive(async () => {
+    return this.withDisk(async () => {
+      if (openedLogins(this.#sql).length) throw new Error("A temporary website sign-in is still open");
       const key = `h/${this.#id}/backups/${Date.now()}.tar.zst`;
       const process = await this.container.exec(archiveCommand(WORKSPACE, BACKUP_EXCLUDE), { env: this.env(), user: USER, stderr: "ignore" });
       if (!process.stdout) throw new Error("The workspace could not be read");
@@ -280,7 +282,8 @@ export class Machine {
 
   /** Snapshots the whole disk: installed software and browser sign-ins. Beta, so a failure is noted, not fatal. */
   snapshot(): Promise<boolean> {
-    return this.#exclusive(async () => {
+    return this.withDisk(async () => {
+      if (openedLogins(this.#sql).length) return false;
       try {
         const taken = await this.container.snapshotContainer({ name: this.#id });
         const image = this.state.baseImage ?? IMAGE_KEY;
@@ -303,6 +306,7 @@ export class Machine {
   /** Saves, then stops the machine. A machine whose state could not be saved at all is left running. */
   async sleep(): Promise<boolean> {
     if (!this.running) return true;
+    if (openedLogins(this.#sql).length) return false;
     // A machine that never finished building holds nothing worth saving, and must not be kept up waiting for a save.
     if (!this.state.baseImage) {
       await this.container.destroy();
@@ -351,8 +355,8 @@ export class Machine {
     setMeta(this.#sql, "machine", { ...this.state, ...patch });
   }
 
-  /** Backups and snapshots read the disk, so they never overlap. */
-  #exclusive<T>(work: () => Promise<T>): Promise<T> {
+  /** An in-flight backup or snapshot must finish before browser cookies are installed. */
+  withDisk<T>(work: () => Promise<T>): Promise<T> {
     const next = this.#disk.then(work, work);
     this.#disk = next.catch(() => undefined);
     return next;

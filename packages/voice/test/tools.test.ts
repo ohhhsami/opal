@@ -111,6 +111,13 @@ describe("toCard", () => {
 });
 
 describe("session config", () => {
+  it("starts the speaker and Responses drawer with the same current Apps facts", () => {
+    const appFacts = "Gmail is connected through a saved website sign-in. Sign-in version: replacement.";
+    const session = buildSessionConfig({ appFacts, resume: [{ role: "assistant", text: "Gmail was removed." }] });
+    expect(session.instructions).toContain(appFacts);
+    expect("responses" in session.delegation && session.delegation.responses.instructions).toContain(appFacts);
+  });
+
   it("defaults to Responses delegation with the page tools", () => {
     const session = buildSessionConfig({ hatchlingName: "Pip", eggSummary: "Orders and suppliers for a bakery." });
     expect(session.model).toBe("gpt-live-1.1");

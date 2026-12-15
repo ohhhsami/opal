@@ -76,7 +76,7 @@ describe("what a copy may ask", () => {
     }
     for (const [method, path] of [
       ["GET", "/computers"], ["GET", "/wallet"], ["POST", "/wallet"], ["PUT", "/wallet/card_a"], ["DELETE", "/wallet/card_a"],
-      ["GET", "/logins"], ["PUT", "/logins/site.example"], ["DELETE", "/logins/site.example"],
+      ["GET", "/apps/access"], ["GET", "/logins"], ["PUT", "/logins/site.example"], ["DELETE", "/logins/site.example"],
       ["GET", "/vault"], ["PUT", "/vault/key"], ["DELETE", "/vault/key"], ["GET", "/calls"], ["POST", "/calls"],
       ["PUT", "/channels/call"], ["POST", "/channels/email/pair"], ["GET", "/links/lk_x/tunnel"], ["GET", "/hooks/h_first/w_1"],
     ] as const) {
@@ -100,8 +100,9 @@ describe("what a copy may ask", () => {
 
   it("serves website sessions and cards from the selected hub", async () => {
     for (const name of ["one", "two"]) {
-      const here = { hub: { logins: () => ({ logins: [name] }), wallet: () => ({ cards: [name] }) } } as unknown as Place;
+      const here = { hub: { appAccess: () => ({ connections: [name], logins: [name] }), logins: () => ({ logins: [name] }), wallet: () => ({ cards: [name] }) } } as unknown as Place;
       const req = new Request("https://shared.test");
+      expect(await (await loginsAsked(route("GET", "/apps/access"), req, here))!.json()).toEqual({ connections: [name], logins: [name] });
       expect(await (await loginsAsked(route("GET", "/logins"), req, here))!.json()).toEqual({ logins: [name] });
       expect(await (await walletAsked(route("GET", "/wallet"), req, here))!.json()).toEqual({ cards: [name] });
     }

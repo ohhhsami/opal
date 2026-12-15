@@ -26,7 +26,7 @@ import { type Pick, pickModel, remember, standIn, summarise } from "./model-pick
 import { modelLabel, type Tier } from "./models.ts";
 import type { DriveResult, DriveUsage } from "./driver.ts";
 import { keepStopped, keptFor, keptNote, takeKept } from "./kept.ts";
-import { appContext } from "../cloud/app-access.ts";
+import { appContext, appProgress, retryAppWork } from "./app-handoff.ts";
 import { setupContext } from "./setup-offer.ts";
 import { directPersonalLookup } from "../personal/view-tools.ts";
 import { eggTools, type RunContext } from "./tools.ts";
@@ -77,6 +77,7 @@ export class Runs extends RunRegistry {
    */
   async start(input: StartInput): Promise<Outcome | null> {
     if (this.closing) return null;
+    if (input.again && !input.appTask) input = { ...input, ...retryAppWork(this.s, input.again) };
     this.s.evolution.interrupt();
     const named = this.s.egg.definition.hatchlings[input.hatchling];
     if (!named) throw new Error(`No assistant ${input.hatchling}`);
@@ -235,7 +236,8 @@ export class Runs extends RunRegistry {
         record: r => { tokens += r.tokens; used.push(...spent(r)); },
       });
     };
-    const context: RunContext = { id: run.id, appTask: input.appTask, checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds };
+    const context: RunContext = { id: run.id, appTask: input.appTask, bindings: input.bindings, appChange: input.appChange,
+      checkCreature, memory: sessionKey, hatchling: h, tree, cwd, origin: input.origin, source: run.source, thread: a.thread, here: input.here, talk: input.talk, chain: input.chain ?? { depth: 0, waiting: [] }, side, part: !!input.part, make: !!input.make, builds: !!input.builds };
     // Opal's hands on this computer, when the owner turned them on (plan/55-computer-use.md).
     const localTools = usesComputer(h.id) ? await computer.tools().catch((e: Error) => { this.event(run, { type: "status", status: "running", note: `no computer use: ${e.message.slice(0, 120)}` }); return []; }) : [];
     const tools = eggTools(this.s, context, localTools);
@@ -315,8 +317,10 @@ export class Runs extends RunRegistry {
     try {
       let lastErrors = "";
       let sameErrors = 0;
+      let usedTool = false;
       for (let attempt = 0; ; attempt++) {
-        const facts = conversation ? await appContext(this.s, a.replyTo?.words ?? input.request, e => this.event(run, e)) : "";
+        const request = input.step || input.again || input.interrupted ? input.request : a.replyTo?.words ?? input.request;
+        const facts = conversation ? await appContext(this.s, context, request, e => this.event(run, e)) : "";
         const leg = a.leg = new AbortController();
         const end = () => leg.abort();
         if (abort.signal.aborted) end(); else abort.signal.addEventListener("abort", end, { once: true });
@@ -325,7 +329,8 @@ export class Runs extends RunRegistry {
           return (local?.driver ?? this.s.brain(pick.agent)).drive({
             run: run.id, cwd, brief, prompt: method.prompt, tools: method.tools, model: pick.model, effort: effortOf(pick.tier), resume, signal: leg.signal, writes, network, web, readableFiles: attachmentPaths, savedFilesDir: join(egg.dir, "files"),
             keepWarm: input.origin === "chat", skills: SKILLS, sandbox: this.s.settings.sandbox, maxTokens: limited ? h.budget.tokensPerRun - tokens : Number.POSITIVE_INFINITY, onEvent: (e) => {
-              if (e.type === "tool_use") method.observe?.(e.name);
+              if (e.type === "text_delta" && context.appTask) return;
+              if (e.type === "tool_use") { usedTool = true; method.observe?.(e.name); }
               this.event(run, e);
             },
           });
@@ -413,6 +418,13 @@ export class Runs extends RunRegistry {
           say(failedLine(result.error, pick.model));
           return fail(result.error);
         }
+        // Recover once from an unsupported answer to a connected read. Never
+        // replay a tool, a change, or a task the owner has already stopped.
+        if (!attempt && !usedTool && h.kind === "first" && input.origin === "chat" && !input.again && !input.appTask &&
+            context.appTask && !context.appChange && context.bindings?.length && appProgress(this.s, run.id) === undefined) {
+          prompt = [session ? request : opening, "No lookup was started. Use the app handoff tools now or ask a necessary question with ask_user."].join("\n");
+          continue;
+        }
         if (!tree) break;
 
         this.setStatus(run.id, "checking");
@@ -434,16 +446,16 @@ export class Runs extends RunRegistry {
         this.setStatus(run.id, "running", "fixing");
         prompt = `The gate rejected your change, so nothing was applied. Fix every error below in your working folder, call check until it returns OK, then finish with one short sentence.\n\n${formatErrors(landed.errors)}`;
       }
-      // A handoff takes ownership of an app task before Opal can report completion (E1, E7).
-      if (h.kind === "first" && context.appTask && !context.pausedForSetup && egg.db.get("SELECT 1 FROM requests WHERE run=? AND status='working'", run.id)) {
+      const reply = context.appTask && input.origin === "chat" ? appProgress(this.s, run.id) : result.text;
+      if (reply === undefined) {
         say("I couldn’t verify the app result.");
         return finish("failed", spoken, false, "App result unverified");
       }
       deferred = expectedResult(input.request) !== "answer" && !!egg.db.get("SELECT 1 FROM requests WHERE run=? AND status='working'",run.id);
-      if (deferred) spoken = result.text.trim();
-      else if (!context.pausedForSetup) say(result.text);
+      if (deferred) spoken = reply.trim();
+      else if (!context.pausedForSetup) say(reply);
       if (clashed) say("It clashed with other work, so it waits for you to choose before it goes in.");
-      const outcome = finish("done", result.text, merged);
+      const outcome = finish("done", reply, merged);
       if (merged) this.s.afterBuild(h, run.id, input);
       return outcome;
     } catch (e) {

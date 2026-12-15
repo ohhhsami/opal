@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { HttpError } from "../http/router.ts";
 import type { CodexRpc } from "../runs/codex-rpc.ts";
+import { codexApps, type VoiceApps } from "./codex-apps.ts";
 import { openDrawer, type Drawer, type VoiceStandby } from "./codex-thread.ts";
 export { dynamicTool, type PageTool } from "./codex-thread.ts";
 export type ToolCall = { id: string; name: string; args: unknown };
@@ -14,7 +15,7 @@ export type Heard = { type: "user" | "assistant"; delta: string };
 export type Polled = { calls: ToolCall[]; heard: Heard[]; closed?: true };
 
 type Reply = { contentItems: { type: "inputText"; text: string }[]; success: boolean };
-type Live = { rpc: CodexRpc; threadId: string; calls: ToolCall[]; heard: Heard[]; open: Map<string, (r: Reply) => void>; wake: (() => void) | null; seen: number; idle: ReturnType<typeof setInterval>; closed: boolean };
+type Live = { rpc: CodexRpc; threadId: string; apps: ReturnType<typeof codexApps>; calls: ToolCall[]; heard: Heard[]; open: Map<string, (r: Reply) => void>; wake: (() => void) | null; seen: number; idle: ReturnType<typeof setInterval>; closed: boolean };
 
 const lives = new Map<string, Live>();
 const START_MS = 20_000;
@@ -33,11 +34,12 @@ export function heardOf(params: unknown): Heard | null {
   return { type: p.role === "user" ? "user" : "assistant", delta: p.delta };
 }
 
-export async function startCodexVoice(o: Drawer & { sdp: string; prompt: string; resume: { role: "user" | "assistant"; text: string }[] }, standby?: VoiceStandby, account?: AbortSignal): Promise<{ sdp: string; sessionId: string; via: "codex"; calls: string }> {
-  const { rpc, threadId } = await (standby ? standby.take(o) : openDrawer(o));
-  if (account?.aborted) { rpc.close(); throw new HttpError(409, "ChatGPT sign-in changed"); }
+export async function startCodexVoice(o: Drawer & VoiceApps & { sdp: string; prompt: string; resume: { role: "user" | "assistant"; text: string }[] }, standby?: VoiceStandby, account?: AbortSignal): Promise<{ sdp: string; sessionId: string; via: "codex"; calls: string }> {
   const id = randomUUID();
-  const live: Live = { rpc, threadId, calls: [], heard: [], open: new Map(), wake: null, seen: Date.now(), closed: false, idle: setInterval(() => { if (Date.now() - live.seen > IDLE_MS) stopCodexVoice(id); }, 15_000) };
+  const apps = codexApps(o, () => stopCodexVoice(id));
+  const { rpc, threadId } = await (standby ? standby.take(o) : openDrawer(o)).catch(error => { apps.stop(); throw error; });
+  if (account?.aborted) { apps.stop(); rpc.close(); throw new HttpError(409, "ChatGPT sign-in changed"); }
+  const live: Live = { rpc, threadId, apps, calls: [], heard: [], open: new Map(), wake: null, seen: Date.now(), closed: false, idle: setInterval(() => { if (Date.now() - live.seen > IDLE_MS) stopCodexVoice(id); }, 15_000) };
   const wake = (): void => { live.wake?.(); live.wake = null; };
   rpc.onRequest(async (method, params) => {
     if (method !== "item/tool/call") throw new Error("Not allowed in a voice session");
@@ -59,7 +61,13 @@ export async function startCodexVoice(o: Drawer & { sdp: string; prompt: string;
       else if (method === "thread/realtime/transcript/delta") { const h = heardOf(params); if (h) { live.heard.push(h); wake(); } }
       else if (method === "thread/realtime/closed") stopCodexVoice(id);
     });
-    rpc.onEnd(() => { clearTimeout(timer); reject(new HttpError(502, "Codex stopped")); });
+    rpc.onEnd(() => {
+      clearTimeout(timer);
+      reject(new HttpError(502, "Codex stopped"));
+      // The page can still be polling a dead thread. Release its Apps watcher
+      // and wake the poll so a reconnect starts with a fresh snapshot.
+      stopCodexVoice(id);
+    });
   });
   answer.catch(() => undefined);
   lives.set(id, live);
@@ -70,6 +78,7 @@ export async function startCodexVoice(o: Drawer & { sdp: string; prompt: string;
       includeStartupContext: false, voiceSessionId: id, ...(initialItems.length ? { initialItems } : {}),
     });
     const [sdp] = await Promise.all([answer, starting]);
+    await apps.start(rpc, threadId);
     return { sdp, sessionId: id, via: "codex", calls: `/api/voice/codex/${id}` };
   } catch (e) {
     stopCodexVoice(id);
@@ -82,7 +91,7 @@ export async function codexVoicePoll(id: string, answers: ToolAnswer[] = [], wai
   const live = lives.get(id);
   if (!live) return { calls: [], heard: [], closed: true };
   live.seen = Date.now();
-  for (const a of answers) live.open.get(a.id)?.(a.error ? reply(a.error, false) : reply(asText(a.result), true));
+  for (const a of answers) live.open.get(a.id)?.(a.error ? reply(a.error, false) : reply(asText(live.apps.result(a.result)), true));
   if (!live.calls.length && !live.heard.length && !live.closed) {
     await new Promise<void>((resolve) => { const t = setTimeout(resolve, waitMs); live.wake = () => { clearTimeout(t); resolve(); }; });
     live.wake = null;
@@ -109,6 +118,7 @@ export function stopCodexVoice(id: string): void {
   const live = lives.get(id);
   if (!live || live.closed) return;
   live.closed = true;
+  live.apps.stop();
   lives.delete(id);
   clearInterval(live.idle);
   for (const done of [...live.open.values()]) done(reply("The voice session ended", false));

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Core } from "../src/core.ts";
 import { recoverWork, SAYS_PER_RUN, ackSummary, afterRun, beginChat, chatReply, chatTask, noteTurn, sayNow } from "../src/run/chat.ts";
 import type { RunLoop } from "../src/run/loop.ts";
+import { recordUse } from "../src/run/app-access.ts";
 import { appendItem } from "../src/store/inbox.ts";
 import { endRun, getRun, markFinishing, setRun, startRun, type Trigger } from "../src/store/runs.ts";
 import { setMeta } from "../src/store/sql.ts";
@@ -85,6 +86,17 @@ describe("a message the cloud half answers", () => {
 });
 
 describe("the reply", () => {
+  it("withholds progress and the final reply when a different app account is now connected", async () => {
+    const w = world();
+    w.core.hub = (() => ({ appAccess: async () => ({ connections: [], logins: [{ site: "mail.google.com", at: "new", domains: [] }] }) })) as unknown as Core["hub"];
+    await beginChat(w.core, w.loop, "telegram", ["Read Gmail"]);
+    recordUse(w.sql, "run_1", { kind: "site", id: "mail.google.com", at: "old" });
+    expect(await sayNow(w.core, "Old mail")).toMatchObject({ ok: false });
+    await afterRun(w.core, w.loop, w.finish("run_1", "done", "Old mail"));
+    expect(w.said).toEqual([expect.stringContaining("verify the same app connection")]);
+    expect(w.sql.exec("SELECT verification FROM work_queue")).toEqual([{ verification: "unverified" }]);
+  });
+
   it("is the run's last words", async () => {
     const w = world();
     await beginChat(w.core, w.loop, "telegram", ["hi"]);

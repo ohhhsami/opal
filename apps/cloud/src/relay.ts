@@ -9,7 +9,6 @@ export type RelayDeps = {
   app(body: AppAsk): Promise<AppAnswer>;
   login(body: LoginAsk): Promise<LoginAnswer>;
   status(id: string): Promise<Approval | null>;
-  sites(): Promise<string[]>;
   wait?: (ms: number) => Promise<void>;
 };
 type Rpc = { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
@@ -29,7 +28,7 @@ export const TOOLS = [
   {
     name: "apps_list",
     title: "Apps and sites",
-    description: "The owner's connected apps, and the sites with a saved sign-in. A saved site is connected for browser use. Use site_open for it without asking for another connection. A null list is unavailable, so its connections are unknown.",
+    description: "Current Apps facts and versions. The apps and sites lists contain the routes available for this task. Use site_open for listed sites. A null list is unavailable, so its connections are unknown.",
     inputSchema: obj({}),
     annotations: { readOnlyHint: true },
   },
@@ -103,11 +102,10 @@ export async function answerOf(m: Rpc, deps: RelayDeps): Promise<Json | null> {
 async function call(name: string, args: Json, deps: RelayDeps): Promise<Json> {
   switch (name) {
     case "apps_list": {
-      const [listed, sites] = await Promise.all([deps.app({ op: "list" }).catch(() => null), deps.sites().catch(() => null)]);
-      const apps = listed?.ok && "apps" in listed ? listed.apps.map((a) => ({ app: a.app, name: a.name })) : null;
-      if (!apps && !sites) return text("Could not verify connections. Try again.", true);
-      if (apps?.length === 0 && sites?.length === 0) return text("No apps or sites. The owner connects them in Settings, Apps.");
-      return text(JSON.stringify({ apps, sites }));
+      const listed = await deps.app({ op: "list" }).catch(() => null);
+      if (!listed?.ok || !("apps" in listed) || (!listed.apps && !listed.sites)) return text("Could not verify connections. Try again.", true);
+      const { apps, sites, facts } = listed;
+      return text(JSON.stringify({ facts, apps, sites }));
     }
     case "apps_find": {
       const found = await deps.app({ op: "find", app: args.app, query: args.query });

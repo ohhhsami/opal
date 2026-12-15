@@ -137,6 +137,12 @@ function onEvent(ev: StreamEvent): void {
       if (!throughPrivateLink && target && (s.nav.talk ?? (s.nav.to ? "w." + s.nav.to : s.thread)) === ev.thread) openSetup(target);
       break;
     }
+    case "apps":
+      if (!throughPrivateLink) {
+        dispatchEvent(new CustomEvent("egg:apps", { detail: ev.status }));
+        dispatchEvent(new CustomEvent("egg:apps-changed", { detail: ev.status.revision }));
+      }
+      break;
     case "setups": if (!throughPrivateLink) setState({ setups: ev.setups }); break;
     case "approvals": setState((s) => ({ approvals: { ...s.approvals, [ev.hatchling]: ev.approvals } })); break;
     case "messages": setState({ messages: ev.messages }); break;

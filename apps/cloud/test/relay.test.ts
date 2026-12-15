@@ -17,13 +17,12 @@ function deps(over: Partial<RelayDeps> = {}) {
   const d: RelayDeps = {
     app: async (b: AppAsk): Promise<AppAnswer> => {
       asked.push(b);
-      if (b.op === "list") return { ok: true, apps: [{ app: "tracker", name: "Tracker", logo: null }] };
+      if (b.op === "list") return { ok: true, facts: "Current", apps: [{ app: "tracker", name: "Tracker", at: "a" }], sites: [{ site: "shop.example", at: "b" }] };
       if (b.op === "find") return { ok: true, actions: [] };
       return b.approval === "ap_1" ? { ok: true, data: "done" } : { ok: false, ask: card("waiting") };
     },
     login: async () => ({ ok: true, opened: "Opened shop.example" }) as never,
     status: async () => card("waiting"),
-    sites: async () => ["shop.example"],
     wait: async () => undefined,
     ...over,
   };
@@ -51,17 +50,18 @@ describe("the relay", () => {
 
   it("lists apps and sites together", async () => {
     const { d } = deps();
-    expect(JSON.parse((await call(d, "apps_list", {})).body.result.content[0].text)).toEqual({ apps: [{ app: "tracker", name: "Tracker" }], sites: ["shop.example"] });
+    expect(JSON.parse((await call(d, "apps_list", {})).body.result.content[0].text)).toEqual({ facts: "Current", apps: [{ app: "tracker", name: "Tracker", at: "a" }], sites: [{ site: "shop.example", at: "b" }] });
     expect((await call(d, "apps_find", { app: "tracker", query: "x" })).body.result.content[0].text).toBe("Nothing found. Try other words.");
   });
 
   it("keeps the other source when one connection list is unavailable", async () => {
     const offline = async (): Promise<never> => { throw new Error("offline"); };
     const list = async (over: Partial<RelayDeps>) => (await call(deps(over).d, "apps_list", {})).body.result;
-    expect(JSON.parse((await list({ app: offline })).content[0].text)).toEqual({ apps: null, sites: ["shop.example"] });
-    expect(JSON.parse((await list({ sites: offline, app: async () => ({ ok: true, apps: [] }) })).content[0].text))
-      .toEqual({ apps: [], sites: null });
-    expect(await list({ app: offline, sites: offline })).toMatchObject({ isError: true, content: [{ text: "Could not verify connections. Try again." }] });
+    for (const view of [{ apps: null, sites: [{ site: "shop.example", at: "a" }] }, { apps: [], sites: null }, { apps: [], sites: [] }]) {
+      const answer = await list({ app: async () => ({ ok: true, facts: "Current", ...view }) });
+      expect(JSON.parse(answer.content[0].text)).toEqual({ facts: "Current", ...view });
+    }
+    expect(await list({ app: offline })).toMatchObject({ isError: true, content: [{ text: "Could not verify connections. Try again." }] });
   });
 
   it("waits for the owner's yes, then calls again with it", async () => {

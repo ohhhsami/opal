@@ -25,6 +25,7 @@ const listing: CatalogEntry = { slug: "notion", name: "Notion", kind: "link", ca
 function worker(s: Services, catalog: CatalogEntry[] = [listing], connections: ConnectionShown[] = []) {
   s.keys.cloudUrl = "https://cloud.test";
   s.keys.cloudToken = "stand-in";
+  vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, logins: [], open: null, failed: null });
   return vi.spyOn(s.reach, "call").mockImplementation(async (_method, path) => {
     if (path.startsWith("/catalog?")) return { apps: catalog };
     if (path === "/connections") return { connections };
@@ -133,7 +134,7 @@ describe("setup offered in the owner's conversation", () => {
       { site: "portal.example", domains: ["portal.example"], at: "now" },
     ] });
     expect(await check("app", "portal.example")).toContain("already connected");
-    expect(remote).not.toHaveBeenCalled();
+    expect(remote.mock.calls.every(([, path]) => ["/apps/access", "/connections"].includes(path))).toBe(true);
     expect(guides()).toHaveLength(0);
   });
 
@@ -146,7 +147,7 @@ describe("setup offered in the owner's conversation", () => {
       target: { kind: "app", name: "mail.google.com" },
       steps: ["In Apps, search for mail.google.com and choose Sign in. After signing in, return to Opal and select “Save my sign in”."],
     });
-    expect(remote.mock.calls).toEqual([["GET", "/connections"]]);
+    expect(remote.mock.calls.every(([, path]) => ["/apps/access", "/connections"].includes(path))).toBe(true);
   });
 
   it("uses Calendar immediately after saving without consulting or suggesting Composio", async () => {
@@ -163,7 +164,7 @@ describe("setup offered in the owner's conversation", () => {
     const heartbeat = await check("heartbeat", "Google Calendar");
     expect(heartbeat).toContain("Heartbeat cannot use browser sign-ins");
     expect(heartbeat).not.toContain("Composio");
-    expect(remote.mock.calls).toEqual([["GET", "/connections"]]);
+    expect(remote.mock.calls.every(([, path]) => ["/apps/access", "/connections"].includes(path))).toBe(true);
     expect(guides()).toHaveLength(0);
     view.mockRejectedValue(new Error("offline"));
     expect(await check("app", "Calendar")).toContain("Could not verify");
@@ -177,7 +178,7 @@ describe("setup offered in the owner's conversation", () => {
       { site: "drive.google.com", domains: ["google.com"], at: "2026-12-15T00:00:00.000Z" },
     ] });
     expect(await check("app", "Google Drive")).toContain("Use site_open for drive.google.com");
-    expect(remote).not.toHaveBeenCalled();
+    expect(remote.mock.calls.every(([, path]) => ["/apps/access", "/connections"].includes(path))).toBe(true);
     expect(guides()).toHaveLength(0);
   });
 

@@ -58,7 +58,7 @@ describe("Opal hands the work to helpers", () => {
         status:"completed", output:[{content:[{type:"output_text", text:JSON.stringify(line)}]}],
       }));
       const turn = {id:crypto.randomUUID(),thread:s.stage.thread, page:"",record:"",focus:"",receipt:"neutral" as const};
-      expect(await spokenTurn(s,turn,"What happened?")).toEqual({line});
+      expect(await spokenTurn(s,turn,"What happened?")).toEqual({line, revision: expect.any(Number)});
       const input = JSON.parse(JSON.parse(String(model.mock.calls[0]![1]?.body)).input);
       expect(input.currentWork).toContainEqual(expect.objectContaining({helper:"Wren",task:"Roasters",status:"running"}));
       expect(s.runs.conversationWork(s.talks.helper("h_research"))).toEqual([]);

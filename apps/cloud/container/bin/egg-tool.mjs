@@ -73,8 +73,9 @@ if (name === "egg-app") {
   if (op === "list") {
     const { data } = await call("POST", "/app", { op });
     if (!data.ok) fail(data.error ?? "failed");
-    if (!data.apps.length) console.log("No apps. The owner signs in to apps in Settings, Apps.");
-    for (const a of data.apps) console.log(`${a.app}\t${a.name}`);
+    console.log(data.facts);
+    for (const a of data.apps ?? []) console.log(`egg-app find ${a.app}\t${a.name}\t${a.at}`);
+    for (const l of data.sites ?? []) console.log(`egg-login ${l.site}\t${l.at}`);
   } else if (op === "find") {
     if (!first) fail(`usage: egg-app find <app> "<what>"`);
     const { data } = await call("POST", "/app", { op, app: first, query: second });

@@ -47,6 +47,31 @@ it("a fast grounded answer closes speech even if the agent paraphrases it", () =
   expect(s.played).toEqual(["Weekly orders"]);
   expect(s.ack).toHaveBeenCalledOnce();
 });
+
+it("speaks a newer Apps answer even when the earlier line was complete and no tool was used", () => {
+  const s = setup();
+  s.reply.offer({ kind: "answer", text: "Gmail is connected." }, 10);
+  s.play();
+  s.reply.appsChanged(11);
+  s.answer("Gmail was removed.");
+  s.play();
+  expect(s.played).toEqual(["Gmail is connected.", "Gmail was removed."]);
+});
+
+it("drops a previous account's voice line in transit or waiting for playback", () => {
+  for (const inTransit of [true, false]) {
+    const s = setup();
+    if (inTransit) s.reply.appsChanged(12);
+    s.reply.offer({ kind: "answer", text: "It is the original account." }, 10);
+    if (!inTransit) s.reply.appsChanged(12);
+    s.reply.appsChanged(11);
+    s.play();
+    s.answer("Gmail has a new sign-in.");
+    s.play();
+    expect(s.played).toEqual(["Gmail has a new sign-in."]);
+    expect(s.ack).not.toHaveBeenCalled();
+  }
+});
 it("one spoken interim allows a clarification and a confirmed result; progress stays quiet", () => {
   const s = setup();
   s.reply.offer(interim); s.play();

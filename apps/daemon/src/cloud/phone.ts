@@ -1,3 +1,4 @@
+import { appsChanged } from "./app-access.ts";
 // The owner talking to Opal from a chat app. The channel lives in a cloud worker: the owner's own, else the shared
 // one (reach.ts). This side keeps the nudge socket open, takes a message while Egg is running so Opal itself
 // answers, and when signed in looks after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
@@ -229,6 +230,7 @@ export class Phone {
     if (n.type === "people") return this.people.refresh();
     if (n.type === "call") return this.callLog.refresh();
     if (n.type === "answer") return this.asks.take();
+    if (n.type === "apps") return appsChanged(this.s);
     if (n.type === "login") return void this.s.logins.renew(n.site).catch(() => false);
     if (n.type === "link") return void (this.s.cloud.connected && this.link.open(n.id, n.until));
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];

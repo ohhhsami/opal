@@ -1,6 +1,6 @@
 // What the Apps page and its row in Settings both read (plan/58-connections.md): every app and site the owner
 // connected through Opal's catalog or its own browser. The cloud keeps the sign-ins.
-import { appConnectionFacts, type CatalogEntry, type ConnectionAdded, type ConnectionShown, type LoginsView } from "@egg/schema";
+import { type AppsView, type CatalogEntry, type ConnectionAdded, type ConnectionShown, type LoginsView } from "@egg/schema";
 import { useEffect, useRef, useState } from "react";
 import { del, get, post, put } from "../api.ts";
 import { getState, toast } from "../state.ts";
@@ -24,34 +24,27 @@ export function useApps(inPage = false) {
   const [actionError, setActionError] = useState("");
   const [waiting, setWaiting] = useState(0);
   const look = useRef<() => void>(() => undefined);
-  const loginRead = useRef(0);
-  const appsRead = useRef(0);
-  // The microphone can stay open across a save, renewal or removal in Apps.
-  const labels = own || logins
-    ? appConnectionFacts(own?.connections ?? [], logins?.logins ?? [], "", !!own && !!logins).facts
-    : null;
-  useEffect(() => {
-    if (labels) dispatchEvent(new CustomEvent("egg:apps", { detail: labels }));
-  }, [labels]);
+  const reads = useRef(0);
+  const revision = useRef(0);
   const confirmed = own?.connections.filter(c => c.state === "on").map(c => [c.slug, c.at]);
   const connected = JSON.stringify(confirmed);
   useEffect(() => {
     if (connected && connected !== "[]" && getState().setups.some(c => c.target.kind === "app"))
       void post("/api/setup/requests/refresh").catch(() => undefined);
   }, [connected]);
+  // A website and a direct connection always come from the same Apps revision.
   look.current = () => {
-    const catalog = ++appsRead.current;
-    void get<Connections>("/api/connections").then(r => {
-      if (catalog === appsRead.current) setOwn(r);
-    }).catch(() => { if (catalog === appsRead.current) setOwn(null); });
-    // A poll from before confirmation must not bring the sign-in prompt back.
-    const read = ++loginRead.current;
-    void get<LoginsView>("/api/logins").then((r) => {
-      if (read !== loginRead.current) return;
-      setLogins(r);
-      setLoginError("");
+    const request = ++reads.current;
+    void get<AppsView>("/api/apps/access").then(({ status, catalog, websites }) => {
+      if (request !== reads.current || status.revision < revision.current) return;
+      revision.current = status.revision;
+      setOwn(status.catalogChecked ? catalog : null);
+      setLogins(status.sitesChecked || websites.open ? websites : null);
+      setLoginError(status.sitesChecked && status.catalogChecked ? "" : "Access check unavailable");
+      dispatchEvent(new CustomEvent("egg:apps", { detail: status }));
     }, (e: Error) => {
-      if (read !== loginRead.current) return;
+      if (request !== reads.current) return;
+      setOwn(null);
       setLogins(previous => previous?.open ? previous : null);
       setLoginError(e.message);
     });
@@ -60,8 +53,19 @@ export function useApps(inPage = false) {
     setOwn(null); setLogins(null);
     look.current();
     const focus = () => look.current();
+    const changed = (event: Event) => {
+      const latest = (event as CustomEvent<number>).detail;
+      if (latest <= revision.current) return;
+      revision.current = latest;
+      look.current();
+    };
+    addEventListener("egg:apps-changed", changed);
     addEventListener("focus", focus);
-    return () => removeEventListener("focus", focus);
+    return () => {
+      reads.current++;
+      removeEventListener("focus", focus);
+      removeEventListener("egg:apps-changed", changed);
+    };
   }, [account]);
   // A sign-in in another tab, or Opal's Chrome open on a site: looked at again until it lands.
   useEffect(() => {
@@ -92,7 +96,7 @@ export function useApps(inPage = false) {
   const remove = (item: Item, done: () => void) => item.remove && work(`remove:${item.key}`, () => item.remove!().then(done), "Removed");
   const cancelSite = () => work("cancel", () => del<LoginsView>("/api/logins/browser").then(setLogins));
   const saveSite = () => work("save", () => post<LoginsView>("/api/logins/browser/save", {}).then(view => {
-    loginRead.current++;
+    reads.current++;
     setLogins(view);
   }));
 
@@ -122,9 +126,6 @@ export type Apps = ReturnType<typeof useApps>;
 
 /** Whether any app or site is connected, by any way: setup's Connections step ticks its bullet on it (plan/48-onboarding.md). */
 export async function anyConnected(): Promise<boolean> {
-  const [own, sites] = await Promise.all([
-    get<Connections>("/api/connections").then((r) => r.connections.length > 0, () => false),
-    get<LoginsView>("/api/logins").then((r) => (r.logins?.length ?? 0) > 0, () => false),
-  ]);
-  return own || sites;
+  const view = await get<AppsView>("/api/apps/access").catch(() => null);
+  return !!view && (view.catalog.connections.some(c => c.state === "on") || view.websites.logins.length > 0);
 }

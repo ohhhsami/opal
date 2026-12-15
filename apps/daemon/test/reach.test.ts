@@ -127,12 +127,13 @@ describe("with no cloud of one's own", () => {
     const site = "mail.google.com";
     let version = "first";
     const delayed = Promise.withResolvers<{ logins: { site: string; at: string }[] }>();
+    const started = Promise.withResolvers<void>();
     let delay = false;
     vi.spyOn(s.cloud, "call").mockImplementation(async (method, path) => {
       if (path === "/connections") return { connections: [] };
       if (method === "DELETE" && path === "/logins/" + site) version = "";
       else if (path !== "/logins") throw new Error("unexpected route");
-      if (delay) { delay = false; return delayed.promise; }
+      if (delay) { delay = false; started.resolve(); return delayed.promise; }
       return { logins: version ? [{ site, at: version, domains: ["google.com"] }] : [] };
     });
     const status = async () => (await ask(r, "GET", "/api/apps/status?name=Gmail")).json;
@@ -141,6 +142,7 @@ describe("with no cloud of one's own", () => {
       expect((await status()).facts).toContain("Sign-in version: first");
       delay = true;
       const old = status();
+      await started.promise;
       expect((await ask(r, "DELETE", "/api/logins/" + site)).json.logins).toEqual([]);
       expect((await status()).facts).toContain("No current connection in Apps for Gmail");
       version = "second";

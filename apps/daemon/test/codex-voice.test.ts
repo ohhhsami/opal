@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AppStatus } from "@egg/schema";
+import type { VoiceApps } from "../src/voice/codex-apps.ts";
 
 type Notice = (method: string, params: unknown) => void;
 type Answer = (method: string, params: unknown) => Promise<unknown>;
@@ -29,7 +31,7 @@ const { codexVoicePoll, codexVoiceText, codexVoices, dynamicTool, heardOf, start
 const { realtimeAnswer } = await import("../src/runs/codex-live.ts");
 const { liveProbeOffer } = await import("../src/runs/codex-live-offer.ts");
 
-const start = () => startCodexVoice({ command: ["codex"], sdp: "offer", prompt: "Be brief.", drawer: "Draw.", tools: [{ name: "add_card", description: "Adds a card", parameters: { type: "object" } }], resume: [{ role: "user", text: " hi " }], cwd: "/w" });
+const start = (options: VoiceApps = {}) => startCodexVoice({ command: ["codex"], sdp: "offer", prompt: "Be brief.", drawer: "Draw.", tools: [{ name: "add_card", description: "Adds a card", parameters: { type: "object" } }], resume: [{ role: "user", text: " hi " }], cwd: "/w", ...options });
 
 afterEach(() => { fake.state.requests = []; fake.state.closed = false; fake.state.refuse = ""; });
 
@@ -81,6 +83,32 @@ describe("live voice through Codex", () => {
     ]);
     stopCodexVoice(s.sessionId);
     expect(await codexVoiceText(s.sessionId, { role: "user", text: "late" })).toBe(false);
+  });
+
+  it("updates both Codex contexts and replaces an old poll result while keeping the pending work", async () => {
+    const before = { revision: 1, connectedApps: ["Gmail"], facts: "Original Gmail.", sitesChecked: true, catalogChecked: true };
+    const after = { ...before, revision: 3, facts: "Replacement Gmail." };
+    let publish!: (value: AppStatus) => void;
+    const unwatch = vi.fn();
+    const opening = start({ apps: before, watchApps: cb => { publish = cb; return unwatch; } });
+    publish({ ...before, revision: 2, facts: "Removed Gmail.", connectedApps: [] });
+    const s = await opening;
+    expect(fake.state.requests.at(-2)).toMatchObject({
+      method: "thread/realtime/appendText", params: { text: expect.stringContaining("Removed Gmail.") },
+    });
+    const pending = fake.state.answer!("item/tool/call", { callId: "check", tool: "ask_thinker", arguments: {}, threadId: "t1", turnId: "u1" });
+    await codexVoicePoll(s.sessionId, [], 1);
+    publish(after);
+    publish(before);
+    expect(fake.state.requests.slice(-2)).toEqual([
+      { method: "thread/realtime/appendText", params: { threadId: "t1", text: expect.stringContaining(after.facts), role: "developer" } },
+      { method: "thread/inject_items", params: { threadId: "t1", items: [{ type: "message", role: "developer", content: [{ type: "input_text", text: expect.stringContaining(after.facts) }] }] } },
+    ]);
+    await codexVoicePoll(s.sessionId, [{ id: "check", result: { ...before, pending: true, operation: "work" } }], 1);
+    const reply = await pending as { contentItems: { text: string }[] };
+    expect(JSON.parse(reply.contentItems[0]!.text)).toEqual({ ...after, pending: true, operation: "work" });
+    stopCodexVoice(s.sessionId);
+    expect(unwatch).toHaveBeenCalledOnce();
   });
 
   it("maps a page tool and a transcript line", () => {

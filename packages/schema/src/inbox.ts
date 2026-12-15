@@ -1,10 +1,13 @@
 // The inbox a cloud half appends to. The cloud half proposes; only the local half changes the egg.
 import { z } from "zod";
+import { AppBinding } from "./app-access.ts";
 import { Op } from "./ops.ts";
 
 export const InboxKind = z.enum(["data-ops", "definition-patch", "finding", "file", "question"]);
 
 export const InboxItem = z.strictObject({
+  appBindings: z.array(AppBinding).optional(),
+  appUses: z.array(AppBinding).optional(),
   request: z.object({ id:z.string(), text:z.string() }).optional(),
   seq: z.number().int().positive(),
   key: z.string().min(8),

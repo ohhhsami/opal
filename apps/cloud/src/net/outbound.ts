@@ -62,12 +62,10 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
     if (what === "model") return modelProxy(request, rest, url.search, agent, this.env, id);
     // The owner's apps and sites as MCP tools: the same calls as egg-app and egg-login (plan/58-connections.md).
     if (what === "mcp") {
-      const hub = hubOf(this.env, id);
       return relay(request, {
         app: (body) => agent.app(body),
         login: (body) => agent.login(body),
         status: (id) => agent.approvalStatus(id),
-        sites: async () => (await hub.logins()).logins.map((l: { site: string }) => l.site),
       });
     }
     if (what === "approval" && request.method === "GET") {

@@ -17,7 +17,7 @@ const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
 
 const SIGNED = new Set<RouteName>([
   "computers", "vaultList", "vaultPut", "vaultDelete", "wallet", "walletPut", "walletEdit", "walletDelete",
-  "logins", "loginPut", "loginDelete", "calls", "ring", "linkTunnel",
+  "appAccess", "logins", "loginPut", "loginDelete", "calls", "ring", "linkTunnel",
 ]);
 
 /** External callbacks authenticate by their own signatures or opaque names, never a Mac session. */

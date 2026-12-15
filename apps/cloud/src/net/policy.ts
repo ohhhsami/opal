@@ -1,5 +1,6 @@
 // What a machine may reach, and where vault values may be swapped in. Enforced in the worker, outside the machine.
-import type { Scope } from "@egg/schema";
+import { hostMatches, type Scope } from "@egg/schema";
+export { hostMatches };
 
 /** The machine reaches the worker itself here. It needs no public DNS and never leaves Cloudflare. */
 export const INTERNAL_HOST = "egg.internal";
@@ -9,15 +10,6 @@ export const INTERNAL_HOST = "egg.internal";
  * or an owner could not sign in on a hatchling that is kept off the internet.
  */
 export const SIGN_IN_HOSTS = ["platform.claude.com", "claude.ai", "claude.com", "auth.openai.com", "chatgpt.com"];
-
-export function hostMatches(pattern: string, host: string): boolean {
-  const p = pattern.trim().toLowerCase();
-  const h = host.toLowerCase();
-  if (!p) return false;
-  if (p === "*") return true;
-  if (p.startsWith("*.")) return h.endsWith(p.slice(1)) && h.length > p.length - 1;
-  return h === p || h.endsWith(`.${p}`);
-}
 
 export const parseHosts = (list: string | undefined): string[] => (list ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 

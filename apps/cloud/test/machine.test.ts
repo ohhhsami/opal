@@ -5,6 +5,7 @@ import { ENTRYPOINT, FIRST_ENTRYPOINT, MANAGED_IMAGE } from "../src/machine/env.
 import { IMAGE_FILES, RECIPE } from "../src/machine/image.ts";
 import { IMAGE_KEY, Machine } from "../src/machine/machine.ts";
 import { setMeta } from "../src/store/sql.ts";
+import { clearedLogins, openedLogins, rememberLogin } from "../src/store/browser-logins.ts";
 import { memoryDb } from "./db.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -110,6 +111,26 @@ describe("a machine with no image of its own", () => {
     expect(t.m.state.baseImage).toBe(IMAGE_KEY);
     expect(t.m.state.snapshot?.image).toBe(IMAGE_KEY);
     expect(t.notes.some((n) => n.includes("Building the machine"))).toBe(true);
+  });
+
+  it("never snapshots or backs up temporary sign-ins, including while waiting to clean up", async () => {
+    const t = machine();
+    await t.m.wake();
+    const previous = t.m.state.snapshot;
+    const login = { site: "shop.example", domains: ["shop.example"], origins: ["https://shop.example"] };
+    await t.m.withDisk(async () => {
+      rememberLogin(t.db, login);
+      rememberLogin(t.db, { ...login, origins: [] });
+    });
+    expect(openedLogins(t.db)).toEqual([login]);
+    expect(await t.m.snapshot()).toBe(false);
+    expect(await t.m.save()).toBe(false);
+    expect(await t.m.sleep()).toBe(false);
+    expect(t.m.state.snapshot).toEqual(previous);
+    expect(t.objects.size).toBe(0);
+    clearedLogins(t.db);
+    expect(await t.m.sleep()).toBe(true);
+    expect(t.objects.size).toBe(1);
   });
 
   it("comes back from its snapshot without building again", async () => {
