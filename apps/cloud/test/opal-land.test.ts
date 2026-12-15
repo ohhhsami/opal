@@ -3,14 +3,33 @@ import { OPAL_ORIGIN } from "@egg/schema";
 import { linkDoor } from "../src/links/door.ts";
 import { publicEntry } from "../src/network/origins.ts";
 import { clearCookie, sessionCookie, signToken, whoAsks } from "../src/network/token.ts";
+import { world } from "../src/world/router.ts";
 
 const old = "https://egg-cloud.samiadji-fr-0d7.workers.dev";
 const home = new URL("https://opal.land/");
 
-it("opens the public account page without changing health checks on other workers", () => {
-  expect(publicEntry(home)?.headers.get("location")).toBe("https://opal.land/account");
+it("opens Everyone without changing direct links or health checks on other workers", () => {
+  const entry = publicEntry(home);
+  expect(entry?.status).toBe(302);
+  expect(entry?.headers.get("location")).toBe("https://opal.land/world");
   for (const path of ["/account", "/world", "/s/aaaaaaaaaaaaaaaa"]) expect(publicEntry(new URL(path, home))).toBeNull();
   expect(publicEntry(new URL(old))).toBeNull();
+});
+
+it("opens the same world for guests and signed-in visitors", async () => {
+  const env = { EGG_VAULT_KEY: "test", WORLD: { getByName: () => ({ meta: () => ({}) }) } } as unknown as Env;
+  const destination = publicEntry(home)!.headers.get("location")!;
+  const page = await world(new Request(destination), env);
+  expect(await page?.text()).toContain('<canvas id="world"');
+
+  const me = async (cookie: string) => {
+    const response = await world(new Request(destination + "/meta", { headers: { cookie } }), env);
+    return response?.json();
+  };
+  expect(await me("")).toMatchObject({ me: null });
+  const account = { id: "a_ada", name: "ada" };
+  const token = await signToken("test", account, "full", new Date());
+  expect(await me(sessionCookie(token, home).split(";")[0]!)).toMatchObject({ me: account });
 });
 
 it("does not authorize passkeys from the previous domain", () => {
