@@ -11,10 +11,9 @@ import type { Services } from "../services.ts";
 export class Reach {
   private s: Services;
   private fetcher: typeof fetch;
-  private fetcherOverridden: boolean;
   /** Keeps the key. A stand-in worker keeps nothing on disk, so a test never writes the keys file. */
   private save: (keys: Keys) => void;
-  constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.fetcherOverridden = !!fetcher; this.save = fetcher ? () => undefined : saveKeys; }
+  constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.save = fetcher ? () => undefined : saveKeys; }
 
   /** On the owner's own cloud. Used for deployment and storage labels. */
   get own(): boolean { return this.s.cloud.own; }
@@ -37,7 +36,7 @@ export class Reach {
   kept(): void {
     if (this.s.keys.copyBegun) return;
     this.keep({ copyBegun: true });
-    if (!this.fetcherOverridden) this.s.phone.listen();
+    this.s.phone?.resume();
   }
 
   private key(): string {

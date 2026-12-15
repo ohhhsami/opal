@@ -51,7 +51,7 @@ export function limitsOf(input: WalletEdit): { error: string } | { note: string;
 export type WalletCard = { number: string; month: string; year: string; cvc: string; name: string; postcode: string };
 
 /** Tidies what was typed. Returns what is wrong, in the owner's words, or the card and its note and limits. */
-export function walletCardOf(input: WalletPut, now: Date): { error: string } | { card: WalletCard; note: string; currency: string; perPurchase: number; perMonth: number } {
+export function walletCardOf(input: WalletPut, now: Date, codeAtCheckout = false): { error: string } | { card: WalletCard; note: string; currency: string; perPurchase: number; perMonth: number } {
   const number = input.number.replace(/[\s-]/g, "");
   if (!luhn(number)) return { error: "Card number does not look right" };
   const exp = /^\s*(\d{1,2})\s*\/\s*(\d{2}|\d{4})\s*$/.exec(input.expiry);
@@ -59,8 +59,8 @@ export function walletCardOf(input: WalletPut, now: Date): { error: string } | {
   if (!exp || month < 1 || month > 12) return { error: "Expiry is MM/YY" };
   const year = exp[2]!.length === 2 ? 2000 + Number(exp[2]) : Number(exp[2]);
   if (year * 12 + month < now.getUTCFullYear() * 12 + now.getUTCMonth() + 1) return { error: "The card has expired" };
-  const cvc = input.cvc.trim();
-  if (!/^\d{3,4}$/.test(cvc)) return { error: "Security code is 3 or 4 digits" };
+  const cvc = codeAtCheckout ? "" : input.cvc.trim();
+  if (!codeAtCheckout && !/^\d{3,4}$/.test(cvc)) return { error: "Security code is 3 or 4 digits" };
   const name = input.name.trim().replace(/\s+/g, " ");
   if (!name) return { error: "Name on card is missing" };
   const limited = limitsOf(input);

@@ -16,7 +16,7 @@ import { getMeta, setMeta } from "./store/sql.ts";
 export type PayAsk = { amount?: unknown; currency?: unknown; shop?: unknown; what?: unknown; card?: unknown; into?: unknown; approval?: unknown };
 export type PayAnswer = { ok: true; filled: string; whole: boolean } | { ok: false; error: string } | { ok: false; ask: Approval };
 /** One yes at work: the parts of the card that are in the page, the tries in a row that added nothing, and every try. */
-type Fill = { parts: string[]; tries: number; calls: number };
+type Fill = { codeAtCheckout?: boolean; parts: string[]; tries: number; calls: number };
 
 const USAGE = `usage: egg-pay <amount> <currency> "<shop>" "<what>" [--card <last four>] [--into number|expiry|month|year|code|name]`;
 const text = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().replace(/\s+/g, " ").slice(0, max) : "");
@@ -36,12 +36,12 @@ const fillKey = (id: string): string => `pay.fill.${id}`;
 const firstLine = (s: string): string => s.trim().split("\n")[0]?.slice(0, 200) ?? "";
 
 /** What a card still needs to be whole: the number, the expiry as one or as month and year, and the code. */
-function left(p: string[]): { said: string; flag: string }[] {
+function left(p: string[], codeAtCheckout = false): { said: string; flag: string }[] {
   const dated = p.includes("expiry") || (p.includes("month") && p.includes("year"));
   return [
     p.includes("number") ? null : { said: "card number", flag: "number" },
     dated ? null : p.includes("month") ? { said: "expiry year", flag: "year" } : p.includes("year") ? { said: "expiry month", flag: "month" } : { said: "expiry", flag: "expiry" },
-    p.includes("cvc") ? null : { said: "security code", flag: "code" },
+    codeAtCheckout || p.includes("cvc") ? null : { said: "security code", flag: "code" },
   ].filter((x) => x !== null);
 }
 /** With the number and the expiry in the page a card can pay where no code is asked: from then on the payment counts. */
@@ -87,7 +87,7 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
       const held = standingYes(core.sql, run.id, action) ?? lastYes(core.sql, run.id, action);
       const state = held ? (await hub.payment(core.id, held))?.state : null;
       const fill = held ? getMeta<Fill>(core.sql, fillKey(held)) : null;
-      const wanted = fill ? (into === "name" ? !fill.parts.includes("name") : left(fill.parts).length > 0) : false;
+      const wanted = fill ? (into === "name" ? !fill.parts.includes("name") : left(fill.parts, fill.codeAtCheckout).length > 0) : false;
       if (held && (state === "asked" || (state === "filled" && fill && fill.parts.length > 0 && wanted && !spentUp(fill)))) return await payCall(core, ask, { approval: held, into: flag });
       // The owner is asked only when the card can be typed: a yes to a page with no box for it would be wasted.
       const seen = await core.machine.run([...program, "--check"]);
@@ -108,7 +108,7 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
     const was = getMeta<Fill>(core.sql, fillKey(id)) ?? { parts: [], tries: 0, calls: 0 };
     // Some of the card is in the page: the rest goes in on the same yes. Otherwise the yes is used here, once.
     const more = was.parts.length > 0;
-    const done = left(was.parts).length === 0 && !(into === "name" && !was.parts.includes("name"));
+    const done = left(was.parts, was.codeAtCheckout).length === 0 && !(into === "name" && !was.parts.includes("name"));
     if (more ? done || payment.state !== "filled" || spentUp(was) : !spend(core.sql, id, new Date())) {
       return { ok: false, error: `That payment ${payment.state === "failed" ? "failed" : more && !done ? "was tried too often" : "was filled already"}. Ask again for another.` };
     }
@@ -122,13 +122,15 @@ export async function payCall(core: Core, ask: Ask, body: PayAsk): Promise<PayAn
     const took = (/^parts:(.*)$/m.exec(typed.out)?.[1] ?? "").split(" ").filter((k) => Object.values(INTO).includes(k));
     // The program's own word that number, expiry and code are in is enough.
     const parts = [...new Set([...was.parts, ...took, ...(typed.code === 0 && !into ? ["number", "expiry", "cvc"] : [])])];
-    const rest = left(parts);
-    const fill: Fill = { parts, tries: parts.length > was.parts.length ? 0 : was.tries + 1, calls: was.calls + 1 };
+    const codeAtCheckout = opened.card.cvc === "";
+    const rest = left(parts, codeAtCheckout);
+    const fill: Fill = { codeAtCheckout, parts, tries: parts.length > was.parts.length ? 0 : was.tries + 1, calls: was.calls + 1 };
     setMeta(core.sql, fillKey(id), fill);
     const can = parts.length > 0 && usable(parts);
     track(core, id, parts.length > 0 && !can);
     if (!rest.length) {
-      if (left(was.parts).length) core.log("command", `Card typed in: ${payment.amount.toFixed(2)} ${payment.currency} at ${payment.shop}`, run.id);
+      if (left(was.parts, was.codeAtCheckout).length) core.log("command", `Card typed in: ${payment.amount.toFixed(2)} ${payment.currency} at ${payment.shop}`, run.id);
+      if (codeAtCheckout) return { ok: true, whole: false, filled: "Card number and expiry entered. If a security code is required, ask the owner to take over the screen and enter it directly at checkout. Never ask for the code in chat." };
       return { ok: true, whole: true, filled: said.slice(0, 300) };
     }
     const why = said || (parts.length ? "the card could not be typed in" : NO_BOX);

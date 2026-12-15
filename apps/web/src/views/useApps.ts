@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { del, get, post, put } from "../api.ts";
 import { toast } from "../state.ts";
 import { PERSONAL_APPS } from "./personal-apps.ts";
+import { usePublishing } from "./published/store.ts";
 import { connectApp } from "./RoutineApp.tsx";
 
 export type Status = { cloud: boolean; own: boolean; sources: SourceState[] };
@@ -20,6 +21,8 @@ const HOW = { link: "Signed in", key: "Key", address: "Address" } as const;
 const MARK = { link: "link", key: "key", address: "server" } as const;
 
 export function useApps() {
+  const account = usePublishing(s => s.shelf?.account?.id);
+  const [loginError, setLoginError] = useState("");
   const [status, setStatus] = useState<Status | null>(null);
   const [own, setOwn] = useState<Connections | null>(null);
   const [logins, setLogins] = useState<LoginsView | null>(null);
@@ -32,9 +35,14 @@ export function useApps() {
   look.current = () => {
     void get<Status>("/api/sources").then(setStatus).catch(() => undefined);
     void get<Connections>("/api/connections").then(setOwn).catch(() => undefined);
-    void get<LoginsView>("/api/logins").then(setLogins).catch(() => undefined);
+    void get<LoginsView>("/api/logins").then((r) => { setLogins(r); setLoginError(""); }, (e: Error) => { setLogins(null); setLoginError(e.message); });
   };
-  useEffect(() => look.current(), []);
+  useEffect(() => {
+    look.current();
+    const focus = () => look.current();
+    addEventListener("focus", focus);
+    return () => removeEventListener("focus", focus);
+  }, [account]);
   useEffect(() => {
     if (keyed) void get<{ apps: SourceApp[] }>(`/api/sources/${SOURCE}/signed-in`).then((r) => setComposioApps(r.apps), () => undefined);
     else setComposioApps(null);
@@ -80,10 +88,10 @@ export function useApps() {
     })),
   ];
   return {
-    status, logins, items, keyed, source, busy, waiting: !!waiting,
+    status, logins, loginError, items, keyed, source, busy, waiting: !!waiting,
     loaded: !!(status && own && logins) && (!keyed || composioApps !== null),
     cloud: !!status?.cloud,
-    /** The owner's own cloud: websites signed in to need it. The catalog and Composio work on any cloud (plan/50-shared-reach.md). */
+    /** Where sessions and keys are stored (plan/50-shared-reach.md). */
     own: !!status?.own,
     /** Composio: true with its key in, false when it can be added (on any cloud, the shared one too: plan/50-shared-reach.md), null with none. */
     composio: status?.cloud ? keyed : null,

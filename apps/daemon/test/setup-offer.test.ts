@@ -88,6 +88,17 @@ describe("setup offered in the owner's conversation", () => {
     expect(guides()).toHaveLength(0);
   });
 
+  it("offers Opal sign-in for websites, then sends the signed-in owner directly to Apps", async () => {
+    const { s, check, guides } = await chat();
+    s.keys.networkUrl = "https://shared.test";
+    await check("app", "Amazon");
+    expect(guides()[0].setupGuide?.target).toEqual({ kind: "account" });
+    s.keys.networkAccount = { id: "a_1", name: "Ana" };
+    s.keys.networkToken = "session";
+    const { siteSetup } = await import("../src/runs/setup-app.ts");
+    expect(await siteSetup(s, "Amazon")).toMatchObject({ target: { kind: "app", name: "amazon.com" } });
+  });
+
   it("offers the cloud prerequisite for Amazon browser sign-in", async () => {
     const { check, guides } = await chat();
     expect(await check("app", "Amazon")).toContain("Offered setup");

@@ -6,7 +6,7 @@ import { getMeta, setMeta } from "./store/contacts.ts";
 import type { Sql } from "./store/sql.ts";
 import type { Match, RouteName } from "./routes.ts";
 
-/** The routes a copy's key opens. The last four carry no bearer: a platform or a browser calls them at /c/<id>/... */
+/** The routes a copy's key opens. The last five carry no bearer: a platform or a browser calls them at /c/<id>/... */
 const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   "nudge", "channels", "channelAsk", "channelAskDrop", "channelAnswers", "channelMain", "channelPut", "channelPair", "channelDelete", "channelTake", "channelSay",
   "correspondence", "people", "peopleSet", "contactAdd", "contactPut", "contactDelete", "contactInvite", "message", "messageDecide",
@@ -35,7 +35,7 @@ export function admitCopy(sql: Sql, account: string | null): boolean {
 /** The name of the hub that holds everything of the owner's own cloud. */
 export const OWN_HUB = "egg";
 export const copyHub = (copy: string): string => `c:${copy}`;
-/** Is a hub with this name a copy's? Its messages are never handed to a helper's object. */
+/** Is a hub with this name a copy's? It may reach only helpers of that copy. */
 export const isCopyHub = (name: string | undefined): boolean | null => (name === undefined ? null : name.startsWith("c:"));
 
 /** Takes the copy's id off the front of a path. */

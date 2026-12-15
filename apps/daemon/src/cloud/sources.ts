@@ -7,7 +7,7 @@ import { HttpError, type Router } from "../http/router.ts";
 import type { EggTool } from "../runs/driver.ts";
 import type { Services } from "../services.ts";
 
-/** `own` on the owner's own cloud. Only there can an app's event start a routine: that needs a helper's cloud computer. */
+/** `own` on the owner's own cloud. App events run on either cloud with a helper's computer. */
 export type SourcesStatus = { cloud: boolean; own: boolean; sources: SourceState[] };
 /** An app trigger as the owner or a hatchling wrote it: no id for a new one, and no name, which the source gives. */
 export type AppTriggerInput = { id?: string; kind: "app"; source?: SourceName; app: string; event: string; name?: string; settings?: Record<string, unknown> };

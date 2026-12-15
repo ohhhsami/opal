@@ -9,7 +9,7 @@ import { toast } from "../state.ts";
 import { Link } from "./Settings.tsx";
 
 type Channel = ChannelState & { hook: string };
-type Phone = { cloud: boolean; own: boolean; channels: Channel[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
+type Phone = { background: boolean; cloud: boolean; own: boolean; channels: Channel[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
 
 /** Where a key goes when the owner has no cloud of their own (plan/50-shared-reach.md). */
 export const SHARED = "Kept on Opal's shared cloud";
@@ -41,9 +41,8 @@ export function Channels({ requested }: { requested?: ChannelName }) {
   const load = () => void get<Phone>("/api/channels").then(setPhone).catch(() => undefined);
   useEffect(load, []);
   const of = (name: ChannelName) => phone?.channels.find((c) => c.channel === name);
-  // Singapore number setup is on hold. Keep pairing and removal available for configured calls.
-  // Mail and calls are not there without a cloud of the owner's own: the daemon leaves them out.
-  const visibleChannels = CHANNELS.filter((name) => !!of(name) && (name !== "call" || of(name)?.bot));
+  const visibleChannels = CHANNELS.filter((name) => !!of(name));
+  const sharedEmail = picked === "email" && !phone?.own;
   const channel = picked && visibleChannels.includes(picked) ? of(picked) : undefined;
   const info = picked ? CHANNEL_INFO[picked] : null;
   const waiting = !!channel?.bot && !channel.paired;
@@ -78,7 +77,7 @@ export function Channels({ requested }: { requested?: ChannelName }) {
   const mains = paired.filter((c) => canBeMain(c.channel));
   const named = (c: Channel) => `${CHANNEL_INFO[c.channel].name}${mains.length > 1 && phone?.main === c.channel ? " (main)" : ""}`;
   const state = !phone ? "" : !phone.cloud ? "Set up the cloud first" : paired.length ? paired.map(named).join(", ") : "Not connected";
-  const filled = !!info && info.fields.every((f) => (fields[f.key] ?? "").trim());
+  const filled = sharedEmail || !!info && info.fields.every((f) => (fields[f.key] ?? "").trim());
 
   return (
     <Link id="setup-channel" icon="message-circle" label="Chat" state={state} ok={paired.length ? true : null}>
@@ -89,18 +88,18 @@ export function Channels({ requested }: { requested?: ChannelName }) {
       )}
       {picked && info && channel && !channel.bot && (
         <form className="link-form" data-stack onSubmit={(e) => { e.preventDefault(); if (filled) ask("connect", () => post<Phone>(`/api/channels/${picked}`, { fields })); }}>
-          {info.fields.map((f, i) => f.long
+          {!sharedEmail && info.fields.map((f, i) => f.long
             ? <textarea key={f.key} className="well" rows={3} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />
             : <input key={f.key} className="well" type={f.secret ? "password" : "text"} autoComplete="off" spellCheck={false} autoFocus={i === 0} placeholder={f.label} aria-label={f.label} value={fields[f.key] ?? ""} onChange={(e) => setFields({ ...fields, [f.key]: e.target.value })} />)}
           <span>
             {info.hook && picked !== "slack" && <button type="button" className="egg-button" onClick={() => copy(channel.hook)}>Copy address</button>}
             {picked === "call" && <button type="button" className="egg-button" disabled={!/^proj_/.test((fields.project ?? "").trim())} onClick={() => copy(sipAddress(fields.project ?? ""))}>Copy SIP address</button>}
-            <a className="egg-button" href={picked === "slack" ? slackApp(channel.hook) : info.setup} target="_blank" rel="noreferrer">{picked === "slack" ? "Make the app" : "Get them"}</a>
+            {!sharedEmail && <a className="egg-button" href={picked === "slack" ? slackApp(channel.hook) : info.setup} target="_blank" rel="noreferrer">{picked === "slack" ? "Make the app" : "Get them"}</a>}
             <button type="submit" className="egg-button" data-tone="accent" data-busy={busy === "connect" || undefined} disabled={!filled || !!busy}>Connect</button>
           </span>
         </form>
       )}
-      {picked && channel && !channel.bot && (NOTE[picked] || !phone?.own) && <div className="link-busy"><span>{[NOTE[picked], phone?.own ? "" : SHARED].filter(Boolean).join(". ")}</span></div>}
+      {picked && channel && !channel.bot && (NOTE[picked] || !phone?.own) && <div className="link-busy"><span>{[sharedEmail ? "" : NOTE[picked], phone?.own ? "" : SHARED].filter(Boolean).join(". ")}</span></div>}
       {picked && waiting && channel?.code && (
         <div className="link-pick">
           <span className="link-code" aria-label="Pairing code">{channel.code}</span>
@@ -120,7 +119,7 @@ export function Channels({ requested }: { requested?: ChannelName }) {
           <span className="link-chips" role="group" aria-label="Main channel">{mains.map((c) => <button type="button" key={c.channel} className="chip" aria-pressed={phone.main === c.channel} onClick={() => setMain(c.channel)}>{CHANNEL_INFO[c.channel].name}</button>)}</span>
         </div>
       )}
-      {paired.length > 0 && phone?.own && phone.collections.length > 0 && (
+      {paired.length > 0 && phone?.background && phone.collections.length > 0 && (
         <div className="link-pick" data-wrap>
           <span>It may see, away from this Mac</span>
           <span className="link-chips">{phone.collections.map((c) => <button type="button" key={c.id} className="chip" aria-pressed={phone.reads.includes(c.id)} onClick={() => tick(c.id)}>{c.name}</button>)}</span>

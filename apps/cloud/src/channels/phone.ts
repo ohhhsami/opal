@@ -36,6 +36,7 @@ export type PhoneDeps = {
   half?(): boolean;
   /** `spoken` when the message was a voice note and the answer will be said. */
   chat(hatchling: string, channel: ChannelName, text: string, spoken?: boolean, request?: string, conversation?: string): Promise<ChatBegun>;
+  prefix?(): string;
   /** Hears a voice note and says a reply as one. Without it every channel is text only. */
   speech?: Speech | null;
   /** `remark` is what the owner added after the number. */
@@ -219,7 +220,7 @@ export class Phone {
       if (!said) return false;
       sound = { ...said };
     } catch { return false; }
-    try { await adapter.speak(creds, to, { ...sound, keep: async () => `/channel/${channel}/voice/${keepNote(this.#d.sql, sound, this.#d.now())}.mp3` }, text); } catch (error) { if (error instanceof VoiceRefused) return false; throw error; }
+    try { await adapter.speak(creds, to, { ...sound, keep: async () => `${this.#d.prefix?.() ?? ""}/channel/${channel}/voice/${keepNote(this.#d.sql, sound, this.#d.now())}.mp3` }, text); } catch (error) { if (error instanceof VoiceRefused) return false; throw error; }
     return true;
   }
 

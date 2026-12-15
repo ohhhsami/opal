@@ -1,5 +1,5 @@
 // The wallet (plan/44-wallet.md): prepaid cards the owner tops up, each with a note on what it is for, which
-// hatchlings pay with after a yes on each amount. A card goes once to the owner's own cloud and is sealed there; this
+// hatchlings pay with after a yes on each amount. A card goes once to the connected cloud and is sealed there; this
 // page keeps nothing and is only ever shown each card's brand, last four, note, limits and the payments. Labels and
 // data only (E16).
 import { cardLabel, type Payment, type WalletShown, type WalletState, WALLET_MAX } from "@egg/schema";
@@ -9,7 +9,7 @@ import { toast } from "../state.ts";
 import { Link } from "./Settings.tsx";
 import { WalletForm } from "./WalletForm.tsx";
 
-type State = WalletState & { cloud?: false };
+type State = WalletState & { cloud?: false; shared?: boolean };
 const money = (n: number, currency: string): string => `${n.toFixed(2)} ${currency}`;
 const SAID: Record<Payment["state"], string> = { asked: "Waiting", filled: "Paid", denied: "Denied", expired: "Expired", failed: "Not paid" };
 
@@ -22,19 +22,20 @@ export function Wallet({ adding, onDone }: {
   const [open, setOpen] = useState<"new" | WalletShown | null>(adding ? "new" : null);
   const shut = () => { setOpen(null); if (adding) onDone?.(); };
   const [busy, setBusy] = useState("");
-  useEffect(() => void get<State>("/api/wallet").then(setState).catch(() => undefined), []);
+  useEffect(() => void get<State>("/api/wallet").then(setState).catch((e: Error) => toast(e.message)), []);
   const cards = state?.cards ?? [];
   const send = (which: string, work: () => Promise<State>, said: string) => {
     if (busy) return;
     setBusy(which);
     void work().then((next) => { setState(next); shut(); toast(said); }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
   };
-  const status = !state ? "" : state.cloud === false ? "Set up the cloud first" : cards.length === 1 ? cardLabel(cards[0]!) : cards.length ? `${cards.length} cards` : "No card";
+  const status = !state ? "" : state.cloud === false ? "Sign in to Opal first" : cards.length === 1 ? cardLabel(cards[0]!) : cards.length ? `${cards.length} cards` : "No card";
   const canAdd = state && state.cloud !== false && !open && cards.length < WALLET_MAX;
   return (
     <Link icon="wallet" label="Wallet" state={status} ok={cards.length ? true : null} action={canAdd ? "Add card" : undefined} onAction={() => setOpen("new")}>
-      {open && (
-        <WalletForm key={open === "new" ? "new" : open.id} open={open} cards={cards} busy={busy} onCancel={shut}
+      {open && state?.shared && <div className="link-busy">Kept on Opal’s shared cloud</div>}
+      {open && state && state.cloud !== false && (
+        <WalletForm codeAtCheckout={state.shared} key={open === "new" ? "new" : open.id} open={open} cards={cards} busy={busy} onCancel={shut}
           onAdd={(card) => send("save", () => post<State>("/api/wallet", card), "Card added")}
           onSave={(limits) => open !== "new" && send("save", () => put<State>(`/api/wallet/${open.id}`, limits), "Card changed")}
           onRemove={() => open !== "new" && send("remove", () => del<State>(`/api/wallet/${open.id}`), "Card removed")} />

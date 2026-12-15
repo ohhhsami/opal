@@ -8,7 +8,7 @@ The owner messages an assistant in a chat app and gets an answer, whether the Ma
 
 ## Where the channel lives
 
-In the cloud worker, never on the Mac: the owner's own, or with none the shared one, where only the Mac answers ([50-shared-reach.md](50-shared-reach.md)). A channel is a webhook into the worker, so it costs nothing while idle and never depends on the Mac.
+In the cloud worker, never on the Mac: the owner's own, or with none the shared one, where the Mac alone answers until Opal sign-in ([50-shared-reach.md](50-shared-reach.md)). A channel is a webhook into the worker, so it costs nothing while idle and never depends on the Mac.
 
 | Part | Where | Job |
 |---|---|---|
@@ -85,7 +85,7 @@ No command line (the rule in [09-cloud-halves.md](09-cloud-halves.md)). The same
 | Channel | The owner types | Who sets the address | The link |
 |---|---|---|---|
 | Telegram | Bot token, from BotFather | The worker | Opens the bot with the code |
-| Email | The assistant's address, on a domain of theirs on Cloudflare | The owner routes the address to the worker `egg-cloud` | A new mail with the code as subject |
+| Email | The copy's assigned address on the shared domain, or a personal address | The host routes mail to the worker `egg-cloud` | A new mail with the code as subject |
 | Slack | Bot token and signing secret | Opal's link makes the Slack app with the address in it | Opens the app's messages |
 | Teams | App ID, tenant ID, client secret | The owner pastes it as the bot's endpoint | Opens the chat with the code typed |
 | Google Chat | A service account's key file | The owner pastes it as the app's HTTP endpoint, audience "HTTP endpoint URL" | None: find the app by name |
@@ -137,7 +137,7 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 | LINE | An audio message, fetched from LINE | An audio message at an address under the worker, kept 10 minutes, then the words |
 | The others | Not built: Slack's clips need file scopes, and Teams, Google Chat, SMS and mail have no voice notes | |
 
-- Heard and said in the worker, by Workers AI on the owner's own Cloudflare account. No key and nothing to set up ([16-technology-choices.md](16-technology-choices.md)).
+- Heard and said in the worker, by Workers AI on the worker host's Cloudflare account. No key and nothing to set up ([16-technology-choices.md](16-technology-choices.md)).
 - What was heard is the message, for whichever side answers. The assistant is told it was heard, and that its answer is read aloud.
 - Said only when it is a reply to a voice note, up to 900 characters, in English or Spanish. Longer, in another language, or when sending fails: the words.
 - Cards, lines an assistant sends unasked, and the line after an acknowledgement are always words.
@@ -150,7 +150,7 @@ The owner sends a voice note or types, as they like. The reply comes back the wa
 
 - No channel here is end-to-end encrypted to Opal. Messages pass through the platform's servers.
 - A chat turn is a run: its tokens count against the assistant's budget ([21-usage.md](21-usage.md)).
-- A voice note's sound goes to Workers AI, and the reply's words to Deepgram's model there. Cloudflare bills them to the owner's account: about $0.0005 a minute heard and $0.03 a thousand characters said. They are not in Opal's ledger.
+- A voice note's sound goes to Workers AI, and the reply's words to Deepgram's model there. Cloudflare bills them to the worker host's account: about $0.0005 a minute heard and $0.03 a thousand characters said. They are not in Opal's ledger.
 - Every turn the cloud half answers starts its machine. Answering a plain question with no machine would need a model key: the Claude subscription token is for Claude Code alone ([28-cloud-sign-in.md](28-cloud-sign-in.md)). Not built.
 
 ## Limits

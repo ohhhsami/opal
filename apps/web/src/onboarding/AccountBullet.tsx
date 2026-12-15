@@ -26,10 +26,10 @@ export function AccountBullet({ onChange, ...words }: {
       if (next.account) { setWaiting(false); setUrl(null); }
     }, (e: Error) => { if (live) setError(e.message); });
     check();
-    const timer = waiting ? setInterval(check, 1500) : null;
+    const timer = waiting || !cloud?.account ? setInterval(check, 1500) : null;
     addEventListener("focus", check);
     return () => { live = false; if (timer) clearInterval(timer); removeEventListener("focus", check); };
-  }, [waiting, attempt, onChange]);
+  }, [waiting, attempt, onChange, cloud?.account?.id]);
 
   const signIn = async () => {
     const tab = window.open("about:blank", "_blank");

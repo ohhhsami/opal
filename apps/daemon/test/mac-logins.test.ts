@@ -19,11 +19,13 @@ function chrome(urls: string[], password = false) {
   }));
   let quit = () => undefined as void;
   const opened = {
+    profiles: [] as string[],
     launched: [] as { url?: string; headless: boolean }[], quits: 0, closed: 0, fail: null as string | null,
     /** The owner quits Chrome. */
     quit: () => quit(),
     chromes: {
-      window: async ({ url }) => {
+      window: async ({ url, profile }) => {
+        opened.profiles.push(profile);
         opened.launched.push({ url, headless: false });
         const exited = new Promise<void>((done) => { quit = done; });
         return { exited, quit: async () => { opened.quits++; quit(); await exited; } };
@@ -56,10 +58,30 @@ function mac(c: ReturnType<typeof chrome>, saved: string[] = []) {
     egg: { db: { meta: (k: string) => meta.get(k) ?? null, setMeta: (k: string, v: string) => meta.set(k, v) } },
   } as unknown as Services;
   const m = new MacLogins(services, c.chromes, "/nowhere/logins-chrome");
-  return { m, puts, meta };
+  return { m, puts, meta, services };
 }
 
 describe("signing in on the Mac", () => {
+  it("saves and renews shared sessions, and never saves across an account switch", async () => {
+    const c = chrome(["https://shop.example/"]);
+    const { services, m, puts } = mac(c, ["shop.example"]);
+    Object.assign(services, { reach: { begun: true }, keys: { networkAccount: { id: "a_1", name: "Ana" } } });
+    Object.assign(services.cloud, { own: false });
+    expect(await m.view()).toMatchObject({ cloud: true, logins: [{ site: "shop.example" }] });
+    await m.begin("shop.example");
+    await m.finish(true);
+    expect(await m.renew("shop.example")).toBe(true);
+    expect(puts).toHaveLength(2);
+    await m.begin("shop.example");
+    services.keys.networkAccount = { id: "a_2", name: "Ben" };
+    await m.finish(true);
+    expect(puts).toHaveLength(2);
+    await m.begin("shop.example");
+    expect(c.profiles[0]).toBe(c.profiles[1]);
+    expect(c.profiles[2]).not.toBe(c.profiles[0]);
+    await m.finish(false);
+  });
+
   it("opens Opal's Chrome at the site, and Save quits it and sends the site's session only", async () => {
     const c = chrome(["https://www.shop.example/account"]);
     const { m, puts } = mac(c);

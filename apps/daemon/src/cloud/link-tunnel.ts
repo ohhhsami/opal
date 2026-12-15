@@ -10,7 +10,7 @@ const Socket = WebSocket as unknown as new (url: string, init: Init) => WebSocke
 
 export type TunnelDeps = {
   /** Where the tunnel for that link opens, and what it says to be let in. */
-  at(id: string): { url: string; token: string };
+  at(id: string): { url: string; token: string; headers?: Record<string, string> };
   /** Opal's own address on this Mac. null while it is not serving. */
   base(): string | null;
   connect?(url: string, init: Init): WebSocket;
@@ -76,8 +76,8 @@ export class LinkTunnel {
     if (!id) return;
     let socket: WebSocket;
     try {
-      const { url, token } = this.d.at(id);
-      socket = this.dial(url, { headers: { authorization: `Bearer ${token}` } });
+      const { url, token, headers } = this.d.at(id);
+      socket = this.dial(url, { headers: { ...headers, authorization: `Bearer ${token}` } });
     } catch { return this.again(); }
     socket.binaryType = "arraybuffer";
     this.socket = socket;

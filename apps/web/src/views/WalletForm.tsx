@@ -19,8 +19,8 @@ function Field({ label, error, suffix, pick, wide, children }: { label: string; 
   );
 }
 
-export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemove }: {
-  open: "new" | WalletShown; cards: WalletShown[]; busy: string;
+export function WalletForm({ codeAtCheckout, open, cards, busy, onCancel, onAdd, onSave, onRemove }: {
+  codeAtCheckout?: boolean; open: "new" | WalletShown; cards: WalletShown[]; busy: string;
   onCancel: () => void; onAdd: (card: WalletPut) => void; onSave: (limits: WalletEdit) => void; onRemove: () => void;
 }) {
   const fresh = open === "new";
@@ -45,7 +45,7 @@ export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemov
   };
   const limits: WalletEdit = { note: t.note, currency: t.currency, perPurchase: Number(t.perPurchase), perMonth: Number(t.perMonth) };
   const limitsOk = Number(t.perPurchase) > 0 && Number(t.perMonth) > 0 && !errors.perMonth;
-  const cardOk = numberError(t.number, true) === null && digits(t.number).length >= 12 && expiryError(t.expiry, true) === null && t.cvc.length === cvcLength && t.name.trim() !== "";
+  const cardOk = numberError(t.number, true) === null && digits(t.number).length >= 12 && expiryError(t.expiry, true) === null && (codeAtCheckout || t.cvc.length === cvcLength) && t.name.trim() !== "";
   const ok = limitsOk && (!fresh || cardOk);
   const submit = () => {
     if (!ok || busy) return;
@@ -69,10 +69,10 @@ export function WalletForm({ open, cards, busy, onCancel, onAdd, onSave, onRemov
               <input className="well" name="cc-exp" autoComplete="cc-exp" inputMode="numeric" placeholder="MM/YY" maxLength={5}
                 value={t.expiry} onChange={(e) => set("expiry", formatExpiry(e.target.value, t.expiry))} onBlur={leave("expiry")} />
             </Field>
-            <Field label="Security code" error={errors.cvc}>
+            {codeAtCheckout ? <span className="link-note">Enter the security code at checkout.</span> : <Field label="Security code" error={errors.cvc}>
               <input className="well" name="cc-csc" autoComplete="cc-csc" inputMode="numeric" type="password" placeholder={"0".repeat(cvcLength)} maxLength={cvcLength}
                 value={t.cvc} onChange={(e) => set("cvc", digits(e.target.value).slice(0, cvcLength))} onBlur={leave("cvc")} />
-            </Field>
+            </Field>}
           </span>
           <span className="link-fields">
             <Field label="Name on card">

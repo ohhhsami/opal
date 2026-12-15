@@ -3,6 +3,7 @@
 import { Icon } from "@egg/blocks";
 import type { CatalogEntry, Category, SourceApp } from "@egg/schema";
 import { useState, type ReactNode } from "react";
+import { SignIn } from "./published/Account.tsx";
 import type { PersonalApp } from "./personal-apps.ts";
 import { INFO, type Apps, type Item } from "./useApps.ts";
 
@@ -83,19 +84,22 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     const app = picked.kind === "personal" ? picked.app : null;
     const site = picked.kind === "website" ? picked.site : picked.app.site;
     head = { name: app?.name ?? site, how: "Website", icon: app?.icon ?? "globe", tone: app?.tone ?? "blue" };
-    body = apps.own ? (
+    body = apps.logins?.cloud ? (
       <>
         <p className="apps-empty">Sign in at {site} in Opal’s browser, then save the session.</p>
+        {!apps.own && <p className="apps-empty">Opal saves the session on its shared cloud.</p>}
         <span className="apps-actions">{button("Sign in", `site:${site}`, () => apps.signIn(site), "accent")}</span>
       </>
-    ) : <p className="apps-empty">Website sign-in requires your own cloud.</p>;
+    ) : apps.logins && apps.cloud ? (
+      <><p className="apps-empty">Sign in to Opal first.</p><span className="apps-actions"><SignIn /></span></>
+    ) : <p className="apps-empty">{apps.loginError || (apps.logins ? "Opal’s cloud is unavailable." : "Loading…")}</p>;
   } else if (picked.kind === "composio-app") {
     const { app } = picked;
     head = { name: app.name, how: INFO.name, logo: app.logo, icon: "layout-grid", tone: "violet" };
     body = <span className="apps-actions">{button("Connect", `composio:${app.app}`, () => apps.connectComposio(app.app), "accent")}</span>;
   } else {
     const s = apps.source;
-    head = { name: INFO.name, how: apps.keyed ? (apps.status?.own && s ? `${s.deliveries} ${s.deliveries === 1 ? "event" : "events"} this month` : "Key") : "Key", icon: "key", tone: "violet" };
+    head = { name: INFO.name, how: apps.keyed ? (apps.logins?.cloud && s ? `${s.deliveries} ${s.deliveries === 1 ? "event" : "events"} this month` : "Key") : "Key", icon: "key", tone: "violet" };
     body = apps.keyed
       ? <span className="apps-actions">{button("Remove", "remove:composio", () => apps.removeComposio(onClose), "red")}</span>
       : form("composio", INFO.fields.map((f) => ({ id: f.key, label: f.label, secret: !!f.secret })), INFO.setup);

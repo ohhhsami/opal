@@ -51,7 +51,7 @@ async function input() {
   let text = "";
   for await (const chunk of process.stdin) text += chunk;
   const card = JSON.parse(text);
-  if (!/^\d{12,19}$/.test(card.number ?? "") || !/^\d{2}$/.test(card.month ?? "") || !/^\d{4}$/.test(card.year ?? "") || !/^\d{3,4}$/.test(card.cvc ?? "")) throw new Error("the card that arrived is not whole");
+  if (!/^\d{12,19}$/.test(card.number ?? "") || !/^\d{2}$/.test(card.month ?? "") || !/^\d{4}$/.test(card.year ?? "") || (card.cvc !== "" && !/^\d{3,4}$/.test(card.cvc ?? ""))) throw new Error("the card that arrived is not whole");
   return card;
 }
 
@@ -132,7 +132,7 @@ async function fill(at, card) {
     if (at.month && ((await at.month.evaluate((e) => e.tagName)) === "SELECT" ? await choose(at.month, [card.month, String(Number(card.month))]) : await type(at.month, card.month))) filled.push("month");
     if (at.year && ((await at.year.evaluate((e) => e.tagName)) === "SELECT" ? await choose(at.year, [card.year, yy]) : await type(at.year, yy.length === 2 && (await at.year.getAttribute("maxlength")) === "4" ? card.year : yy))) filled.push("year");
   }
-  if (at.cvc && (await type(at.cvc, card.cvc))) filled.push("cvc");
+  if (card.cvc && at.cvc && (await type(at.cvc, card.cvc))) filled.push("cvc");
   // A name or postcode already there is the owner's or the shop's: it is left as it is.
   for (const k of ["name", "postcode"]) {
     const value = card[k];

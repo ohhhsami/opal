@@ -65,7 +65,7 @@ The same as a chat, and no more. A call adds no way to change the workspace.
 
 ## Setting it up
 
-Settings → Chat shows Phone call only for a configured number, including one awaiting pairing. New setup is hidden until the owner can obtain a Singapore number (E16). The connection uses four settings.
+Settings → Chat offers Phone call after Opal sign-in or with a personal deployment (owner, 2026-12-15, E8, E16). Each copy connects its own number and provider accounts. The connection uses four settings.
 
 | The owner types | From |
 |---|---|

@@ -2,6 +2,7 @@
 // while it is open. When it quits, by Save or by the owner, the same profile is opened again without a window and the
 // session (cookies and page storage of that site's domain, never a password) goes once to the worker, which seals it.
 // When a helper finds a session has run out, or every 12 hours, the same is done at the site. One Chrome at a time.
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { domainOf, inDomains, SESSION_MAX, sessionFor, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
 import { CONFIG_DIR } from "../config.ts";
@@ -15,12 +16,20 @@ const SETTLE_MS = 4_000;
 const PROVIDERS = ["google.com", "apple.com", "microsoft.com", "microsoftonline.com", "live.com", "facebook.com", "okta.com", "auth0.com", "github.com", "x.com", "twitter.com", "linkedin.com"];
 
 type Snap = { domains: string[]; session: LoginSession };
-type Open = { site: string; window: ChromeWindow; done: boolean };
+type Open = { profile: string; site: string; window: ChromeWindow; done: boolean };
 
 export class MacLogins {
   private s: Services;
   private chromes: Chromes;
-  private profile: string;
+  private base: string;
+
+  /** Keep the legacy personal profile. Shared sign-ins get a separate Chrome profile per account. */
+  private get profile(): string {
+    if (this.s.cloud.own) return this.base;
+    const id = this.s.keys.networkAccount?.id;
+    if (!this.s.cloud.connected || !id) throw new Error("Sign in to Opal first");
+    return this.base + "-" + createHash("sha256").update(id).digest("hex");
+  }
   private open: Open | null = null;
   private failed: string | null = null;
   private lock: Promise<unknown> = Promise.resolve();
@@ -29,7 +38,7 @@ export class MacLogins {
   constructor(services: Services, chromes: Chromes = realChromes, profile = join(CONFIG_DIR, "logins-chrome")) {
     this.s = services;
     this.chromes = chromes;
-    this.profile = profile;
+    this.base = profile;
   }
 
   /** One Chrome on the profile at a time. */
@@ -45,7 +54,8 @@ export class MacLogins {
 
   async view(): Promise<LoginsView> {
     const base = { open: this.open?.site ?? null, failed: this.failed };
-    if (!this.s.cloud.own) return { cloud: false, logins: [], ...base };
+    if (!this.s.cloud.connected) return { cloud: false, logins: [], ...base };
+    if (!this.s.cloud.own && !this.s.reach.begun) return { cloud: true, logins: [], ...base };
     const { logins } = await this.s.cloud.call<LoginsState>("GET", "/logins");
     return { cloud: true, logins, ...base };
   }
@@ -54,11 +64,13 @@ export class MacLogins {
   async begin(raw: string): Promise<void> {
     const site = siteOf(raw);
     if (!site) throw new Error("Not a site");
+    const profile = this.profile;
     if (this.open) await this.finish(false);
     this.failed = null;
     await this.one(async () => {
-      const window = await this.chromes.window({ profile: this.profile, url: `https://${site}` });
-      const open: Open = { site, window, done: false };
+      if (profile !== this.profile) return;
+      const window = await this.chromes.window({ profile, url: `https://${site}` });
+      const open: Open = { profile, site, window, done: false };
       this.open = open;
       void window.exited.then(() => this.finish(true, open)).catch(() => undefined);
     });
@@ -70,9 +82,9 @@ export class MacLogins {
     open.done = true;
     try {
       await open.window.quit();
-      if (!keep) return;
-      const got = await this.one(() => this.read(open.site)).catch((e: Error) => { this.failed = e.message.slice(0, 160); return null; });
-      if (!got) return;
+      if (!keep || !this.s.cloud.connected || open.profile !== this.profile) return;
+      const got = await this.one(() => this.read(open.site, open.profile)).catch((e: Error) => { this.failed = e.message.slice(0, 160); return null; });
+      if (!got || !this.s.cloud.connected || open.profile !== this.profile) return;
       if (!got.session.cookies.length) { this.failed = "Nothing to keep: not signed in"; return; }
       await this.put(open.site, got).catch((e: Error) => { this.failed = e.message.slice(0, 160); throw e; });
     } finally {
@@ -81,8 +93,8 @@ export class MacLogins {
   }
 
   /** The window's last tabs, opened again without a window, and the session they hold. */
-  private async read(site: string): Promise<Snap> {
-    const chrome = await this.chromes.headless({ profile: this.profile });
+  private async read(site: string, profile: string): Promise<Snap> {
+    const chrome = await this.chromes.headless({ profile });
     try {
       await settle(chrome);
       return await snap(chrome, site);
@@ -94,16 +106,17 @@ export class MacLogins {
   /** The session ran out in the worker: Opal's Chrome, still signed in, sends a fresh one. False when it cannot. */
   renew(site: string): Promise<boolean> {
     return this.one(async () => {
-      if (this.open || !this.s.cloud.own) return false;
+      if (this.open || !this.s.cloud.connected) return false;
+      const profile = this.profile;
       const login = (await this.s.cloud.call<LoginsState>("GET", "/logins")).logins.find((l) => l.site === site);
-      if (!login) return false;
+      if (!login || profile !== this.profile) return false;
       const chrome = await this.chromes.headless({ profile: this.profile, url: `https://${site}` });
       try {
         await settle(chrome);
         const page = chrome.context.pages().find((p) => inDomains(hostOf(p.url()), login.domains)) ?? chrome.context.pages()[0];
         if (!page || await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
         const got = await snap(chrome, site, login.domains);
-        if (!got.session.cookies.length) return false;
+        if (!got.session.cookies.length || profile !== this.profile) return false;
         await this.put(site, got);
         return true;
       } finally {
@@ -114,7 +127,7 @@ export class MacLogins {
 
   /** Each login, one after another, unless the owner opens the window meanwhile. */
   async renewAll(): Promise<void> {
-    if (!this.s.cloud.own) return;
+    if (!this.s.cloud.connected || (!this.s.cloud.own && !this.s.reach.begun)) return;
     const { logins } = await this.s.cloud.call<LoginsState>("GET", "/logins");
     for (const l of logins) {
       if (this.open) return;

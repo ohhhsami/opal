@@ -2,7 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { CHANNEL_TAKE_MS, COPY_ID, copyId, type Nudge } from "@egg/schema";
 import { connectOpen } from "../src/connections/router.ts";
-import { computerRoute, copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB, type Place } from "../src/copy.ts";
+import { copyAddress, linkCopy, mailCopy } from "../src/shared-domain.ts";
+import { loginsAsked } from "../src/logins/router.ts";
+import { walletAsked } from "../src/wallet/router.ts";
+import { admitCopy, computerRoute, copyAsked, copyHub, copyMay, copyOf, copyPath, isCopyHub, OWN_HUB, type Place } from "../src/copy.ts";
 import { Phone } from "../src/channels/phone.ts";
 import { telegram } from "../src/channels/telegram.ts";
 import { matchRoute } from "../src/routes.ts";
@@ -72,10 +75,47 @@ describe("what a copy may ask", () => {
       expect(copyAsked(route(method, path), me, null, true), path).toEqual({ copy: me });
       expect(copyAsked(route(method, path), me, me, true), path).toMatchObject({ refuse: 403 });
     }
-    // A session never opens what stays the owner's.
-    for (const [method, path] of [["POST", "/hook/h_first/w_1/abc"], ["GET", "/wallet"], ["GET", "/logins"], ["GET", "/vault"], ["POST", "/calls"]] as const) {
-      expect(copyAsked(route(method, path), me, null, true), path).toEqual({ refuse: 403, why: "That needs a cloud of your own" });
+    for (const [method, path] of [
+      ["GET", "/wallet"], ["POST", "/wallet"], ["PUT", "/wallet/card_a"], ["DELETE", "/wallet/card_a"],
+      ["GET", "/logins"], ["PUT", "/logins/site.example"], ["DELETE", "/logins/site.example"],
+      ["GET", "/vault"], ["PUT", "/vault/key"], ["DELETE", "/vault/key"], ["GET", "/calls"], ["POST", "/calls"],
+      ["PUT", "/channels/call"], ["POST", "/channels/email/pair"], ["GET", "/links/lk_x/tunnel"], ["GET", "/hooks/h_first/w_1"],
+    ] as const) {
+      const asked = route(method, path);
+      expect(copyAsked(asked, me, null), path).toMatchObject({ refuse: 403 });
+      expect(copyAsked(asked, me, null, true), path).toEqual({ copy: me });
+      expect(copyAsked(asked, me, me, true), path).toMatchObject({ refuse: 403 });
     }
+    expect(copyAsked(route("POST", "/hook/h_first/w_1/abc"), me, null, true)).toMatchObject({ refuse: 403 });
+  });
+
+  it("binds a copy to one account, including its previously anonymous routes", () => {
+    const sql = memoryDb();
+    migrateChannels(sql);
+    expect(admitCopy(sql, null)).toBe(true);
+    expect(admitCopy(sql, "a_1")).toBe(true);
+    expect(admitCopy(sql, "a_2")).toBe(false);
+    expect(admitCopy(sql, null)).toBe(false);
+    expect(admitCopy(sql, "a_1")).toBe(true);
+  });
+
+  it("serves website sessions and cards from the selected hub", async () => {
+    for (const name of ["one", "two"]) {
+      const here = { hub: { logins: () => ({ logins: [name] }), wallet: () => ({ cards: [name] }) } } as unknown as Place;
+      const req = new Request("https://shared.test");
+      expect(await (await loginsAsked(route("GET", "/logins"), req, here))!.json()).toEqual({ logins: [name] });
+      expect(await (await walletAsked(route("GET", "/wallet"), req, here))!.json()).toEqual({ cards: [name] });
+    }
+  });
+
+  it("dedicates an email address and a separate browser origin to each copy", async () => {
+    const id = await copyId(KEY), domain = "private.test";
+    expect(mailCopy(domain, copyAddress(domain, id))).toBe(id);
+    expect(mailCopy(domain, copyAddress("elsewhere.test", id))).toBeNull();
+    expect(mailCopy(null, copyAddress(domain, id))).toBeNull();
+    expect(linkCopy(domain, id + "." + domain)).toBe(id);
+    expect(linkCopy(domain, id + "." + domain + ".invalid")).toBeNull();
+    expect(linkCopy(domain, "egg." + domain)).toBeNull();
   });
 
   it("keeps each copy's helpers apart from the owner's and each other's", async () => {

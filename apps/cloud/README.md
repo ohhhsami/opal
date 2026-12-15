@@ -1,6 +1,12 @@
 # Opal cloud
 
-Gives each automated helper its own computer, in your own Cloudflare account. Spec: `plan/09-cloud-halves.md`.
+An Opal account unlocks cloud features on the shared service. Self-hosting is optional. See [Shared reach](../../plan/50-shared-reach.md).
+
+## Shared service
+
+Deploy the worker and matching Mac app together. Linked copies send a session for Apps, chat and sockets as well as helper computers. Older clients cannot access a linked copy without that session.
+
+For shared email and private links, set the worker variable `EGG_SHARED_DOMAIN` to a dedicated domain separate from the account site. Route wildcard HTTPS with TLS and incoming mail for that domain to this worker. Enable outgoing mail on the `EMAIL` binding. Each copy gets `opal-<copy id>@<domain>` and `https://<copy id>.<domain>`. Without the domain, email setup reports unavailability and shared private links stay off.
 
 ## Deploy
 

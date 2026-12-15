@@ -3,6 +3,9 @@
 import { Readable } from "node:stream";
 import { copyId, COPY_KEY, SESSION_HEADER } from "@egg/schema";
 import { describe, expect, it } from "vitest";
+import { switchCopy } from "../src/publish/network.ts";
+import { loginRoutes } from "../src/cloud/logins.ts";
+import { walletRoutes } from "../src/cloud/wallet.ts";
 import { connectionRoutes } from "../src/cloud/connections.ts";
 import type { Keys } from "../src/config.ts";
 import { Router } from "../src/http/router.ts";
@@ -15,11 +18,11 @@ const SHARED = "https://shared.test", OWN = "https://cloud.test";
 
 async function world(keys: Keys) {
   const egg = await newEgg();
-  const calls: { method: string; url: string; bearer: string; body: any }[] = [];
+  const calls: { method: string; url: string; bearer: string; session: string | null; body: any }[] = [];
   const fetcher = (async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
-    calls.push({ method: init.method ?? "GET", url, bearer: String((init.headers as Record<string, string>)?.authorization ?? "").replace("Bearer ", ""), body: init.body ? JSON.parse(String(init.body)) : null });
-    const body = path === "/channels" ? { channels: [{ channel: "telegram", bot: "@opal_bot", paired: false, code: "1234", codeExpiresAt: null, link: null }, { channel: "email", bot: null, paired: false, code: null, codeExpiresAt: null, link: null }], main: null }
+    calls.push({ session: new Headers(init.headers).get(SESSION_HEADER), method: init.method ?? "GET", url, bearer: String((init.headers as Record<string, string>)?.authorization ?? "").replace("Bearer ", ""), body: init.body ? JSON.parse(String(init.body)) : null });
+    const body = path === "/logins" ? { logins: [{ site: "shop.example" }] } : path === "/wallet" ? { cards: [], payments: [] } : path === "/channels" ? { channels: [{ channel: "telegram", bot: "@opal_bot", paired: false, code: "1234", codeExpiresAt: null, link: null }, { channel: "email", bot: null, paired: false, code: null, codeExpiresAt: null, link: null }], main: null }
       : path === "/connections" ? { connections: [] } : path === "/catalog" ? { apps: [] }
       : path === "/people" ? { owner: "", contacts: [], waiting: [], recent: [], sentToday: 0 } : path === "/sources" ? { sources: [{ source: "composio", connected: true, shown: "ak_…", deliveries: 0, triggers: [] }] } : { ok: true, receipts: [] };
     return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
@@ -104,6 +107,47 @@ describe("with no cloud of one's own", () => {
     await s.cloud.call("POST", "/hatchlings/h_pip/provision", {});
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([`POST ${SHARED}/hatchlings/h_pip/provision`]);
     expect(s.reach.begun).toBe(true);
+  });
+
+  it("uses one authenticated copy for websites, payments, channels, calls and apps", async () => {
+    const { s, calls } = await world({ networkUrl: SHARED, networkToken: "ses_ana", networkAccount: { id: "acc_1", name: "Ana" } });
+    const r = new Router();
+    loginRoutes(r, () => s);
+    walletRoutes(r, () => s);
+    connectionRoutes(r, () => s);
+    expect((await ask(r, "GET", "/api/logins")).json.cloud).toBe(true);
+    expect((await s.phone.status()).channels.map(c => c.channel)).toEqual(expect.arrayContaining(["call", "email"]));
+    await s.reach.call("POST", "/connections", { slug: "linear" });
+    expect((await ask(r, "GET", "/api/logins")).json.logins).toEqual([{ site: "shop.example" }]);
+    expect((await ask(r, "GET", "/api/wallet")).json.shared).toBe(true);
+    await ask(r, "DELETE", "/api/logins/shop.example");
+    await s.phone.callLog.refresh();
+    await s.sources.status();
+    await s.phone.status();
+    expect(calls.map(c => new URL(c.url).pathname)).toContain("/logins/shop.example");
+    expect(calls.every(c => c.session === "ses_ana" && c.bearer === s.keys.copyKey)).toBe(true);
+  });
+
+  it("keeps the wallet and browser closed when signed out", async () => {
+    const { s, calls } = await world({ networkUrl: SHARED });
+    const r = new Router();
+    loginRoutes(r, () => s);
+    walletRoutes(r, () => s);
+    expect((await ask(r, "POST", "/api/logins/browser", { site: "shop.example" })).status).toBe(409);
+    expect((await ask(r, "POST", "/api/wallet", {})).status).toBe(409);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("restores a returning account's copy without lending it to another sign-in", () => {
+    const ana = { id: "a_1", name: "Ana" }, ben = { id: "a_2", name: "Ben" };
+    const first = { copyKey: "first", copyBegun: true, networkAccount: ana };
+    const out = switchCopy(first);
+    expect(out.copyKey).toBeUndefined();
+    const second = { ...out, ...switchCopy(out, ben.id), networkAccount: ben };
+    expect(second.copyKey).toBeUndefined();
+    const back = switchCopy({ ...second, copyKey: "second" }, ana.id);
+    expect(back).toMatchObject({ copyKey: "first", copyBegun: true });
+    expect(back.savedCopies?.[ben.id]?.copyKey).toBe("second");
   });
 
   it("has nowhere when there is no shared worker either", async () => {

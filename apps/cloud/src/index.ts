@@ -19,7 +19,7 @@ import { mobile } from "./mobile/router.ts";
 import { matchRoute } from "./routes.ts";
 import { helperObject } from "./whose.ts";
 import { session } from "./network/computers.ts";
-import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, MAC_ID, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
+import { CallRing, ChannelAsk, channelFieldsError, CHANNELS, ChannelPut, ChannelSay, ContactId, ContactPut, hookSig, SESSION_HEADER, MAC_ID, MessageAsk, MessageDecide, ModelKeys, PeopleSet, type ChannelName } from "@egg/schema";
 import { errorText } from "./http.ts";
 import { VaultName, VaultPut } from "./store/vault.ts";
 
@@ -75,6 +75,7 @@ export default {
     // Callbacks above authenticate separately. Macs use a copy key and, once linked, its account.
     const keyed = await copyOf(request.headers.get("Authorization"));
     const account = keyed ? await session(request, env) : null;
+    if (keyed && request.headers.has(SESSION_HEADER) && !account) return fail(403, "Sign in to Opal first");
     const who = copyAsked(route, keyed, at.copy, account !== null);
     if ("refuse" in who) return fail(who.refuse, who.why ?? (who.refuse === 401 ? "unauthorized" : "unknown route"));
     const here = place(env, url, who.copy);

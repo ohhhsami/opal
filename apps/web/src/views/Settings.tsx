@@ -3,6 +3,7 @@
 import { WorldModelRow } from "./WorldModelRow.tsx";
 import { OwnerPriorities } from "./OwnerPriorities.tsx";
 import { DecisionForm } from "./DecisionApi.tsx";
+import { usePublishing } from "./published/store.ts";
 import { AccountRow } from "./published/Account.tsx";
 import { Icon, useEgg } from "@egg/blocks";
 import { Field, Look, Seg } from "./LookFields.tsx";
@@ -141,6 +142,8 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
     return () => clearInterval(t);
   }, [setup.status]);
   const cloud = status.keys.cloud;
+  const account = usePublishing(s => s.shelf?.account?.id);
+  const shared = !cloud && !!account;
   // With a cloud connected, the same deploy runs again as an update: the address and the token stay.
   // Opal's model and the helpers': a tier, kept when the brain changes. Helpers by the work move with each task (E18).
   const family = familyOf(status.agent.name);
@@ -186,21 +189,21 @@ export function Settings({ status, onStatus }: { status: Status; onStatus: (s: S
         <h3 className="group-name">Connections</h3>
         <AccountRow />
         <Link id="setup-cloud" icon="cloud" label="Cloud"
-          state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Configured" : "Not set up"}
-          ok={setup.status === "failed" ? false : cloud ? true : null}
-          action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? "Set up" : status.cloudUpdate ? "Update" : undefined} busy={holding("cloud")} onAction={connect}>
+          state={setup.status === "running" ? setup.step || "Starting" : setup.status === "failed" ? setup.detail || "It did not finish" : cloud ? "Configured" : shared ? "Opal’s shared cloud" : "Optional"}
+          ok={setup.status === "failed" ? false : cloud || shared ? true : null}
+          action={setup.status === "running" ? undefined : setup.status === "failed" ? "Try again" : !cloud ? shared ? "Self-host" : "Set up" : status.cloudUpdate ? "Update" : undefined} busy={holding("cloud")} onAction={connect}>
           {setup.status === "running" && <div className="link-busy"><span className="egg-pulse" /><span>{setup.detail || "A Cloudflare sign-in may open in your browser"}</span></div>}
-          {cloud && (
+          {(cloud || shared) && (
             <div className="link-pick">
               <span>Cloud helpers use</span>
               <Seg options={[{ id: "claude", label: "Claude" }, { id: "codex", label: "OpenAI" }] as const} value={shown("cloudAgent", (status.cloudAgent ?? "claude") as "claude" | "codex")} busy={holding("cloudAgent")} onPick={thinks} />
             </div>
           )}
         </Link>
-        <Channels key={target?.kind === "channel" ? target.name : ""} requested={target?.kind === "channel" ? target.name : undefined} />
-        <People />
+        <Channels key={String(account) + (target?.kind === "channel" ? target.name : "")} requested={target?.kind === "channel" ? target.name : undefined} />
+        <People key={account} />
         <Apps />
-        <Wallet />
+        <Wallet key={account} />
         <Link icon="hand" label="Hands" state={hands ? "On" : "Off"} ok={hands ? true : null} action="Set up" onAction={() => go({ overlay: "hands" })} />
       </section>
     </>,

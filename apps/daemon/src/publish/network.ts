@@ -29,7 +29,7 @@ export function switchCopy(keys: Keys, next?: string): Keys {
 }
 
 export class Network {
-  private readonly s: Pick<Services, "keys">;
+  private readonly s: Pick<Services, "keys"> & Partial<Pick<Services, "accountChanged">>;
   private readonly fetcher: typeof fetch;
   /** A link the owner is in the middle of: the code in the address they opened, and the secret only Egg holds. */
   private pending: { code: string; secret: string; at: number } | null = null;
@@ -37,7 +37,7 @@ export class Network {
   verify = verifyCandidate;
   readonly snap: ((url: string) => Promise<Buffer>) | null;
 
-  constructor(s: Pick<Services, "keys">, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
+  constructor(s: Pick<Services, "keys"> & Partial<Pick<Services, "accountChanged">>, fetcher?: typeof fetch, take?: (url: string) => Promise<Buffer>) {
     this.s = s;
     this.fetcher = fetcher ?? fetch;
     this.snap = take ?? (fetcher ? null : snap);
@@ -117,6 +117,6 @@ export class Network {
     const patch = { ...switchCopy(this.s.keys), networkToken: "", networkAccount: undefined };
     saveKeys(patch);
     this.s.keys = { ...this.s.keys, ...patch };
-    if ("accountChanged" in this.s && typeof this.s.accountChanged === "function") this.s.accountChanged();
+    this.s.accountChanged?.();
   }
 }

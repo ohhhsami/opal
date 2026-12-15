@@ -32,7 +32,10 @@ export class LocalHalf {
 
   private pulling = new Map<string, Promise<Outcome[]>>();
 
-  clearApprovals(): void { this.asked.clear(); }
+  clearApprovals(): void {
+    for (const hatchling of this.asked.keys()) this.s.egg.stream.emit({ type: "approvals", hatchling, approvals: [] });
+    this.asked.clear();
+  }
   get approvals(): Record<string, Approval[]> { return Object.fromEntries(this.asked); }
 
   /**

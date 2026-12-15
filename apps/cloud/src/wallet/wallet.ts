@@ -34,8 +34,8 @@ export class Wallet {
 
   state(): WalletState { return { cards: this.cards(), payments: listPayments(this.#d.sql) }; }
 
-  async put(input: WalletPut): Promise<WalletState | { error: string }> {
-    const made = walletCardOf(input, this.#d.now());
+  async put(input: WalletPut, codeAtCheckout = false): Promise<WalletState | { error: string }> {
+    const made = walletCardOf(input, this.#d.now(), codeAtCheckout);
     if ("error" in made) return made;
     const kept = cardsOf(this.#d.sql);
     if (kept.length >= WALLET_MAX) return { error: `${WALLET_MAX} cards is the most` };

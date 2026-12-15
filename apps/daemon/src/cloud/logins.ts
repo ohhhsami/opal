@@ -7,7 +7,10 @@ import { said } from "./wallet.ts";
 
 export function loginRoutes(r: Router, services: () => Services): void {
   const logins = () => services().logins;
-  const view = (): Promise<LoginsView> => logins().view().catch((e: Error) => { throw new HttpError(409, said(e)); });
+  const view = (): Promise<LoginsView> => logins().view().catch((e: Error) => {
+    if (!services().cloud.connected) return logins().view();
+    throw new HttpError(409, said(e));
+  });
   const act = async (fn: () => Promise<unknown>): Promise<LoginsView> => {
     if (!services().cloud.connected) throw new HttpError(409, "Sign in to Opal first");
     await fn().catch((e: Error) => { throw new HttpError(409, said(e)); });

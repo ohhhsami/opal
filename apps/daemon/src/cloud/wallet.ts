@@ -22,7 +22,7 @@ export function walletRoutes(r: Router, services: () => Services): void {
   const call = <T,>(method: string, path: string, body?: unknown): Promise<T> => {
     const cloud = services().cloud;
     if (!cloud.connected) return Promise.reject(new HttpError(409, "Sign in to Opal first"));
-    return cloud.call<T>(method, path, body).catch((e: Error) => { throw new HttpError(409, said(e)); });
+    return cloud.call<T>(method, path, body).then(state => cloud.own ? state : { ...state, shared: true }).catch((e: Error) => { throw new HttpError(409, said(e)); });
   };
   const card = (id: string | undefined): string => {
     if (!/^card_[A-Za-z0-9]{4,20}$/.test(id ?? "")) throw new HttpError(404, "No such card");

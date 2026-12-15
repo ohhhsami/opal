@@ -4,7 +4,7 @@ What this file decides: how the owner sees Opal, or a helper's screen, from a ca
 
 ## What a link is
 
-- An address on the owner's own worker that shows one thing, to one browser, for 5 minutes (`LINK_MS`).
+- An address on the connected worker that shows one thing, to one browser, for 5 minutes (`LINK_MS`).
 - Asked for from a card in the owner's chat, or by typing `/link`. Never made unasked, and never sent anywhere but the paired chat.
 - The owner presses Done, or the 5 minutes pass: the link is destroyed. Its row is dropped, what was open through it closes, and its address answers "This link has ended" from then on.
 - One at a time. A new link ends the one before.
@@ -16,7 +16,7 @@ What this file decides: how the owner sees Opal, or a helper's screen, from a ca
 
 ## Where one is offered
 
-- Only on the owner's own cloud (hub `egg`), never a copy's hub on the shared worker ([50-shared-reach.md](50-shared-reach.md)), and only once a chat app is connected, which is when the worker learns its public address.
+- A personal worker uses its chat app origin. Each linked copy on the shared worker uses a dedicated subdomain and only its own helper objects ([50-shared-reach.md](50-shared-reach.md)).
 - A screen to take over ([09-cloud-halves.md](09-cloud-halves.md)): the card gets "Open screen" after Done and Not done. With links on, the card no longer ends "Open Pip's screen in Opal."
 - What Opal on the Mac asks (a held change, a message waiting to go): the card gets "Open in Opal" after its own answers. The Mac marks which asks are better looked at (`link` on the ask); a world post is not.
 - The link's button is numbered last, like any option. It is not an answer: the card stays waiting, and its own numbers still answer it.

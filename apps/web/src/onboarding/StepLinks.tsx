@@ -22,7 +22,7 @@ import type { StepProps } from "./state.ts";
 
 /** Each connection: its sign, its sentence, why it is worth having, and what to take care over. */
 export const LINKS = {
-  cloud: { glyph: "person", text: "Sign in to Opal.", why: "Give helpers their own computers and publish online." },
+  cloud: { glyph: "person", text: "Sign in to Opal.", why: "Use all of Opal, including websites, payments and cloud helpers." },
   chat: { glyph: "chat", text: "Pair a chat app.", why: "Talk to Opal from your phone." },
   apps: { glyph: "apps", text: "Connect your apps.", why: "Opal reads them and acts there." },
   card: { glyph: "card", text: "Add a card.", info: { label: "Card information", text: `Helpers ask you before every payment. ${CARD_RULE}` } },
@@ -36,7 +36,7 @@ type What = "chat" | "apps" | "card";
 const TITLES: Record<Exclude<What, "apps">, string> = { chat: "Chat app", card: "Card" };
 type Linked = Record<What, boolean>;
 /** What the card says while there is no cloud to hold it. */
-export const FIRST = "Personal cloud needed";
+export const FIRST = "Sign in to Opal first";
 
 export function StepLinks({ status, onStatus, report, show }: StepProps) {
   const [home, setHome] = useState(!!status.egg);
@@ -44,8 +44,8 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
   const [pick, setPick] = useState<Picked | undefined>();
   const [linked, setLinked] = useState<Linked>({ chat: false, apps: false, card: false });
   const [looked, setLooked] = useState(false);
-  const cloud = status.keys.cloud;
   const [account, setAccount] = useState<boolean | null>(null);
+  const cloud = status.keys.cloud || !!account;
 
 
   useEffect(() => {
@@ -84,7 +84,6 @@ export function StepLinks({ status, onStatus, report, show }: StepProps) {
   useEffect(() => report(count / 4), [count, report]);
 
   const row = (what: What) => {
-    // Payments still need a personal cloud; the Opal account uses the shared cloud.
     const can = cloud || what !== "card";
     return {
       ...LINKS[what],

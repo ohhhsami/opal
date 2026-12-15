@@ -1,5 +1,5 @@
 import { CHANNEL_INFO, CHANNELS, type SetupTarget } from "@egg/schema";
-import { appSetup, cloudStep, short, siteSetup, type Guide, type Resolution } from "./setup-app.ts";
+import { accountStep, appSetup, cloudStep, short, siteSetup, type Guide, type Resolution } from "./setup-app.ts";
 import { z } from "zod";
 import { computer } from "../computer/here.ts";
 import { CUA_DRIVER } from "../programs/catalog.ts";
@@ -18,12 +18,12 @@ async function channelSetup(s: Services, name: string): Promise<Resolution> {
   const row = status.channels.find(c => c.channel === channel);
   const label = CHANNEL_INFO[channel].name;
   if (row?.paired) return `${label} is already paired.`;
-  if (channel === "call" && !row?.bot) return "New phone call setup is currently unavailable.";
+  if ((channel === "call" || channel === "email") && status.cloud && !status.background) return guide(`Set up ${label}?`, { kind: "account" }, accountStep, `In Chat, select ${label}.`);
   const target: SetupTarget = { kind: "channel", name: channel };
   const pair = channel === "call" ? "Call the number shown and enter the pairing code." : "Send the pairing code to the chat shown in Settings.";
   if (row?.bot) return guide(`Finish pairing ${label}?`, target, `In Chat, select ${label}.`, pair);
-  if (!row && status.cloud && status.own) return "The channel status is unavailable.";
-  const needsCloud = !status.cloud || (channel === "email" && !status.own);
+  if (!row && status.cloud && status.background) return "The channel status is unavailable.";
+  const needsCloud = !status.cloud;
   return guide(`Set up ${label} chat?`, needsCloud ? { kind: "cloud" } : target,
     ...(needsCloud ? [cloudStep] : []), `In Chat, select ${label}, enter the requested details and choose Connect.`, pair);
 }

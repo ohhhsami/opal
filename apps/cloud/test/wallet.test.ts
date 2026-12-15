@@ -139,9 +139,9 @@ describe("the card a payment raises", () => {
 /** A hatchling's object with a run going, its Hub's wallet the real one, and a machine that records what it was handed. */
 type Ran = { code: number; out: string; err: string };
 /** `typed`: what each fill answers, the last one from then on. `look`: what each look for a card box answers; found, when it runs out. */
-async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number, expiry, security code", err: "" }, look: Ran[] = []) {
+async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number, expiry, security code", err: "" }, look: Ran[] = [], shared = false) {
   const { w } = wallet();
-  await w.put(CARD);
+  await w.put(CARD, shared);
   const sql = memoryDb();
   startRun(sql, { id: "run_1", trigger: "manual", task: "Buy boxes", base_commit: null }, NOW);
   sql.exec(`UPDATE runs SET status = 'running' WHERE id = 'run_1'`);
@@ -169,6 +169,20 @@ async function paying(typed: Ran | Ran[] = { code: 0, out: "Filled: card number,
 }
 
 describe("paying from a run", () => {
+  it("leaves the security code for the owner at checkout on the shared worker", async () => {
+    const { w, sealed } = wallet();
+    await w.put(CARD, true);
+    expect(JSON.parse(sealed[0]!).cvc).toBe("");
+    const p = await paying({ code: 4, out: "parts: number expiry", err: "" }, [], true);
+    await p.pay({ amount: 10, currency: "EUR", shop: "Box Shop" });
+    const id = p.cards[0]!.id;
+    decide(p.sql, id, "once", NOW);
+    expect(await p.pay({ approval: id })).toMatchObject({ ok: true, filled: expect.stringContaining("take over the screen") });
+    expect(JSON.parse(p.machine[0]!.stdin!).cvc).toBe("");
+    expect(await p.pay({ approval: id, into: "code" })).toMatchObject({ ok: false });
+    expect(p.machine).toHaveLength(1);
+  });
+
   it("asks with the amount and shop, then hands the card to the machine on its input only, once", async () => {
     const p = await paying();
     expect(await p.pay({ amount: 23.5, currency: "eur", shop: "Box Shop", what: "Two boxes" })).toMatchObject({ ok: false, ask: { action: "Pay 23.50 EUR at Box Shop with Visa 4242", detail: "Two boxes", onceOnly: true } });

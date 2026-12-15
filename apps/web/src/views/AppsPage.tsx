@@ -1,5 +1,5 @@
 // The Apps page (plan/58-connections.md), full screen like the task board: what is connected, then every app in
-// Opal's own catalog by kind, Composio's when its key is in, and an MCP address or, on the owner's own cloud, a site
+// Opal's own catalog by kind, Composio's when its key is in, and an MCP address or a site
 // typed in the search (plan/50-shared-reach.md). One app up close on the side. Opened from Settings, Apps, and from
 // setup's Connections step, which passes `onClose` (plan/48-onboarding.md). Labels and data only (E16).
 import { Icon } from "@egg/blocks";
@@ -126,7 +126,7 @@ export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; 
       {!apps.logins?.open && apps.logins?.failed && <div className="apps-band" data-bad><span>{apps.logins.failed}</span></div>}
       <div className="apps-body" data-open={shown ? "" : undefined}>
         <div className="apps-list">
-          {!words && <p className="apps-empty">Type any website to sign in through Opal’s browser.{apps.status && !apps.own && " Website sign-in requires your own cloud."}</p>}
+          {!words && <p className="apps-empty">Type any website to sign in through Opal’s browser.</p>}
           {section("typed", "Add", typed, "search")}
           {section("mine", "Connected", mine, "check")}
           {section("personal", "Personal", personalTiles, "user")}

@@ -10,11 +10,13 @@ Which card, the owner's rule of 2026-12-06: only one from a separate account mad
 
 ## The cards
 
+Signed-in shared copies have Wallet ([50-shared-reach.md](50-shared-reach.md), owner, 2026-12-15, E8, E16). On the shared worker the form omits the security code and the worker discards any supplied code before sealing. After approval, the helper fills the other fields. If the shop needs a security code the owner takes over the screen and enters it at checkout. The security code steps below apply to personal deployments.
+
 - Settings, Wallet, Add card: number, expiry, security code, name on card, postcode, what it is for (optional, like "groceries, travel"), currency, the most per purchase, the most per month. The form's own label is the rule above.
 - The form, changed by the owner on 2026-12-06: a label over every field. The number is grouped as printed (4-6-5 for Amex) with its brand at the end of the field; the expiry adds its slash; the security code is as long as the brand's (4 for Amex). A wrong number, a past expiry or a month below one purchase shows under its field once the owner leaves it, and Add waits until all is right. What it is for has chips: Groceries, Travel, Subscriptions, Online shopping. Currency is a list of every currency by name, this Mac's region's first. Amounts take a comma or a point and show the currency's sign at the end.
 - Up to 8 cards. Two with the same last four are refused, since a run names a card by them.
 - Checked before it leaves the page: the number by its check digit, an expiry not past, limits above zero.
-- Each goes once to the owner's worker and is sealed in the Hub under a seal name of its own, in a store of its own. It is not in the vault, so no assistant can list or name it. This Mac keeps nothing.
+- Each goes once to the connected worker and is sealed in the Hub under a seal name of its own, in a store of its own. It is not in the vault, so no assistant can list or name it. This Mac keeps nothing.
 - The row lists each card: brand and last four, its note ("Anything" without one), this month's total of its limit, and Change. Change edits the note and limits without typing the card again, or removes it. Below, the latest payments, each with its card. A removed card's payments stay.
 - Each card has its own limits and its own month.
 

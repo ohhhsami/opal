@@ -5,6 +5,7 @@ import type { Services } from "../services.ts";
 export type Guide = SetupGuide & { title: string };
 export type Resolution = Guide | string;
 export const short = (value: string) => value.toLowerCase().replace(/[\s_-]/gu, "");
+export const accountStep = "In Settings → General → Account, choose Sign in to Opal.";
 export const cloudStep = "In Settings → General → Connections, choose Cloud → Set up and finish the browser sign-in.";
 const personalWebsite = (name: string) => PERSONAL_WEBSITES.find(app => app.app === short(name) || app.site === siteOf(name));
 
@@ -16,7 +17,8 @@ export async function siteSetup(s: Services, name: string): Promise<Resolution> 
   const site = personalWebsite(name)?.site ?? siteOf(name);
   if (!site) return "Give the website the owner wants to sign in to.";
   const step = `In Apps, search for ${site}, choose Sign in, then save the session after signing in.`;
-  if (!s.reach.own) return { title: `Set up a login for ${site}?`, target: { kind: "cloud" }, steps: [cloudStep, step] };
+  if (!s.cloud.connected && s.reach.connected) return { title: "Sign in to Opal?", target: { kind: "account" }, steps: [accountStep, step] };
+  if (!s.cloud.connected) return { title: `Set up a login for ${site}?`, target: { kind: "cloud" }, steps: [cloudStep, step] };
   if ((await s.logins.view()).logins.some(l => l.site === site)) return `A website login for ${site} is already saved. Use site_open for ${site} on a helper's cloud computer.`;
   return appGuide(`Sign in to ${site}?`, site, step);
 }
@@ -56,7 +58,7 @@ export async function appSetup(s: Services, name: string, background = false): P
   if (!personal) return appGuide(`Find a connection for ${display}?`, "",
     "If the app publishes an MCP server address, enter it in Apps and choose Connect.",
     `To check the paid Composio catalog, select Composio, enter its API key and search for ${display}.`,
-    ...(s.reach.own ? ["For browser access, enter the website in Apps, choose Sign in and save the session."] : []));
+    ...(s.cloud.connected ? ["For browser access, enter the website in Apps, choose Sign in and save the session."] : []));
   return appGuide(`Set up ${display}?`, "Composio",
     "For Heartbeat checks, select Composio in Apps and enter its API key.",
     `Search for ${display}, choose Connect and finish signing in.`);

@@ -85,6 +85,7 @@ export class Hub extends DurableObject<Env> {
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
       half: enabled,
+      prefix: () => this.#copyId() ? `/c/${this.#copyId()}` : "",
       chat: async (hatchling, channel, text, spoken, request, conversation) =>
         (enabled() && await helper(hatchling)?.chat(channel, text, spoken, request, conversation)) || { ok: false, reason: "not-provisioned" },
       get speech() { return env.AI && enabled() ? workersSpeech(env.AI as unknown as Runner) : null; },
@@ -357,7 +358,7 @@ export class Hub extends DurableObject<Env> {
   // The wallet: plan/44-wallet.md. The card is opened only by walletOpen, for a fill the owner said Once to.
 
   wallet(): WalletState { return this.#wallet.state(); }
-  walletPut(input: WalletPut): Promise<WalletState | { error: string }> { return this.#wallet.put(input); }
+  walletPut(input: WalletPut): Promise<WalletState | { error: string }> { return this.#wallet.put(input, this.#copy()); }
   walletEdit(card: string, input: WalletEdit): WalletState | { error: string } { return this.#wallet.edit(card, input); }
   walletRemove(card: string): WalletState { return this.#wallet.remove(card); }
   walletCheck(amount: number, currency: string, card: string): { id: string; label: string } | { error: string } { return this.#wallet.choose(amount, currency, card); }

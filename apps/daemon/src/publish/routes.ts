@@ -22,8 +22,6 @@ export function publishRoutes(r: Router, s: () => Services, app?: App): void {
     const services = app ? app.services : s();
     services?.reconfigure();
     services?.egg.stream.emit({ type: "notice", text: network().account ? `Signed in as ${network().account!.name}` : "Not signed in" });
-    // Signed in, helpers' computers on the shared cloud open: the keys go up and those that had one get it back.
-    if (network().account && services) void services.cloud.sync().catch(() => undefined);
     c.res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
     c.res.end(html);
   });

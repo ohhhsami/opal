@@ -1,7 +1,7 @@
 // The owner talking to Opal from a chat app. The channel lives in a cloud worker: the owner's own, else the shared
 // one (reach.ts). This side keeps the nudge socket open, takes a message while Egg is running so Opal itself
-// answers, and on the owner's own cloud looks after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
-import { CHANNELS, MAC_HEADER, MAC_HERE, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
+// answers, and when signed in looks after the cloud half that answers when Egg is not. Design: plan/23-channels.md.
+import { SESSION_HEADER, CHANNELS, MAC_HEADER, MAC_HERE, type ChannelName, type ChannelState, type ChannelTaken, type Hatchling, type Nudge, OWN_CHANNELS, PHONE_HATCHLING } from "@egg/schema";
 import { saveSettings } from "../config.ts";
 import { HttpError, type Router } from "../http/router.ts";
 import { ownApi } from "../http/self.ts";
@@ -22,8 +22,8 @@ const FROM_PHONE = "The user sent this from their phone, through a chat app. The
 
 /** `hook` is the address a platform calls: some are pasted into the platform's own console by the owner. */
 /** `main` is where cards go: the channel the owner picked, else the first they paired. */
-/** `own` on the owner's own cloud. Only there: mail, calls, and Opal answering while this Mac sleeps. */
-export type PhoneStatus = { cloud: boolean; own: boolean; channels: (ChannelState & { hook: string })[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
+/** `own` names where keys are stored. `background` enables calls, mail and cloud replies. */
+export type PhoneStatus = { cloud: boolean; own: boolean; background: boolean; channels: (ChannelState & { hook: string })[]; main: ChannelName | null; reads: string[]; collections: { id: string; name: string }[] };
 
 /** What a typed reply reads as in a chat: no canvas blocks, no code fences. */
 export function plain(text: string): string {
@@ -58,7 +58,7 @@ export class Phone {
   constructor(services: Services) {
     this.s = services; this.people = new PeopleLink(services); this.calls = new Calls(services); this.callLog = new CallLog(services); this.asks = new ChatAsks(services);
     this.link = new LinkTunnel({
-      at: (id) => { const { url, token } = services.reach.socket(); return { url: url.replace(/\/nudge$/, `/links/${id}/tunnel`), token }; },
+      at: (id) => { const { url, token } = services.reach.socket(); return { url: url.replace(/\/nudge$/, `/links/${id}/tunnel`), token, headers: this.session() }; },
       base: () => ownApi()?.base ?? null,
     });
   }
@@ -79,19 +79,19 @@ export class Phone {
 
   async status(): Promise<PhoneStatus> {
     const collections = Object.values(this.s.egg.definition.collections).map((c) => ({ id: c.id, name: c.name }));
-    const reach = this.s.reach, own = reach.own;
-    if (!reach.connected) return { cloud: false, own, channels: [], main: null, reads: this.reads, collections };
+    const reach = this.s.reach, own = reach.own, background = this.s.cloud.connected;
+    if (!reach.connected) return { cloud: false, own, background, channels: [], main: null, reads: this.reads, collections };
     // Nothing is asked of the shared worker before something is kept there: every channel is as it starts.
     const got: { channels?: ChannelState[]; main?: ChannelName | null } = reach.begun ? await reach.call("GET", "/channels")
       : { channels: CHANNELS.map((channel) => ({ channel, bot: null, paired: false, code: null, codeExpiresAt: null, link: null })) };
-    const main = got.main ?? null, channels = (got.channels ?? []).filter((c) => own || !OWN_CHANNELS.includes(c.channel));
+    const main = got.main ?? null, channels = (got.channels ?? []).filter((c) => background || !OWN_CHANNELS.includes(c.channel));
     this.main = main;
     const origin = await reach.origin();
     // The cloud half is kept for as long as any channel is connected.
     const on = channels.some((c) => !!c.bot);
     this.callPaired = channels.some((c) => c.channel === "call" && c.paired);
     if (on !== this.on && (on || this.on)) this.save({ on, reads: this.reads });
-    return { cloud: true, own, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), main, reads: this.reads, collections };
+    return { cloud: true, own, background, channels: channels.map((c) => ({ ...c, hook: `${origin}/channel/${c.channel}` })), main, reads: this.reads, collections };
   }
 
   /** Hands what the owner typed to the worker, which keeps it, and gives Opal its cloud half. */
@@ -138,10 +138,17 @@ export class Phone {
     saveSettings({ phone });
   }
 
-  /** The cloud half is a computer of Opal's, so it is only on the owner's own cloud. */
+  /** The cloud half is a computer of Opal’s. */
   private async provision(): Promise<void> {
     const half = this.half();
-    if (half && this.s.cloud.own) await this.s.cloud.provision(half);
+    if (half && this.s.cloud.connected) await this.s.cloud.provision(half);
+  }
+
+  /** Start listening after the first write if the service is running. */
+  resume(): void { if (!this.closed) this.listen(); }
+
+  private session(): Record<string, string> {
+    return this.s.reach.computers ? { [SESSION_HEADER]: this.s.keys.networkToken! } : {};
   }
 
   /** Keeps one socket to the worker open while Egg runs. It carries nudges only: each is followed by a pull or a take. */
@@ -150,9 +157,10 @@ export class Phone {
     if (this.socket || !this.s.reach.begun) return;
     const { url, token } = this.s.reach.socket();
     let socket: WebSocket;
-    try { socket = new Socket(url, { headers: { authorization: `Bearer ${token}`, [MAC_HEADER]: this.mac() } }); } catch { return this.retry(); }
+    try { socket = new Socket(url, { headers: { ...this.session(), authorization: `Bearer ${token}`, [MAC_HEADER]: this.mac() } }); } catch { return this.retry(); }
     this.socket = socket;
     socket.addEventListener("open", () => {
+      if (this.socket !== socket) return;
       this.wait = 2000;
       this.heard = Date.now();
       // The owner used Opal here while the socket was down: chat messages still come here.
@@ -171,6 +179,7 @@ export class Phone {
       }, PING_MS);
     });
     socket.addEventListener("message", (e) => {
+      if (this.socket !== socket) return;
       this.heard = Date.now();
       if (typeof e.data !== "string" || e.data === "pong") return;
       try { void this.nudged(JSON.parse(e.data) as Nudge).catch(() => undefined); } catch { /* not a nudge */ }
@@ -198,6 +207,9 @@ export class Phone {
     this.drop();
     this.link.close();
     this.main = null;
+    this.callPaired = false;
+    this.people.last = null;
+    this.calls.phone(null);
     this.wait = 2000;
     if (!this.closed) this.listen();
   }
@@ -218,8 +230,7 @@ export class Phone {
     if (n.type === "call") return this.callLog.refresh();
     if (n.type === "answer") return this.asks.take();
     if (n.type === "login") return void this.s.logins.renew(n.site).catch(() => false);
-    // Links are the owner's own cloud's: nothing else is ever let in through this Mac.
-    if (n.type === "link") return void (this.s.reach.own && this.link.open(n.id, n.until));
+    if (n.type === "link") return void (this.s.cloud.connected && this.link.open(n.id, n.until));
     const h = n.hatchling === PHONE_HATCHLING ? this.half() : this.s.egg.definition.hatchlings[n.hatchling];
     if (!h || h.runs !== "cloud+local") return;
     if (n.type === "inbox") await this.s.cloud.pull(h);
