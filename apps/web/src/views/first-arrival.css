@@ -1,0 +1,14 @@
+/* Give the studio the screen for the first ride. The current view stays mounted behind it. */
+.app[data-first-arrival] > :not(.backdrop, .egg-room, .chrome, .rail, .wisps, .front-frost, .front-orb, .front-helper, .greeting, .first-arrival-shield),
+.app[data-first-arrival] .chrome-talk > :not(.talk) {
+  display: none !important;
+}
+.app[data-first-arrival] { --home-blur: 0px !important; }
+.app[data-first-arrival] > .egg-room {
+  translate: none;
+  filter: blur(var(--front-blur, 0px));
+  transition: none;
+}
+.app[data-first-arrival] > .egg-room .egg-panel { visibility: hidden; }
+.app[data-first-arrival] .rail { visibility: hidden; }
+.first-arrival-shield { position: fixed; inset: 0; z-index: 1000; }

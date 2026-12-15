@@ -37,8 +37,8 @@ export type RoomProps = {
   moment?: Moment | null;
   /** New hatchlings brought by the bus, oldest first. Each new key plays once; several at once ride the one bus. */
   arrivals?: Moment[];
-  /** A rider has been taken off the waiting list, including when motion is off. */
-  onArrival?: (arrival: Moment) => void;
+  /** A rider has been taken off the waiting list, with whether the room plays the ride. */
+  onArrival?: (arrival: Moment, animates: boolean) => void;
   /** The first ride keeps the front of the room clear until the camera is back. */
   onFirstBus?: (showing: boolean) => void;
   children: ReactNode;

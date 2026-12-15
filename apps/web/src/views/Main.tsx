@@ -31,6 +31,7 @@ import { shareSource, SiteOrLive, useCanShare } from "./published/LiveSite.tsx";
 import { closeWeb, openWeb, share, usePublishing } from "./published/store.ts";
 import "./published/published.css";
 import { useBus } from "./first-bus.ts";
+import "./first-arrival.css";
 import { HomeOverview, useBelowTheRoom } from "./HomeOverview.tsx";
 import { OpalBrand } from "./OpalBrand.tsx";
 import { Greeting } from "./Greeting.tsx";
@@ -91,7 +92,6 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const growth = useStore((s) => s.growth);
   const running = useStore((s) => s.running);
   const moment = useStore((s) => s.moment);
-  const [firstBus, setFirstBus] = useState(false);
   const toasts = useStore((s) => s.toasts);
   const hands = useStore((s) => s.hands);
   const camera = useStore((s) => s.hands || ["starting", "on", "lost"].includes(s.handsLive.status));
@@ -261,15 +261,16 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   // The chats page: the conversation as a page of its own, the line kept below it (Chats.tsx).
   const chats = nav.overlay === "chats" && nav.chat;
   const speaking = useVoiceSpeaking();
-  const bus = useBus(status.egg ?? definition.egg.name, objects, home && !homeScroll.below && !turned && !visiting && !screenOf && !bellOpen && !nav.overlay && !nav.personalSource && !speaking);
-  const swipable = !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
+  const { presenting: firstArrival, playing: firstBus, ...bus } = useBus(status.egg ?? definition.egg.name, objects, speaking);
+  const swipable = !firstArrival && !visiting && !screenOf && !bellOpen && !page && !canvas && !nav.record && !nav.personalSource && !nav.chat && !nav.overlay;
   const stop = nav.personal ?? (home ? (homeScroll.below ? "mission" : "home") : undefined);
   const navigateStop = useViewSwipes(swipable ? stop : undefined, showHome);
   const showWeb = () => {
     go({ room: true, record: null, stage: "closed", overlay: null });
     void openWorkspaceWeb();
   };
-  const level = nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
+  const level = firstArrival ? "room" : nav.record && recordSize !== "side" ? "record" : canvas ? "page" : room ? "room" : "page";
+  const focusKey = level === "room" ? "room" : level === "record" ? nav.record! : canvas ? "stage" : page!.id;
   const recordPanel = recordSize === "side" ? { slot: "beside" as const, width: sideWidth, height }
     : recordSize === "full" ? { slot: "peek" as const, width: fullWidth, height: fullHeight }
     : { slot: "peek" as const, width: Math.min(680, width - 40), height: Math.min(720, height - 20) };
@@ -281,15 +282,15 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
   const handsButton = <button type="button" className="egg-icon-button" aria-label={camera ? "Camera on" : "Hands"} aria-pressed={hands} data-dot={camera || undefined} onClick={toggleHands}><Icon name="hand" size={16} filled={hands} /></button>;
 
   return (
-    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-first-bus={firstBus || undefined} data-personal={nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={openRecordSize ?? undefined} data-side={turned || undefined} data-world={inWorld || undefined} data-edge-controls={edgeControls || undefined} data-chats={chats || undefined}>
+    <div className="app" style={{ ["--rail-space" as string]: `${side}px` }} data-first-arrival={firstArrival || undefined} data-first-bus={firstBus || undefined} data-personal={!firstArrival && nav.personal && !page && !nav.record && !canvas || undefined} data-record-size={firstArrival ? undefined : openRecordSize ?? undefined} data-side={!firstArrival && turned || undefined} data-world={!firstArrival && inWorld || undefined} data-edge-controls={!firstArrival && edgeControls || undefined} data-chats={!firstArrival && chats || undefined}>
       <Backdrop accent={accent} dark={dark} />
-      <Room solarTint={solarTint} covered={!!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} {...bus} onFirstBus={setFirstBus} level={level} focusKey={level === "record" ? nav.record! : canvas ? "stage" : room ? "room" : page!.id} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} moment={moment}>
+      <Room solarTint={solarTint} covered={!firstArrival && !!nav.personal && !page && !nav.record && !canvas && !turned} dark={dark} accent={accent} offsetY={offsetY} {...bus} level={level} focusKey={focusKey} onPick={pick} board={life.board} meetings={life.meetings} onBoardPick={(row) => pick(row.who, true)} screens={tvScreens()} onScreenPick={(id) => setScreenOf(hatchlingOf(id))} moment={moment}>
         {row.map((s) => {
           const front = s.slot === "focus";
-          return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={front && (canvas || site) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
+          return <Panel key={s.page.id} id={`page:${s.page.id}`} slot={firstArrival || (front && (canvas || site)) ? "hidden" : s.slot} from={s.from} width={width} height={height}>{!(front && site) && <PagePanel page={s.page} live={front && !canvas} full={front && sizes.page} />}</Panel>;
         })}
-        {nav.record && <Panel id={`record:${nav.record}`} slot={recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
-        {canvas && <Panel id="stage" slot="focus" width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
+        {nav.record && <Panel id={`record:${nav.record}`} slot={firstArrival ? "hidden" : recordPanel.slot} width={recordPanel.width} height={recordPanel.height}><RecordPanel id={nav.record} size={recordSize} canDock={canDock} /></Panel>}
+        {canvas && <Panel id="stage" slot={firstArrival ? "hidden" : "focus"} width={Math.max(560, Math.min(1560, view.w - side * 2))} height={height}><CanvasPanel /></Panel>}
       </Room>
       {(home || nav.personal) && <PersonalStops active={nav.personal} hidden={!!page || !!nav.record || canvas || turned}/>}
       <PersonalSource/>
@@ -297,7 +298,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       {screenOf && definition.hatchlings[screenOf] && <ComputerWindow hatchling={screenOf} name={hatchlingName(definition, screenOf)} close={() => setScreenOf(null)} />}
 
       {edgeControls && <div className="pub-top-edge" aria-hidden />}
-      <header className="chrome chrome-top egg-surface">
+      <header className="chrome chrome-top egg-surface" inert={firstArrival}>
         <OpalBrand accent={accent} onHome={() => navigateStop("home")} />
         {nav.personal && (nav.record || nav.personalSource || nav.overlay==="file") && <button className="egg-icon-button" aria-label="Back" onClick={backOriginal}><Icon name="chevron-left" size={16}/></button>}
         {canvas && <button type="button" className="egg-icon-button" aria-label="Back" onClick={() => go({ stage: "closed" })}><Icon name="chevron-left" size={16} /></button>}
@@ -323,7 +324,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
         </span>
       </header>
 
-      <div className="chrome chrome-talk egg-surface" data-quiet={site || undefined} data-news={news || undefined}><TalkDock /></div>
+      <div className="chrome chrome-talk egg-surface" inert={firstArrival} data-quiet={site || undefined} data-news={news || undefined}><TalkDock /></div>
       {nav.overlay === "palette" && <Palette />}
       {nav.overlay === "timeline" && <Timeline />}
       {nav.overlay === "settings" && <Settings status={status} onStatus={onStatus} />}
@@ -355,6 +356,7 @@ export function Main({ status, dark, solarTint, onStatus }: { status: Status; da
       <div className="waiting-halo" aria-hidden><i /><i /><i /><i /></div>
       <div className="rail-halo" aria-hidden><i /><i /><i /><i /></div>
       <div className="toasts">{toasts.map((t) => <div key={t.id} className="toast egg-surface">{t.text}</div>)}</div>
+      {firstArrival && <div className="first-arrival-shield" aria-hidden />}
     </div>
   );
 }
