@@ -20,17 +20,11 @@ body:has(.apps) .side-column { display: none; }
 .apps-section-head .egg-num { font-weight: 500; color: var(--egg-ink-3); }
 .apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 
-.apps-grid[data-group="mine"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 222px), 1fr)); }
-.apps-tick { flex: none; display: grid; place-items: center; }
-:is(.apps-tile, .onb-app, .apps-detail-head)[data-connected] {
-  color: var(--egg-surface);
-  background: var(--egg-ink);
-}
-[data-connected] :is(.apps-tile-name, .apps-tile-sub, .apps-detail-name, .apps-detail-how) { color: inherit; }
-[data-connected] :is(.apps-tile-sub, .apps-detail-how) { opacity: 0.76; }
-[data-connected] > .apps-mark { color: inherit; background: none; }
-[data-connected] :is(.apps-mark, .apps-tick) svg { stroke: currentColor; stroke-width: .55; }
-.apps-detail-head[data-connected] { border-radius: 14px; padding: 12px; }
+.apps-tick { flex: none; display: grid; place-items: center; width: 36px; height: 36px; color: white; }
+.apps-tick svg { box-sizing: border-box; width: 26px; height: 26px; padding: 4px; border-radius: 50%; background: var(--egg-tone-green); }
+.apps-detail-head .apps-tick { width: 44px; height: 44px; }
+.apps-detail-head .apps-tick svg { width: 30px; height: 30px; padding: 5px; }
+
 .apps-tile { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 11px; min-width: 0; padding: 10px 12px; border-radius: 16px; cursor: pointer; background: var(--egg-surface); box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 8px 20px -14px var(--egg-shadow); transition: transform 160ms, box-shadow 160ms; }
 .apps-tile:hover { transform: translateY(-1px); }
 .apps-tile:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 1px; }
@@ -43,6 +37,7 @@ body:has(.apps) .side-column { display: none; }
 .apps-tile[data-bad] .apps-tile-sub { color: var(--egg-tone-red); }
 
 .apps-mark { --tone: var(--egg-tone-blue); flex: none; display: grid; place-items: center; border-radius: 11px; overflow: hidden; color: var(--tone); background: color-mix(in oklch, var(--tone) 13%, var(--egg-surface)); }
+.apps-mark[data-tone="green"] { --tone: var(--egg-tone-green); }
 .apps-mark[data-tone="amber"] { --tone: var(--egg-tone-amber); }
 .apps-mark[data-tone="red"] { --tone: var(--egg-tone-red); }
 .apps-mark[data-tone="violet"] { --tone: var(--egg-tone-violet); }
@@ -72,6 +67,5 @@ body:has(.apps) .side-column { display: none; }
   .apps-detail { padding: 16px; }
   .apps-detail-head { gap: 8px; }
   .apps-detail .apps-actions .egg-button { padding-inline: 10px; }
-  .apps-tile[data-connected] { padding: 10px; gap: 8px; }
 }
 @keyframes apps-in { from { opacity: 0; transform: translateY(6px); } }

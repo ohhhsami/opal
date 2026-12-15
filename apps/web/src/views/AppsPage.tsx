@@ -86,21 +86,20 @@ export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; 
   const composioTile = apps.composio !== null && (!lower || INFO.name.toLowerCase().includes(lower));
 
   const tile = (key: string, name: string, sub: string, mark: ReactNode, run: () => void, state?: "again" | "connected") => (
-    <button type="button" key={key} className="apps-tile" aria-haspopup={key.startsWith("address:") ? undefined : "dialog"} data-bad={state === "again" || undefined} data-connected={state === "connected" || undefined} data-busy={apps.busy === key || undefined} disabled={!!apps.busy && apps.busy === key} onClick={run}>
-      {mark}
+    <button type="button" key={key} className="apps-tile" aria-haspopup={key.startsWith("address:") ? undefined : "dialog"} data-bad={state === "again" || undefined} data-busy={apps.busy === key || undefined} disabled={!!apps.busy && apps.busy === key} onClick={run}>
+      {state === "connected" ? <ConnectedTick /> : mark}
       <span className="apps-tile-what"><span className="apps-tile-name">{name}</span><span className="apps-tile-sub">{sub}</span></span>
-      {state === "connected" && <ConnectedTick />}
     </button>
   );
   const section = (id: string, label: string, tiles: ReactNode[], icon?: string) => tiles.length > 0 && (
     <section key={id} className="apps-section">
       <h3 className="apps-section-head">{icon && <Icon name={icon} size={14} />}{label}<span className="egg-num">{tiles.length}</span></h3>
-      <div className="apps-grid" data-group={id}>{tiles}</div>
+      <div className="apps-grid">{tiles}</div>
     </section>
   );
 
   const typed = [
-    ...(site && !have.has(site) && !personalSites.has(site) ? [tile(`site:${site}`, site, "Sign in", <Mark icon="globe" tone="blue" />, () => setPicked({ kind: "website", site }))] : []),
+    ...(site && !have.has(site) && !personalSites.has(site) ? [tile(`site:${site}`, site, "Website", <Mark icon="globe" tone="blue" />, () => setPicked({ kind: "website", site }))] : []),
     ...(apps.cloud && address ? [tile(`address:${address}`, address.replace(/^https:\/\//i, "").slice(0, 60), "MCP server", <Mark icon="server" tone="neutral" />, () => apps.connectAddress(address))] : []),
   ];
   const connectedTile = (i: (typeof connected)[number]) => tile(
@@ -117,7 +116,7 @@ export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; 
     ...(!apps.keyed && composioTile ? [tile("composio", INFO.name, "Key", <Mark icon="key" tone="violet" />, () => setPicked({ kind: "composio" }))] : []),
   ];
   const personalTiles = personal.filter((app) => !have.has(app.site)).map((app) =>
-    tile(`site:${app.site}`, app.name, "Sign in", <Mark icon={app.icon} tone={app.tone} />, () => setPicked({ kind: "personal", app })));
+    tile(`site:${app.site}`, app.name, "Website", <Mark icon={app.icon} tone={app.tone} />, () => setPicked({ kind: "personal", app })));
   const empty = !typed.length && !mine.length && !attention.length && !personalTiles.length && !kinds.some(Boolean) && !composio.length;
 
   return (
@@ -135,7 +134,7 @@ export function AppsPage({ onClose, start, searchFor }: { onClose?: () => void; 
       <div className="apps-list" ref={list}>
         {!words && <p className="apps-empty">Type any website to sign in through Opal’s browser.</p>}
         {section("typed", "Add", typed, "search")}
-        {section("mine", "Connected", mine)}
+        {section("mine", "Connected", mine, "check")}
         {section("attention", "Needs attention", attention)}
         {section("personal", "Personal", personalTiles, "user")}
         {apps.cloud && (

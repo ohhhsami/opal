@@ -42,7 +42,7 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     const dialog = tab.getByRole("dialog", { name: "Gmail" });
     const button = (name: string) => dialog.getByRole("button", { name, exact: true });
     const confirm = button("I’ve already signed in");
-    await tab.getByRole("button", { name: "Gmail Sign in", exact: true }).click();
+    await tab.getByRole("button", { name: "Gmail Website", exact: true }).click();
     const original = await dialog.elementHandle();
     await button("Sign in").click();
     await confirm.waitFor();
@@ -59,15 +59,19 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await confirm.click();
     await dialog.getByRole("img", { name: "Connected" }).waitFor();
     await button("Done").click();
-    await tab.getByRole("button", { name: /Gmail.*Connected/ }).waitFor();
+    await tab.getByRole("button", { name: /Connected Gmail/ }).waitFor();
     expect(await tab.locator(".apps-list").evaluate(el => el.scrollTop)).toBe(0);
     await tab.getByRole("button", { name: "Close" }).click();
     const setup = tab.getByRole("group", { name: "Apps" });
-    const gmail = setup.getByRole("button", { name: "Gmail Connected" });
+    const gmail = setup.getByRole("button", { name: "Connected Gmail" });
     expect(await gmail.innerText()).toBe("Gmail");
     const drive = setup.getByRole("button", { name: "Google Drive" });
-    expect(await gmail.evaluate(el => getComputedStyle(el).backgroundColor))
-      .not.toBe(await drive.evaluate(el => getComputedStyle(el).backgroundColor));
+    const tick = gmail.getByRole("img", { name: "Connected" }).locator("svg");
+    expect(await tick.evaluate(el => {
+      const { borderRadius, color, backgroundColor } = getComputedStyle(el);
+      return borderRadius === "50%" && color === "rgb(255, 255, 255)" && backgroundColor !== "rgba(0, 0, 0, 0)";
+    })).toBe(true);
+    expect(await drive.getByRole("img", { name: "Connected" }).count()).toBe(0);
     expect(await setup.getByRole("img", { name: "Connected" }).count()).toBe(1);
     await gmail.click();
     await button("Sign in again").click();
@@ -82,7 +86,7 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     await button("Done").click({ trial: true });
     await tab.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    await tab.getByRole("button", { name: /Gmail.*Connected/ }).waitFor();
+    await tab.getByRole("button", { name: /Connected Gmail/ }).waitFor();
   } finally {
     await browser.close();
     await server.close();

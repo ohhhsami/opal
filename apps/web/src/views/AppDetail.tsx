@@ -20,8 +20,8 @@ export const CATEGORY: Record<Category, { label: string; icon: string; tone: str
   notes: { label: "Notes", icon: "notebook", tone: "amber" },
   code: { label: "Code", icon: "code", tone: "violet" },
   design: { label: "Design", icon: "pen", tone: "violet" },
-  sales: { label: "Sales", icon: "users", tone: "blue" },
-  money: { label: "Money", icon: "credit-card", tone: "amber" },
+  sales: { label: "Sales", icon: "users", tone: "green" },
+  money: { label: "Money", icon: "credit-card", tone: "green" },
   mail: { label: "Mail", icon: "mail", tone: "red" },
   files: { label: "Files", icon: "folder", tone: "blue" },
   other: { label: "Other", icon: "server", tone: "neutral" },
@@ -38,7 +38,7 @@ export function Mark({ logo, icon, tone, size = 36 }: { logo?: string | null; ic
 
 /** The same high-contrast tick on the card, setup shortcut and dialog (E16). */
 export function ConnectedTick() {
-  return <span role="img" aria-label="Connected" className="apps-tick"><Icon name="check" size={18} /></span>;
+  return <span role="img" aria-label="Connected" className="apps-tick"><Icon name="check" filled /></span>;
 }
 
 type Field = { id: string; label: string; secret: boolean };
@@ -145,13 +145,12 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
   return (
     <dialog ref={dialog} className="apps-detail" aria-label={head.name} closedby={locked ? "none" : "any"}
       onKeyDown={e => e.stopPropagation()} onCancel={e => { e.preventDefault(); if (!locked) onClose(); }}>
-      <header className="apps-detail-head" data-connected={connected || undefined}>
-        <Mark logo={head.logo} icon={head.icon} tone={head.tone} size={44} />
+      <header className="apps-detail-head">
+        {connected ? <ConnectedTick /> : <Mark logo={head.logo} icon={head.icon} tone={head.tone} size={44} />}
         <span className="apps-detail-what">
           <span className="apps-detail-name">{head.name}</span>
           <span className="apps-detail-how" role="status" data-bad={head.bad || undefined}>{head.how}</span>
         </span>
-        {connected && <ConnectedTick />}
         {!locked && !connected && <button type="button" className="egg-icon-button" aria-label="Close" onClick={onClose}><Icon name="x" size={14} /></button>}
       </header>
       {failed && <p className="apps-error" role="alert">{failed}</p>}

@@ -16,7 +16,7 @@ Since 2026-12-09 a login is one of three ways in ([58-connections.md](58-connect
 - Opal quits the window with an interrupt, which writes its cookies to the profile first (a TERM signal loses those under 30 seconds old). Chrome always starts with `--restore-last-session`, so session cookies outlive a quit. The session is then read from the same profile opened without a window, which reopens the window's last tabs.
 - What is kept: the cookies and the page storage of the site's own domain, and of the domain the last page was on when that differs. Never a password, never the owner's other sites.
 - The session goes once to the linked copy's worker ([50-shared-reach.md](50-shared-reach.md)) and is sealed in the Hub under a seal name of its own (`login:<site>`), like a card. This Mac keeps nothing but Opal's Chrome profile.
-- A saved login gets a coloured card and tick. Its pop-up offers Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
+- A saved login gets a white tick in a solid green circle. Its pop-up offers Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
 
 ## Renewing
 

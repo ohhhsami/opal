@@ -102,7 +102,7 @@ export function useApps(inPage = false) {
     ...(logins?.logins ?? []).map(({ site }): Item => {
       const app = PERSONAL_APPS.find(a => a.site === site);
       return {
-        key: `site:${site}`, id: site, name: app?.name ?? site, how: app ? site : "Website",
+        key: `site:${site}`, id: site, name: app?.name ?? site, how: "Website",
         icon: app?.icon ?? "globe", tone: app?.tone ?? "blue", again: false,
         remove: () => del<LoginsView>(`/api/logins/${encodeURIComponent(site)}`), renew: () => signIn(site),
       };

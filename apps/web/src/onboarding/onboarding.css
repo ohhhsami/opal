@@ -104,12 +104,12 @@
 /* The apps under setup's apps bullet: a mark and a name each, lined up with the bullet's words. */
 .onb-apps { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 54px; }
 .onb-app { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 5px; border-radius: 10px; font-size: 12.5px; font-weight: 500; color: var(--egg-ink); background: var(--egg-surface-2); transition: background var(--egg-fast) var(--egg-ease); }
-.onb-app:hover:not(:disabled, [data-connected]) { background: color-mix(in oklch, var(--egg-surface-2), var(--egg-ink) 8%); }
+.onb-app:hover:not(:disabled) { background: color-mix(in oklch, var(--egg-surface-2), var(--egg-ink) 8%); }
+.onb-app .apps-mark { border-radius: 7px; }
 .onb-app .egg-num { color: var(--egg-ink-3); }
 .onb-app:last-child { padding-left: 10px; gap: 6px; }
-.onb-app[data-connected] { font-weight: 600; }
-.onb-app .apps-mark { color: inherit; background: none; }
-.onb-app :is(.apps-mark, .apps-tick) svg { width: 14px; height: 14px; }
+.onb-app .apps-tick { width: 20px; height: 20px; }
+.onb-app .apps-tick svg { width: 18px; height: 18px; padding: 3px; }
 .onb-app[data-busy] .apps-mark { animation: egg-pulse 1.4s var(--egg-ease) infinite; }
 .onb-app:focus-visible { outline: 2px solid var(--egg-accent); outline-offset: 2px; }
 
