@@ -16,6 +16,18 @@ export class NetworkError extends Error {
 export const networkOf = (keys: Pick<Keys, "networkUrl" | "cloudUrl">, shared: string = SHARED_NETWORK): string | null =>
   (keys.networkUrl || shared || keys.cloudUrl)?.replace(/\/$/, "") || null;
 
+/** A new account may adopt the unlinked apps on this Mac. A returning one gets its own copy back. */
+export function switchCopy(keys: Keys, next?: string): Keys {
+  const current = keys.networkAccount?.id;
+  if (current === next || (keys.cloudUrl && keys.cloudToken)) return {};
+  const saved = { ...keys.savedCopies };
+  const back = saved[next ?? "guest"];
+  if (!current && !back) return {};
+  if (keys.copyKey) saved[current ?? "guest"] = { copyKey: keys.copyKey, copyBegun: keys.copyBegun };
+  delete saved[next ?? "guest"];
+  return { savedCopies: saved, copyKey: back?.copyKey, copyBegun: back?.copyBegun };
+}
+
 export class Network {
   private readonly s: Pick<Services, "keys">;
   private readonly fetcher: typeof fetch;
@@ -38,13 +50,14 @@ export class Network {
   async call<T>(method: string, path: string, body?: unknown, signed = true): Promise<T> {
     if (!this.url) throw new NetworkError(409, "Set the cloud up first");
     if (signed && !this.account) throw new NetworkError(401, "Sign in first");
+    const token = this.s.keys.networkToken;
     const res = await this.fetcher(`${this.url}${path}`, {
       method, headers: { ...(signed ? { authorization: `Bearer ${this.s.keys.networkToken}` } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(30_000),
     });
     const json = (await res.json().catch(() => ({}))) as T & { error?: string };
     // The network no longer takes this session (it ran out, or was ended everywhere): signed out here too.
-    if (res.status === 401 && signed) this.forget();
+    if (res.status === 401 && signed && token === this.s.keys.networkToken) this.forget();
     if (!res.ok) throw new NetworkError(res.status, json.error ?? `The network answered ${res.status}`);
     return json;
   }
@@ -80,8 +93,9 @@ export class Network {
     this.pending = null;
     if (!pending || pending.code !== code || Date.now() - pending.at > 10 * 60 * 1000) throw new NetworkError(410, "That link ran out. Start again in Opal");
     const session = await this.call<{ token: string; account: Account }>("POST", "/account/link/take", { code, secret: pending.secret, grant }, false);
-    saveKeys({ networkToken: session.token, networkAccount: session.account });
-    this.s.keys = { ...this.s.keys, networkToken: session.token, networkAccount: session.account };
+    const patch = { ...switchCopy(this.s.keys, session.account.id), networkToken: session.token, networkAccount: session.account };
+    saveKeys(patch);
+    this.s.keys = { ...this.s.keys, ...patch };
     return session.account;
   }
 
@@ -93,13 +107,16 @@ export class Network {
     try { issued = (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()) as { i?: number }).i ?? 0; } catch { return; }
     if (Date.now() - issued < 7 * 24 * 60 * 60 * 1000) return;
     const fresh = await this.call<{ token: string }>("POST", "/account/renew", {}).catch(() => null);
-    if (!fresh?.token) return;
+    if (!fresh?.token || token !== this.s.keys.networkToken) return;
     saveKeys({ networkToken: fresh.token });
     this.s.keys = { ...this.s.keys, networkToken: fresh.token };
   }
 
   forget(): void {
-    saveKeys({ networkToken: "", networkAccount: undefined });
-    this.s.keys = { ...this.s.keys, networkToken: "", networkAccount: undefined };
+    this.pending = null;
+    const patch = { ...switchCopy(this.s.keys), networkToken: "", networkAccount: undefined };
+    saveKeys(patch);
+    this.s.keys = { ...this.s.keys, ...patch };
+    if ("accountChanged" in this.s && typeof this.s.accountChanged === "function") this.s.accountChanged();
   }
 }

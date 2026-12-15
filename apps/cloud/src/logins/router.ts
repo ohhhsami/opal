@@ -2,13 +2,13 @@
 // and never goes back down: what is answered is the sites and when each was saved.
 import { LoginPut, SESSION_MAX } from "@egg/schema";
 import { fail, json, readJson } from "../http.ts";
+import type { Place } from "../copy.ts";
 import type { Match } from "../routes.ts";
 
 const NAMES = new Set(["logins", "loginPut", "loginDelete"]);
 
-export async function loginsAsked(route: Match, request: Request, env: Env): Promise<Response | null> {
+export async function loginsAsked(route: Match, request: Request, { hub }: Place): Promise<Response | null> {
   if (!NAMES.has(route.name)) return null;
-  const hub = env.HUB.getByName("egg");
   const site = route.params.site ?? "";
   if (route.name === "logins") return json(await hub.logins());
   if (route.name === "loginDelete") return json(await hub.loginRemove(site));

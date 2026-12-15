@@ -9,7 +9,7 @@ export function loginRoutes(r: Router, services: () => Services): void {
   const logins = () => services().logins;
   const view = (): Promise<LoginsView> => logins().view().catch((e: Error) => { throw new HttpError(409, said(e)); });
   const act = async (fn: () => Promise<unknown>): Promise<LoginsView> => {
-    if (!services().cloud.own) throw new HttpError(409, "Set up the cloud first");
+    if (!services().cloud.connected) throw new HttpError(409, "Sign in to Opal first");
     await fn().catch((e: Error) => { throw new HttpError(409, said(e)); });
     return view();
   };
@@ -19,6 +19,6 @@ export function loginRoutes(r: Router, services: () => Services): void {
     return act(() => logins().begin(String(site ?? "")));
   });
   r.post("/api/logins/browser/save", () => act(() => logins().finish(true)));
-  r.delete("/api/logins/browser", () => act(() => logins().finish(false)));
+  r.delete("/api/logins/browser", async () => { await logins().finish(false); return view(); });
   r.delete("/api/logins/:site", (c) => act(() => services().cloud.call("DELETE", `/logins/${encodeURIComponent(c.params.site ?? "")}`)));
 }

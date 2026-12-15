@@ -239,11 +239,20 @@ export class Services {
     this.judge = this.makeJudge();
   }
 
+  accountChanged(): void {
+    if (this.cloud.own) return;
+    this.heartbeat.apps.clear();
+    this.cloud.clearApprovals();
+    void this.logins.finish(false).catch(() => undefined);
+    this.phone.moved();
+  }
+
   reconfigure(): void {
     const previous=this.keys;
     const previousReach = this.reach.mark;
     this.settings = loadSettings();
     this.refreshDecisionApi();
+    if (previous.networkAccount?.id !== this.keys.networkAccount?.id) this.accountChanged();
     if (previousReach !== this.reach.mark) this.heartbeat.apps.clear();
     if (previous.cloudUrl!==this.keys.cloudUrl || previous.cloudToken!==this.keys.cloudToken) {
       // Chat apps and apps live somewhere else now (cloud/reach.ts). What the shared worker kept for this copy goes.

@@ -1,8 +1,9 @@
 // A copy of Opal with no cloud of its own, on the shared worker (plan/50-shared-reach.md). It has a hub of its
 // own, named by its id, so no copy can reach another's chat apps, apps or messages.
-// A copy gets chat apps and apps here. Signed in to an Opal account, it also gets its helpers' computers and the
-// model keys they think with (whose.ts). Never a card, saved sign-ins, calls, mail or webhooks.
+// A copy starts with chat apps and apps. Its first authenticated request binds it to that Opal account.
 import { COPY_ID, COPY_KEY, copyId, OWN_CHANNELS } from "@egg/schema";
+import { getMeta, setMeta } from "./store/contacts.ts";
+import type { Sql } from "./store/sql.ts";
 import type { Match, RouteName } from "./routes.ts";
 
 /** The routes a copy's key opens. The last four carry no bearer: a platform or a browser calls them at /c/<id>/... */
@@ -13,6 +14,23 @@ const ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   "catalog", "connections", "connectionAdd", "connectionKey", "connectionDelete",
   "channelHook", "sourceHook", "sourceBack", "connectBack", "connectClient",
 ]);
+
+const SIGNED = new Set<RouteName>([
+  "vaultList", "vaultPut", "vaultDelete", "wallet", "walletPut", "walletEdit", "walletDelete",
+  "logins", "loginPut", "loginDelete", "calls", "ring", "linkTunnel",
+]);
+
+/** External callbacks authenticate by their own signatures or opaque names, never a Mac session. */
+export const copyCallback = (route: Match): boolean =>
+  route.name === "hook" || route.name === "channelHook" || route.name === "channelVoice";
+
+/** Synchronous within one hub. A signed-in copy never falls back to anonymous access. */
+export function admitCopy(sql: Sql, account: string | null): boolean {
+  const bound = getMeta(sql, "copy.account");
+  if (bound) return account === bound;
+  if (account) setMeta(sql, "copy.account", account);
+  return true;
+}
 
 /** The name of the hub that holds everything of the owner's own cloud. */
 export const OWN_HUB = "egg";
@@ -50,8 +68,9 @@ export function copyAsked(route: Match, keyed: string | null, path: string | nul
   if (!keyed) return path ? { refuse: 404 } : { copy: null };
   if (path && path !== keyed) return { refuse: 401 };
   if (copyMay(route)) return { copy: keyed };
-  if (computerRoute(route) && !path) return signed ? { copy: keyed } : { refuse: 403, why: "Sign in to Opal first" };
-  return { refuse: 403, why: "That needs a cloud of your own" };
+  const needsAccount = computerRoute(route) || SIGNED.has(route.name) || (ROUTES.has(route.name) && !copyCallback(route));
+  if (needsAccount && !path) return signed ? { copy: keyed } : { refuse: 403, why: "Sign in to Opal first" };
+  return { refuse: 403, why: "Unknown copy route" };
 }
 
 /** Where a request is served: the hub, and the address platforms are told to call. */

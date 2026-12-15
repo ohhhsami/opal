@@ -1,7 +1,8 @@
 // The cloud worker. It checks the daemon's token and routes each request in CLOUD_ROUTES to the object that owns it.
 import { getAgentByName } from "agents";
 import { checkBearer, sameSecret } from "./auth.ts";
-import { computerRoute, copyAsked, copyMay, copyOf, copyPath, place } from "./copy.ts";
+import { copyCallback, copyHub, copyAsked, copyMay, copyOf, copyPath, place } from "./copy.ts";
+import { copyAddress, mailCopy, sharedDomain } from "./shared-domain.ts";
 import { keysAnswer } from "./build.ts";
 import { readMail } from "./channels/email.ts";
 import { fail, json, readJson, readText } from "./http.ts";
@@ -45,14 +46,16 @@ export default {
     // A copy with no cloud of its own is called at /c/<its id>/...: copy.ts.
     const at = copyPath(url.pathname);
     const route = matchRoute(request.method, at.pathname);
-    if (!route || (at.copy && !copyMay(route))) return fail(404, "unknown route");
+    if (!route || (at.copy && !copyMay(route) && !copyCallback(route))) return fail(404, "unknown route");
     const there = place(env, url, at.copy);
     // A webhook carries no bearer: its address holds the signature instead.
     if (route.name === "hook") {
       if (!env.EGG_CLOUD_TOKEN) return fail(503, "EGG_CLOUD_TOKEN is not set");
-      const expected = await hookSig(env.EGG_CLOUD_TOKEN, route.id!, route.params.watch ?? "");
+      const object = helperObject(at.copy, route.id!);
+      const expected = await hookSig(env.EGG_CLOUD_TOKEN, object, route.params.watch ?? "");
       if (!(await sameSecret(route.params.sig ?? "", expected))) return fail(404, "unknown route");
-      return (await getAgentByName(env.HATCHLING, route.id!)).fetch(request);
+      url.pathname = at.pathname;
+      return (await getAgentByName(env.HATCHLING, object)).fetch(new Request(url, request));
     }
     // A source's deliveries, and a sign-in coming back, carry no bearer either.
     const sourced = (await sourceOpen(route, request, env, there)) ?? (await connectOpen(route, url, there));
@@ -69,12 +72,13 @@ export default {
       const note = await there.hub.channelNote((route.params.note ?? "").replace(/\.mp3$/, ""));
       return note ? new Response(note.bytes as Uint8Array<ArrayBuffer>, { headers: { "content-type": note.type, "content-length": String(note.bytes.length), "cache-control": "private, max-age=600" } }) : fail(404, "unknown route");
     }
-    // A copy's own key opens its own hub, for chat apps and apps only. Anything else is the owner's token.
-    // Its helpers' computers also need an account's session: whose.ts.
+    // Callbacks above authenticate separately. Macs use a copy key and, once linked, its account.
     const keyed = await copyOf(request.headers.get("Authorization"));
-    const account = keyed && computerRoute(route) ? await session(request, env) : null;
+    const account = keyed ? await session(request, env) : null;
     const who = copyAsked(route, keyed, at.copy, account !== null);
     if ("refuse" in who) return fail(who.refuse, who.why ?? (who.refuse === 401 ? "unauthorized" : "unknown route"));
+    const here = place(env, url, who.copy);
+    if (who.copy && route.name !== "catalog" && !await here.hub.admit(account)) return fail(403, "Sign in to Opal first");
     // Each account may give so many helpers a computer.
     if (who.copy && account && route.name === "provision" && !(await env.ACCOUNTS.getByName("all").computer(account, helperObject(who.copy, route.id!)))) return fail(403, "No room for another computer");
     if (!who.copy) {
@@ -82,11 +86,16 @@ export default {
       if (auth === "unconfigured") return fail(503, "EGG_CLOUD_TOKEN is not set");
       if (auth !== "ok") return fail(401, "unauthorized");
     }
-    const here = place(env, url, who.copy);
-    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, env)) ?? (await loginsAsked(route, request, env)) ?? (await connectionsAsked(route, request, url, here));
+    const asked = (await sourceAsked(route, request, url, env, here)) ?? (await walletAsked(route, request, here)) ?? (await loginsAsked(route, request, here)) ?? (await connectionsAsked(route, request, url, here));
     if (asked) return asked;
     const hub = here.hub;
     switch (route.name) {
+      case "hookAddress": {
+        const watch = route.params.watch!;
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(watch)) return fail(400, "Invalid trigger");
+        const sig = await hookSig(env.EGG_CLOUD_TOKEN, helperObject(here.copy, route.id!), watch);
+        return json({ url: `${here.origin}/hook/${route.id}/${watch}/${sig}` });
+      }
       case "nudge":
         return hub.fetch(through(request, null));
       case "linkTunnel":
@@ -120,6 +129,11 @@ export default {
       }
       case "channelPut": {
         const body = ChannelPut.safeParse(await readJson(request, 32 * 1024));
+        if (body.success && channel === "email" && here.copy) {
+          const domain = sharedDomain(env);
+          if (!domain) return fail(503, "Shared email is not configured");
+          body.data.fields = { address: copyAddress(domain, here.copy) };
+        }
         const wrong = body.success ? channelFieldsError(channel!, body.data.fields) : "Fill it in";
         if (!body.success || wrong) return fail(400, wrong ?? "Fill it in");
         try {
@@ -204,6 +218,10 @@ export default {
   /** A mail to the hatchling's address, routed here by the owner's domain. Anything not trusted is dropped unanswered. */
   async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
     const event = await readMail(message.raw);
-    if (event) await env.HUB.getByName("egg").channelEvent("email", event);
+    if (!event) return;
+    const domain = sharedDomain(env);
+    const copy = mailCopy(domain, message.to);
+    if (copy) await env.HUB.getByName(copyHub(copy)).channelEvent("email", event);
+    else if (!domain || !message.to.toLowerCase().endsWith(`@${domain}`)) await env.HUB.getByName("egg").channelEvent("email", event);
   },
 } satisfies ExportedHandler<Env>;

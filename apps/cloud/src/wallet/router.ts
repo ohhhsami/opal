@@ -2,13 +2,13 @@
 // never goes back down: what is answered is what may be shown of it.
 import { WalletEdit, WalletPut } from "@egg/schema";
 import { fail, json, readJson } from "../http.ts";
+import type { Place } from "../copy.ts";
 import type { Match } from "../routes.ts";
 
 const NAMES = new Set(["wallet", "walletPut", "walletEdit", "walletDelete"]);
 
-export async function walletAsked(route: Match, request: Request, env: Env): Promise<Response | null> {
+export async function walletAsked(route: Match, request: Request, { hub }: Place): Promise<Response | null> {
   if (!NAMES.has(route.name)) return null;
-  const hub = env.HUB.getByName("egg");
   const card = route.params.card ?? "";
   if (route.name === "wallet") return json(await hub.wallet());
   if (route.name === "walletDelete") return json(await hub.walletRemove(card));

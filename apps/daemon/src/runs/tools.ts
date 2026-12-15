@@ -415,7 +415,7 @@ export function eggTools(s: Services, run: RunContext): EggTool[] {
     // People the owner added, reached through a connected channel (plan/30-reaching-others.md).
     ...(s.reach.begun ? [messageTool(s, h, run.id)] : []),
     // Only once a phone is paired for calls: plan/40-calls.md.
-    ...(s.cloud.own && s.phone.callPaired ? [callTool(s, h)] : []),
+    ...(s.cloud.connected && s.phone.callPaired ? [callTool(s, h)] : []),
     // Apps whose events can start a routine (plan/41-app-events.md).
     ...(s.reach.connected ? [appsTool(s)] : []),
     // Opal may do anything the owner can in Egg, through the app's own API.

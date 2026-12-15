@@ -13,7 +13,7 @@ export function said(e: Error): string {
 
 /** Why a question for the owner may not go up: it names a card that is not the wallet's. Null when it may. */
 export async function cardsProblem(services: Services, text: string): Promise<string | null> {
-  const { cards } = services.cloud.own ? await services.cloud.call<WalletState>("GET", "/wallet").catch(() => ({ cards: [] })) : { cards: [] };
+  const { cards } = services.cloud.connected ? await services.cloud.call<WalletState>("GET", "/wallet").catch(() => ({ cards: [] })) : { cards: [] };
   const others = otherCards(text, cards);
   return others.length ? otherCardsError(others, cards) : null;
 }
@@ -21,14 +21,14 @@ export async function cardsProblem(services: Services, text: string): Promise<st
 export function walletRoutes(r: Router, services: () => Services): void {
   const call = <T,>(method: string, path: string, body?: unknown): Promise<T> => {
     const cloud = services().cloud;
-    if (!cloud.own) return Promise.reject(new HttpError(409, "Set up the cloud first"));
+    if (!cloud.connected) return Promise.reject(new HttpError(409, "Sign in to Opal first"));
     return cloud.call<T>(method, path, body).catch((e: Error) => { throw new HttpError(409, said(e)); });
   };
   const card = (id: string | undefined): string => {
     if (!/^card_[A-Za-z0-9]{4,20}$/.test(id ?? "")) throw new HttpError(404, "No such card");
     return id!;
   };
-  r.get("/api/wallet", () => (services().cloud.own ? call<WalletState>("GET", "/wallet") : { cloud: false, cards: [], payments: [] }));
+  r.get("/api/wallet", () => (services().cloud.connected ? call<WalletState>("GET", "/wallet") : { cloud: false, cards: [], payments: [] }));
   r.post("/api/wallet", async (c) => call<WalletState>("POST", "/wallet", await c.body()));
   r.put("/api/wallet/:card", async (c) => call<WalletState>("PUT", `/wallet/${card(c.params.card)}`, await c.body()));
   r.delete("/api/wallet/:card", (c) => call<WalletState>("DELETE", `/wallet/${card(c.params.card)}`));

@@ -1,5 +1,5 @@
 import { fileDelivery } from "../personal/filing.ts";
-import { cloudAuto, expectedResult } from "@egg/schema";
+import { SESSION_HEADER, cloudAuto, expectedResult } from "@egg/schema";
 import { verifiedFile } from "../runs/verify-file.ts";
 // The local half of a cloud hatchling. It sends a digest up, pulls proposals from the inbox, applies them through
 // the normal paths, and reports back. The cloud half proposes; only this side changes the egg.
@@ -32,6 +32,7 @@ export class LocalHalf {
 
   private pulling = new Map<string, Promise<Outcome[]>>();
 
+  clearApprovals(): void { this.asked.clear(); }
   get approvals(): Record<string, Approval[]> { return Object.fromEntries(this.asked); }
 
   /**
@@ -46,7 +47,7 @@ export class LocalHalf {
     this.s.egg.stream.emit({ type: "approvals", hatchling, approvals: list });
   }
 
-  /** A cloud of the owner's own. Only there: the card, saved logins, calls, mail, webhooks (cloud/reach.ts). */
+  /** A cloud of the owner's own. Deployment and updates use this distinction. */
   get own(): boolean { return !!(this.s.keys.cloudUrl && this.s.keys.cloudToken); }
   /** Helpers have computers: on the owner's own cloud, or on the shared one once signed in to Opal. */
   get connected(): boolean { return this.own || !!this.s.reach?.computers; }
@@ -83,22 +84,23 @@ export class LocalHalf {
   /** Every hatchling with a cloud half: those made with one, and Opal once a chat channel is connected. */
   halves(): Hatchling[] {
     const made = Object.values(this.s.egg.definition.hatchlings).filter((h) => h.runs === "cloud+local");
-    // Opal answers chat apps from a computer on the owner's own cloud only. On the shared one this Mac answers.
-    const phone = this.own ? this.s.phone?.half() : null;
+    const phone = this.connected ? this.s.phone?.half() : null;
     return phone && !made.some((h) => h.id === phone.id) ? [...made, phone] : made;
   }
 
   private async request(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
     if (!this.connected) throw new Error("Sign in to Opal first");
     const at = this.at();
+    const mark = this.s.reach?.mark;
     const res = await this.fetcher(`${at.url}${path}`, {
       method, headers: { ...at.headers, ...(body ? { "content-type": "application/json" } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000),
     });
+    if (this.s.reach?.mark !== mark) throw new Error("Cloud connection changed");
     if (!res.ok) {
       const said = (await res.text()).slice(0, 200);
       // The account's session ran out or was ended: signed out here too, and the page offers the sign-in again.
-      if (!this.own && res.status === 403 && said.includes("Sign in to Opal")) this.s.network.forget();
+      if (!this.own && this.s.keys.networkToken === at.headers[SESSION_HEADER] && res.status === 403 && said.includes("Sign in to Opal")) this.s.network.forget();
       throw new Error(`Cloud ${res.status}: ${said}`);
     }
     if (!this.own && method !== "GET") this.s.reach.kept();

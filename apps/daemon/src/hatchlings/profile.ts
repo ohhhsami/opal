@@ -24,13 +24,17 @@ export type RoutineInput = { id?: string; name: string; do: string; steps?: stri
 export async function profileOf(s: Services, h: Hatchling): Promise<Profile> {
   const def = s.egg.definition;
   const name = (id: string) => def.collections[id]?.name ?? id;
-  const hooked = s.cloud.own && h.runs === "cloud+local";
+  const hooked = s.cloud.connected && h.runs === "cloud+local";
+  const hook = async (watch: string) => {
+    if (s.cloud.own) return `${await s.reach.origin()}/hook/${h.id}/${watch}/${await hookSig(s.keys.cloudToken!, h.id, watch)}`;
+    return s.cloud.call<{ url: string }>("GET", `/hooks/${h.id}/${watch}`).then(r => r.url, () => null);
+  };
   const states = hooked && routinesOf(h).some((r) => r.when.some((t) => t.kind === "app")) ? await s.sources.states(h) : {};
   const routines = await Promise.all(routinesOf(h).map(async (r) => {
     const when = await Promise.all(r.when.map(async (t): Promise<TriggerView> => ({
       id: t.id, kind: t.kind, text: triggerText(t, name), ...(t.kind === "time" ? { every: t.every } : {}),
       ...(t.kind === "app" ? { app: { source: t.source, app: t.app, event: t.event, name: t.name, settings: t.settings ?? {} }, ...(states[t.id] ? { state: states[t.id] } : {}) } : {}),
-      url: t.kind === "webhook" && hooked ? `${s.keys.cloudUrl!.replace(/\/+$/, "")}/hook/${h.id}/${t.id}/${await hookSig(s.keys.cloudToken!, h.id, t.id)}` : null,
+      url: t.kind === "webhook" && hooked ? await hook(t.id) : null,
     })));
     const lastRun = s.egg.db.get<{ started_at: string }>("SELECT started_at FROM runs WHERE hatchling = ? AND request LIKE ? ORDER BY started_at DESC LIMIT 1", h.id, `Routine "${r.name}"%`);
     return { id: r.id, name: r.name, do: r.do, steps: r.steps ?? [], dos: r.dos ?? [], donts: r.donts ?? [], lesson: r.lesson?.steps ?? null, paused: !!r.paused, when, next: s.scheduler.next(h, r)?.toISOString() ?? null, last: lastRun?.started_at ?? null };

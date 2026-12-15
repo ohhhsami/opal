@@ -1,7 +1,8 @@
 // One object for the whole egg: the vault, and the sockets that get a nudge when any inbox grows.
 import { DurableObject } from "cloudflare:workers";
 import { fail } from "./http.ts";
-import { isCopyHub } from "./copy.ts";
+import { sharedDomain } from "./shared-domain.ts";
+import { admitCopy, isCopyHub } from "./copy.ts";
 import { helperObject } from "./whose.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
@@ -53,7 +54,7 @@ export class Hub extends DurableObject<Env> {
     super(ctx, env);
     this.#sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     this.#migrate();
-    const copy = (): boolean => this.#copy();
+    const enabled = (): boolean => !this.#copy() || !!getMeta(this.#sql, "copy.account");
     // A helper of this hub's own: the owner's by its id, a copy's by the copy and its id (whose.ts).
     const helper = (hatchling: string) => {
       const mine = this.#copyId();
@@ -63,7 +64,7 @@ export class Hub extends DurableObject<Env> {
     this.#calls = new Calls({
       sql: this.#sql, fetcher: (input, init) => fetch(input, init), key, socket: workerSocket,
       model: () => env.EGG_CALL_MODEL || CALL_MODEL,
-      hatchling: async () => (copy() ? "" : (await env.HATCHLING.getByName(PHONE_HATCHLING).hatchlingName()) ?? ""),
+      hatchling: async () => (await helper(PHONE_HATCHLING)?.hatchlingName()) ?? "",
       creds: () => this.#phone.creds("call"),
       said: (chat, text, id) => this.#phone.event("call", { kind: "text", id, chat, text }),
       tell: (text) => this.#phone.tell(text),
@@ -83,11 +84,10 @@ export class Hub extends DurableObject<Env> {
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => this.#wake(ms),
-      // A copy's hub has no helper's object behind it: what its Mac does not take waits for its Mac.
-      half: () => !copy(),
-      chat: async (hatchling, channel, text, spoken, request, conversation) => (copy() ? { ok: false, reason: "not-provisioned" } : env.HATCHLING.getByName(hatchling).chat(channel, text, spoken, request, conversation)),
-      // Voice notes are heard and said by Workers AI, on the owner's own account: never for a copy.
-      get speech() { return env.AI && !copy() ? workersSpeech(env.AI as unknown as Runner) : null; },
+      half: enabled,
+      chat: async (hatchling, channel, text, spoken, request, conversation) =>
+        (enabled() && await helper(hatchling)?.chat(channel, text, spoken, request, conversation)) || { ok: false, reason: "not-provisioned" },
+      get speech() { return env.AI && enabled() ? workersSpeech(env.AI as unknown as Runner) : null; },
       decide: async (hatchling, approval, decision, remark) => (await helper(hatchling)?.decideApproval(approval, decision, remark)) ?? { ok: false, reason: "No cloud computer" },
       ring: (call) => this.#calls.incoming(call),
       links: { on: () => this.#links.on(), make: (want) => this.#links.make(want) },
@@ -95,14 +95,20 @@ export class Hub extends DurableObject<Env> {
     });
     this.#links = new Links({
       sql: this.#sql,
-      own: () => !copy(),
-      origin: () => getMeta(this.#sql, ORIGIN),
+      own: enabled,
+      origin: () => {
+        const id = this.#copyId(), domain = sharedDomain(env);
+        if (id === null) return getMeta(this.#sql, ORIGIN);
+        return domain && id ? `https://${id}.${domain}` : null;
+      },
       listeners: () => ctx.getWebSockets().length,
       nudge: (message) => this.nudge(message),
       wakeAt: (ms) => void this.#wake(ms),
-      name: async (hatchling) => (await env.HATCHLING.getByName(hatchling).hatchlingName()) ?? "Helper",
+      name: async (hatchling) => (await helper(hatchling)?.hatchlingName()) ?? "Helper",
       screen: async (hatchling) => {
-        const agent = await getAgentByName(env.HATCHLING, hatchling);
+        const mine = this.#copyId();
+        if (mine === undefined) return null;
+        const agent = await getAgentByName(env.HATCHLING, helperObject(mine, hatchling));
         const answer = await agent.fetch(new Request(`https://hub/h/${hatchling}/screen?control=1`, { headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": "binary" } }));
         const socket = answer.webSocket;
         if (!socket) return null;
@@ -185,15 +191,26 @@ export class Hub extends DurableObject<Env> {
     return getMeta(this.#sql, "copy.id") ?? undefined;
   }
 
+  /** Pin this copy to the first account that uses it. Keep the binding across object sleep. */
+  admit(account: string | null): boolean {
+    if (!this.#copy()) return false;
+    const first = account && !getMeta(this.#sql, "copy.account");
+    if (!admitCopy(this.#sql, account)) return false;
+    if (first) for (const socket of this.ctx.getWebSockets()) socket.close(1000, "signed in");
+    return true;
+  }
+
   /** A copy leaves: each chat app and app is told to stop calling, then everything it kept here goes. */
   async leave(): Promise<boolean> {
     if (!this.#copy()) return false;
     for (const state of this.#phone.states().channels) if (state.bot) await this.#phone.remove(state.channel).catch(() => false);
     for (const source of SOURCES) await this.#apps.remove(source).catch(() => false);
     for (const socket of this.ctx.getWebSockets()) socket.close(1000, "left");
+    const account = getMeta(this.#sql, "copy.account");
     await this.ctx.storage.deleteAll();
     this.#migrate();
     setMeta(this.#sql, "copy", "1");
+    if (account) setMeta(this.#sql, "copy.account", account);
     return true;
   }
 

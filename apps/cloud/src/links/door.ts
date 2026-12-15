@@ -1,5 +1,7 @@
 // Where the worker lets a private link in. A link's own address is /l/...; a browser that opened a link to Opal
 // carries its key, and everything it asks goes to Opal on the Mac for as long as the link lives. plan/52-private-links.md.
+import { copyHub } from "../copy.ts";
+import { linkCopy, sharedDomain } from "../shared-domain.ts";
 import { LINK_COOKIE, LINK_VIA } from "@egg/schema";
 
 const HELD = new RegExp(`(?:^|;\\s*)${LINK_COOKIE}=([\\w-]+)`);
@@ -16,6 +18,12 @@ export function through(request: Request, door: "link" | "tunnel" | null): Reque
 export async function linkDoor(request: Request, env: Env, url: URL): Promise<Response | null> {
   const own = url.pathname === "/l" || url.pathname.startsWith("/l/");
   const held = HELD.exec(request.headers.get("cookie") ?? "")?.[1];
+  const copy = linkCopy(sharedDomain(env), url.hostname);
+  // A shared link host must never serve account pages or the API, even after the link ends.
+  if (copy) {
+    if (!own && !held) return new Response("Link ended", { status: 404 });
+    return env.HUB.getByName(copyHub(copy)).fetch(through(request, "link"));
+  }
   if (!own && !held) return null;
   // Links are the owner's own cloud's. A key that opens nothing leaves the worker's own pages as they are.
   const hub = env.HUB.getByName("egg");

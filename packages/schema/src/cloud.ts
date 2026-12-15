@@ -25,6 +25,7 @@ export const CLOUD_ROUTES = {
   taught: "GET /h/:id/teach",           // -> { recording, steps: RawStep[] }. The steps so far.
   reset: "POST /h/:id/reset",           // rebuild the machine from the base image and the workspace
   remove: "DELETE /h/:id",
+  hookAddress: "GET /hooks/:id/:watch", // Signed callback URL for this helper, never the signing key.
   hook: "POST /hook/:id/:watch/:sig", // a webhook. No bearer: :sig is an HMAC of "id/watch" with the cloud token. Body is data, up to 32 KB.
   vaultPut: "PUT /vault/:name",         // body { value, hosts: string[] }. The model never sees the value.
   vaultList: "GET /vault",              // -> { names: { name, hosts }[] }
@@ -88,7 +89,7 @@ export const CLOUD_ROUTES = {
  * (plan/50-shared-reach.md). It is known by a key it made itself, sent as its bearer. Its id is that key's digest, so the worker looks nothing up, and the addresses platforms call carry the id: /c/<id>/channel/...
  */
 export const COPY_KEY = /^egc_[0-9a-f]{64}$/;
-/** Channels a copy does not get, since they need the owner's own account: mail is routed to a worker by a domain, a call is paid for by its key. */
+/** Channels that require Opal sign-in on the shared worker. */
 export const OWN_CHANNELS: readonly string[] = ["email", "call"];
 export const COPY_ID = /^[0-9a-f]{32}$/;
 export async function copyId(key: string): Promise<string> {

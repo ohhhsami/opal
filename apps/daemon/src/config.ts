@@ -38,6 +38,8 @@ export type Keys = {
   networkToken?: string; networkAccount?: { id: string; name: string };
   /** This copy's key on the shared worker, made here, where its chat apps and apps live with no cloud of its own (cloud/reach.ts). `copyBegun` once something was kept there. */
   copyKey?: string; copyBegun?: boolean;
+  /** Inactive shared copies, so a different Opal account never inherits this one's key. */
+  savedCopies?: Record<string, { copyKey: string; copyBegun?: boolean }>;
 };
 
 /** Which model does which job is configuration, not code. */

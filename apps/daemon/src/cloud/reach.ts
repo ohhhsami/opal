@@ -1,7 +1,7 @@
 // Where chat apps, apps and helpers' computers live (plan/50-shared-reach.md): the owner's own cloud when there is
 // one, else the shared worker, where this copy has a store of its own behind a key made here. Nothing is asked of the
 // shared worker until the owner has kept something there. Its computers also need the owner signed in to Opal (an
-// account, plan/34-publishing.md). The card and saved logins are never here: they need a cloud of the owner's own.
+// account, plan/34-publishing.md). Signed-in copies use the same account for all cloud features.
 import { randomBytes } from "node:crypto";
 import { copyId, SESSION_HEADER } from "@egg/schema";
 import { type Keys, saveKeys } from "../config.ts";
@@ -11,11 +11,12 @@ import type { Services } from "../services.ts";
 export class Reach {
   private s: Services;
   private fetcher: typeof fetch;
+  private fetcherOverridden: boolean;
   /** Keeps the key. A stand-in worker keeps nothing on disk, so a test never writes the keys file. */
   private save: (keys: Keys) => void;
-  constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.save = fetcher ? () => undefined : saveKeys; }
+  constructor(services: Services, fetcher?: typeof fetch) { this.s = services; this.fetcher = fetcher ?? fetch; this.fetcherOverridden = !!fetcher; this.save = fetcher ? () => undefined : saveKeys; }
 
-  /** On the owner's own cloud. Only there: Opal's cloud half, voice notes, mail and calls. */
+  /** On the owner's own cloud. Used for deployment and storage labels. */
   get own(): boolean { return this.s.cloud.own; }
   private get shared(): string | null { return networkOf({ networkUrl: this.s.keys.networkUrl }); }
   /** There is somewhere to keep a chat app or an app. */
@@ -23,7 +24,7 @@ export class Reach {
   /** Something is kept there, or may be: the owner's cloud always, the shared worker once this copy wrote to it. */
   get begun(): boolean { return this.own || (!!this.shared && !!this.s.keys.copyKey && !!this.s.keys.copyBegun); }
   /** Changes when the place does, so a slow answer from the old place is dropped. */
-  get mark(): string { const k = this.s.keys; return this.own ? `${k.cloudUrl}\n${k.cloudToken}` : `${this.shared}\n${k.copyKey ?? ""}`; }
+  get mark(): string { const k = this.s.keys; return this.own ? `${k.cloudUrl}\n${k.cloudToken}` : `${this.shared}\n${k.copyKey ?? ""}\n${k.networkAccount?.id ?? ""}`; }
 
   private keep(keys: Keys): void { this.s.keys = { ...this.s.keys, ...keys }; this.save(keys); }
   /** Helpers' computers on the shared worker: there is one, and the owner is signed in to Opal there. */
@@ -33,7 +34,11 @@ export class Reach {
     return { url: this.shared!, headers: { authorization: `Bearer ${this.key()}`, [SESSION_HEADER]: this.s.keys.networkToken! } };
   }
   /** Something is kept on the shared worker now, so the nudge socket opens. */
-  kept(): void { if (!this.s.keys.copyBegun) this.keep({ copyBegun: true }); }
+  kept(): void {
+    if (this.s.keys.copyBegun) return;
+    this.keep({ copyBegun: true });
+    if (!this.fetcherOverridden) this.s.phone.listen();
+  }
 
   private key(): string {
     if (!this.s.keys.copyKey) this.keep({ copyKey: `egc_${randomBytes(32).toString("hex")}` });
@@ -52,7 +57,7 @@ export class Reach {
   }
 
   async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    if (this.own) return this.s.cloud.call<T>(method, path, body);
+    if (this.own || this.computers) return this.s.cloud.call<T>(method, path, body);
     if (!this.shared) throw new Error("No cloud account is connected");
     const res = await this.fetcher(`${this.shared}${path}`, {
       method, headers: { authorization: `Bearer ${this.key()}`, ...(body ? { "content-type": "application/json" } : {}) },
@@ -72,7 +77,7 @@ export class Reach {
     const key = this.s.keys.copyKey, shared = this.shared;
     if (!this.own || !key) return;
     if (shared && this.s.keys.copyBegun) {
-      const res = await this.fetcher(`${shared}/copy`, { method: "DELETE", headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(30_000) });
+      const res = await this.fetcher(`${shared}/copy`, { method: "DELETE", headers: { authorization: `Bearer ${key}`, ...(this.s.keys.networkToken ? { [SESSION_HEADER]: this.s.keys.networkToken } : {}) }, signal: AbortSignal.timeout(30_000) });
       if (!res.ok) throw new Error(`Cloud ${res.status}`);
     }
     this.keep({ copyKey: undefined, copyBegun: undefined });

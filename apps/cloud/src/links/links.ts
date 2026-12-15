@@ -12,7 +12,7 @@ export type LinkMade = { ok: true; url: string } | { ok: false; reason: "asleep"
 
 export type LinksDeps = {
   sql: Sql;
-  /** Only the owner's own cloud hosts links: never a copy's hub. */
+  /** Can this hub host links? Shared copies need an Opal account. */
   own(): boolean;
   /** The worker's public address, once a chat app has been connected through it. */
   origin(): string | null;
