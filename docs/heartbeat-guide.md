@@ -2,7 +2,9 @@
 
 ## Connect an app
 
-Ask Opal a question such as “What’s the latest email about the Spring launch?” If Gmail would help and needs setup, Opal offers a guide in that conversation. Expand **Setup guide** to see the steps, then use its button to open the right control. You can also go directly to **Settings → General → Connections → Apps**.
+Ask Opal a question such as “What’s the latest email about the Spring launch?” If Gmail needs setup, open the **Waiting for you** bell at the top right on your Mac. Expand **Setup guide** for the steps, then choose **Open Apps** or **Open Settings**.
+
+Closing the card keeps it in the bell. It leaves when Opal confirms setup or you choose **Not now**. The guide stays in chat.
 
 1. On the Apps page, search for the app. Select **Linear** to sign in, or **GitHub** to enter the requested access token. For GitHub notifications, the token needs notification access.
 2. For **Gmail** or **Google Calendar**, check **Connected** first. A saved website sign-in is enough for a one-time lookup. If needed, choose the app under **Personal**, sign in, then return to Opal and select **Save my sign in**.

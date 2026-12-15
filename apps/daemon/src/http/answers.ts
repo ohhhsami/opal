@@ -1,6 +1,8 @@
 // The owner's yes or no, from the page. Whatever stops it is said in a few plain words: gone, already answered,
 // out of time, no longer fits, or the cloud not answering. The page shows those where the owner pressed (E16).
 import type { Proposal } from "@egg/schema";
+import { refreshSetups } from "../runs/setup-offer.ts";
+import { skipSetup, waitingSetups } from "../runs/setup-queue.ts";
 import type { Services } from "../services.ts";
 import { HttpError, type Router } from "./router.ts";
 
@@ -34,6 +36,9 @@ export function cloudSaid(e: Error): HttpError {
 }
 
 export function answerRoutes(r: Router, s: () => Services): void {
+  r.get("/api/setup/requests", () => ({ setups: waitingSetups(s()) }));
+  r.post("/api/setup/requests/refresh", () => refreshSetups(s()));
+  r.delete("/api/setup/requests/:id", c => skipSetup(s(), c.params.id!));
   r.post("/api/proposals/:id", async (c) => {
     const b = await c.body<{ accept: boolean; comment?: string; always?: boolean }>();
     return answerProposal(s(), c.params.id!, !!b.accept, b.comment, !!b.always);

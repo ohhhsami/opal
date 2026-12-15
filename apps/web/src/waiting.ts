@@ -1,14 +1,32 @@
 // What is waiting for the owner's yes or no, and which of it still needs a toast.
-import { heartbeatAppUrl, type Approval, type Card, type OutMessage, type Proposal, type Suggestion } from "@egg/schema";
-import { ApiError, post } from "./api.ts";
-import { getState, type Nav, setState, toast } from "./state.ts";
+import { heartbeatAppUrl, type Approval, type Card, type OutMessage, type Proposal, type SetupRequest, type Suggestion } from "@egg/schema";
+import { ApiError, del, post } from "./api.ts";
+import { getState, type Nav, type State, setState, toast } from "./state.ts";
 
 /** `because`: the heartbeat brought it back. It shows in the nudge's place, with its own answers, under the nudge's title. */
-export type Waiting = ({ key: string; kind: "proposal"; proposal: Proposal } | { key: string; kind: "choice"; card: Card } | { key: string; kind: "approval"; hatchling: string; approval: Approval } | { key: string; kind: "message"; message: OutMessage } | { key: string; kind: "nudge"; nudge: Suggestion }) & { because?: Suggestion };
+export type Waiting = { key: string; because?: Suggestion } & (
+  | { kind: "proposal"; proposal: Proposal }
+  | { kind: "setup"; setup: SetupRequest }
+  | { kind: "choice"; card: Card }
+  | { kind: "approval"; hatchling: string; approval: Approval }
+  | { kind: "message"; message: OutMessage }
+  | { kind: "nudge"; nudge: Suggestion }
+);
 
 export function waitingOwner(w: Waiting): string | undefined {
-  return w.kind === "proposal" ? w.proposal.hatchling : w.kind === "approval" ? w.hatchling : w.kind === "message" ? w.message.hatchling : w.kind === "nudge" ? w.nudge.hatchlings[0] : w.card.by;
+  switch (w.kind) {
+    case "setup": return w.setup.hatchling;
+    case "proposal": return w.proposal.hatchling;
+    case "approval": return w.hatchling;
+    case "message": return w.message.hatchling;
+    case "nudge": return w.nudge.hatchlings[0];
+    case "choice": return w.card.by;
+  }
 }
+
+type WaitingState = Pick<State, "proposals" | "cards" | "dismissed">
+  & Partial<Pick<State, "setups" | "approvals" | "messages" | "nudges" | "answered">>
+  & { nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> & Partial<Pick<Nav, "overlay">> };
 
 /** How many proposals the open thread lists itself. */
 export const THREAD_SHOWS = 3;
@@ -22,7 +40,7 @@ const ANSWERED = "egg.waiting.answered";
  * the least pressing, and is nowhere else. One put away stays away.
  * `all` is what the bell collects: everything that waits, put away or not, seen elsewhere or not.
  */
-export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?: Record<string, Approval[]>; messages?: OutMessage[]; nudges?: Suggestion[]; dismissed: string[]; answered?: string[]; nav: Pick<Nav, "chat" | "talk" | "to" | "stage"> }, now = Date.now(), all = false): Waiting[] {
+export function waitingFor(s: WaitingState, now = Date.now(), all = false): Waiting[] {
   const gone = new Set(all ? [] : s.dismissed);
   const answered = new Set(s.answered ?? []);
   const thread = !all && s.nav.chat && !s.nav.talk && !s.nav.to;
@@ -34,6 +52,10 @@ export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?
   for (const m of s.messages ?? []) if (m.status === "waiting" && Date.parse(m.expiresAt) > now) out.push({ key: m.id, kind: "message", message: m });
   for (const p of proposals) if (!listed.has(p.id)) out.push({ key: p.id, kind: "proposal", proposal: p });
   if (all || s.nav.stage !== "open") for (const c of s.cards) if (c.kind === "choice" && c.content.question && !answered.has(c.id)) out.push({ key: c.id, kind: "choice", card: c });
+  // The owner is already at the setup controls. Keep the bell, without covering them (E6).
+  if (all || (s.nav.overlay !== "apps" && s.nav.overlay !== "settings")) {
+    for (const setup of s.setups ?? []) out.push({ key: setup.id, kind: "setup", setup });
+  }
   // A nudge for the owner's own answer carries what it is about, with that thing's answers, and takes its toast's place.
   // One about something no longer waiting is not shown: there is nothing left to answer.
   const covered = new Set<string>();
@@ -58,7 +80,7 @@ export function waitingFor(s: { proposals: Proposal[]; cards: Card[]; approvals?
 /** What was put away, or said to be answered, is remembered across a reload, for as long as the thing still waits. */
 export function loadDismissed(): void {
   const s = getState();
-  const still = new Set([...s.proposals.map((p) => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id), ...s.nudges.map((n) => n.id)]);
+  const still = new Set([...s.proposals.map((p) => p.id), ...s.setups.map(p => p.id), ...s.cards.map((c) => c.id), ...Object.values(s.approvals).flat().map((a) => a.id), ...s.messages.map((m) => m.id), ...s.nudges.map((n) => n.id)]);
   const kept = (key: string) => { try { return JSON.parse(globalThis.localStorage?.getItem(key) ?? "[]") as string[]; } catch { return []; } };
   // What was answered is kept whole: it is only ever the last 60, and a cloud's list may not have arrived yet.
   setState({ dismissed: kept(KEY).filter((k) => still.has(k)), answered: kept(ANSWERED) });
@@ -67,6 +89,11 @@ export function loadDismissed(): void {
 export function dismiss(key: string): void {
   setState((s) => ({ dismissed: [...s.dismissed.filter((k) => k !== key), key].slice(-60) }));
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(getState().dismissed)); } catch { /* not kept */ }
+}
+
+export async function skipSetup(id: string): Promise<void> {
+  await del("/api/setup/requests/" + encodeURIComponent(id));
+  setState(s => ({ setups: s.setups.filter(p => p.id !== id) }));
 }
 
 /** The kinds of card the owner can say they already answered: what a helper asks, not a reminder or a message. */

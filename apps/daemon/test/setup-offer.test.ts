@@ -2,7 +2,8 @@ import { type CatalogEntry, type ConnectionShown } from "@egg/schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadSettings } from "../src/config.ts";
 import { editPriorities } from "../src/personal/profile.ts";
-import { setupContext } from "../src/runs/setup-offer.ts";
+import { skipSetup, waitingSetups } from "../src/runs/setup-queue.ts";
+import { refreshSetups, setupContext } from "../src/runs/setup-offer.ts";
 import { eggTools } from "../src/runs/tools.ts";
 import { Services } from "../src/services.ts";
 import { first, newEgg } from "./fixture.ts";
@@ -42,8 +43,59 @@ describe("setup offered in the owner's conversation", () => {
     expect(await check("app", "Notion")).toContain("Offered setup");
     expect(await check("app", "Notion")).toContain("already in this turn");
     expect(guides()).toHaveLength(1);
+    expect(waitingSetups(s)).toEqual([{ id: guides()[0].id, hatchling: "h_first", title: "Connect Notion?", ...guides()[0].setupGuide }]);
+    expect(s.egg.stream.since(0).filter(e => e.type === "setups")).toMatchObject([{ setups: waitingSetups(s) }]);
     expect(guides()[0].setupGuide).toEqual({ target: { kind: "app", name: "Notion" }, steps: ["In Apps, select Notion, choose Connect and finish signing in."] });
     expect(remote.mock.calls.every(([method]) => method === "GET")).toBe(true);
+  });
+
+  it("keeps one connection across threads and clears it only on verified completion", async () => {
+    const { s, check, tools } = await chat();
+    const connections: ConnectionShown[] = [];
+    const remote = worker(s, [listing], connections);
+    await check("app", "Notion");
+    const original = waitingSetups(s)[0];
+    s.stage.newThread();
+    expect(waitingSetups(s)).toEqual([original]);
+    await tools().find(t => t.name === "offer_setup")!.handler({ kind: "app", name: "notion" });
+    expect(waitingSetups(s)).toHaveLength(1);
+    skipSetup(s, original.id);
+    remote.mockRejectedValueOnce(new Error("offline"));
+    await refreshSetups(s);
+    expect(waitingSetups(s)[0].title).toBe("Connect Notion?");
+    connections.push({ name: "Notion", slug: "notion", state: "again", how: "link", at: "now" });
+    await refreshSetups(s);
+    expect(waitingSetups(s)[0].title).toBe("Reconnect Notion?");
+    connections[0].state = "on";
+    await refreshSetups(s);
+    expect(waitingSetups(s)).toEqual([]);
+    expect(remote.mock.calls.every(([method]) => method === "GET")).toBe(true);
+  });
+
+  it("recovers a recent connection guide once and keeps its transcript after Not now", async () => {
+    const { s, guides } = await chat();
+    const bubble = s.stage.bubble("hatchling", "Connect Notion?", { setupGuide: { target: { kind: "app", name: "Notion" }, steps: ["Connect"] } });
+    expect(waitingSetups(s).map(c => c.id)).toEqual([bubble.id]);
+    skipSetup(s, bubble.id);
+    expect(waitingSetups(s)).toEqual([]);
+    expect(guides()).toEqual([bubble]);
+  });
+
+  it("follows a sign-in through prerequisites and keeps the request during browser sign-in", async () => {
+    const { s, check } = await chat();
+    await check("app", "Gmail");
+    expect(waitingSetups(s)[0].target.kind).toBe("cloud");
+    worker(s);
+    const status = vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [] });
+    await refreshSetups(s);
+    const site = "mail.google.com";
+    expect(waitingSetups(s)[0].target).toEqual({ kind: "app", name: site });
+    status.mockResolvedValue({ cloud: true, open: site, failed: null, logins: [] });
+    await refreshSetups(s);
+    expect(waitingSetups(s)).toHaveLength(1);
+    status.mockResolvedValue({ cloud: true, open: null, failed: null, logins: [{ site, domains: ["google.com"], at: "now" }] });
+    await check("site", site);
+    expect(waitingSetups(s)).toEqual([]);
   });
 
   it("uses a configured app and offers nothing when the connection cannot be verified", async () => {
@@ -140,5 +192,12 @@ describe("setup offered in the owner's conversation", () => {
     expect(await check("heartbeat", "GitHub")).toContain("Offered setup");
     expect(guides()[0].setupGuide?.steps).toEqual(["In Helpers → Work, set Heartbeat to 15 min.", "In Helpers → Work → Heartbeat apps, enable GitHub."]);
     expect(s.settings.heartbeat).toBe(false);
+    expect(waitingSetups(s)[0].target.kind).toBe("heartbeat");
+    s.settings.heartbeat = true;
+    await refreshSetups(s);
+    expect(waitingSetups(s)[0].steps).toEqual(["In Helpers → Work → Heartbeat apps, enable GitHub."]);
+    status.mockResolvedValue({ workspace, available: true, apps: [{ app: "github", name: "GitHub", enabled: true }] });
+    await refreshSetups(s);
+    expect(waitingSetups(s)).toEqual([]);
   });
 });

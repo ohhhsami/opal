@@ -49,7 +49,10 @@
 .app:has(> .rail[data-slim]:is(:hover, :has(:focus-visible), :has(.rail-shortcuts[data-tapped]))) > .rail-halo > i { backdrop-filter: blur(var(--blur)); transition: backdrop-filter 220ms var(--egg-ease) 80ms; }
 @media (prefers-reduced-motion: reduce) { .waiting-halo > i { animation: none; } .rail-halo > i { transition: none; } }
 /* The bell's list: the same things, quieter and closer, as one column of what waits. */
-.waiting[data-list] { gap: 6px; }
+.waiting[data-list] { gap: 6px; flex: 0 1 auto; min-height: 0; max-height: calc(100dvh - 92px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; margin: -6px; }
+.waiting[data-list] > * { flex: none; }
+.waiting .setup-guide { overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
+.waiting .setup-guide ol { font-size: var(--egg-text-s); line-height: 1.45; max-height: 32dvh; overflow-y: auto; }
 .waiting[data-list] .waiting-toast { padding: 8px 10px 10px 12px; gap: 6px; box-shadow: 0 0 0 0.5px var(--egg-line-strong), 0 20px 44px -22px var(--egg-shadow); animation-duration: 140ms; }
 .waiting[data-list] .waiting-toast:not([data-open]) .egg-proposal-facts { display: none; }
 .waiting-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

@@ -250,6 +250,8 @@ export type BubbleAttachment = { id: string; name: string; mime: string; size: n
 /** The Settings control an owner can open from an optional setup guide. */
 export type SetupTarget = { kind: "model-key"; provider: "openai" | "anthropic" } | { kind: "app"; name: string } | { kind: "channel"; name: ChannelName } | { kind: "heartbeat" | "cloud" | "polish" | "computer" | "account" };
 export type SetupGuide = { target: SetupTarget; steps: string[] };
+/** A setup card opens the owner's controls. It never grants access itself. */
+export type SetupRequest = SetupGuide & { id: string; hatchling: string; title: string };
 /** `topic` names the piece of work the words came from, when it ran beside the hatchling's own. */
 export type Bubble = { setupGuide?: SetupGuide; requestedReply?: boolean; personalOriginal?: import("./personal.ts").ItemRef; personalView?: import("./personal.ts").PersonalPlace; receipt?: import("./voice-cues.ts").SavedVoiceCue; source?: ChatSource; voiceTurn?: string; spokenReply?: import("./local-voice.ts").PlayedVoiceLine; id: string; who: "user" | "hatchling"; hatchling?: string; talk?: string; text: string; at: string; run?: string; topic?: string; mark?: "compacted"; attachments?: BubbleAttachment[];
   /** Came in, or went out, through this chat channel. */
@@ -331,6 +333,7 @@ export type StreamEvent = { seq: number; at: string } & (
   /** What is pinned to the rail, whole each time. */
   | { type: "pins"; pins: Pin[] }
   /** What the heartbeat raised that is still open, whole each time. */
+  | { type: "setups"; setups: SetupRequest[] }
   | { type: "nudges"; nudges: Suggestion[] }
   /** A creature a hatchling has written and the owner has not kept yet, on the turntable (plan/37-creatures.md). */
   | { type: "creature.draft"; draft: CreatureDraft }

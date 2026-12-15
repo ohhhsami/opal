@@ -1,6 +1,6 @@
 import { LiveCards, useLive } from "../personal/Live.tsx";
 // Toasts that stay. Anything waiting for the owner's yes or no shows here, wherever they are, until it is answered
-// or put away: a proposal, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
+// or put away: a proposal, setup, a choice, what a hatchling's cloud computer asks to do, a message to someone, or what
 // the heartbeat raised (plan/32-heartbeat.md). Putting one away leaves it waiting where it was raised.
 import { focusProps } from "../focus.ts";
 import { canAlways, QueuePoints, Icon, PressNote, ProposalMain, useEgg, usePressing } from "@egg/blocks";
@@ -9,15 +9,15 @@ import { type MouseEvent as Press, useEffect, useLayoutEffect, useRef, useState 
 import { post } from "../api.ts";
 import { byWho, Choices } from "../stage/Choices.tsx";
 import { answer } from "../stage/answer.ts";
-import { go, setState, talkTo, toast, useStore } from "../state.ts";
-import { allowCloud, answerable, decideNudge, dismiss, markAnswered, loadDismissed, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
+import { getState, go, setState, talkTo, toast, useStore } from "../state.ts";
+import { allowCloud, answerable, decideNudge, dismiss, markAnswered, loadDismissed, skipSetup, type Waiting as Item, waitingFor, waitingOwner } from "../waiting.ts";
+import { SetupButton, SetupSteps } from "./SetupGuide.tsx";
 import { CloudAnswers } from "./CloudAnswers.tsx";
 import "./waiting.css";
 import { nameOf } from "../stage/floor.ts";
 
-/** No scrolling (E18): a few show, and a count says how many more there are. The bell's list holds more. */
+/** Keep toasts short (E18). Every card stays reachable in the bell (E9). */
 const SHOWN = 3;
-const LISTED = 5;
 /** What a card cuts to keep its size: two lines of each, and one line of each fact. */
 const CUT = ".egg-proposal-title, .waiting-question, .egg-proposal-main > .egg-ink-2, .egg-proposal-main > .egg-ink-3, .egg-proposal-facts, .egg-proposal-facts > span";
 
@@ -43,6 +43,17 @@ function useWhole(always = false, whole = false) {
   // A press on the words, unless it was a drag to select them.
   const press = (e: Press) => { if (can && (e.target as Element).closest?.(CUT) && getSelection()?.isCollapsed !== false) setOpen(!open); };
   return { box, open, can, press, toggle: () => setOpen(!open) };
+}
+
+function title(w: Item): string {
+  switch (w.kind) {
+    case "setup": return w.setup.title;
+    case "proposal": return w.proposal.title;
+    case "approval": return approvalLabel(w.approval.action);
+    case "message": return `To ${w.message.name}`;
+    case "nudge": return w.nudge.title;
+    case "choice": return w.card.content.question ?? "Choice";
+  }
 }
 
 function One({ w, listed }: { w: Item; listed?: boolean }) {
@@ -85,7 +96,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
       </span> : null;
   // Its name opens the place it was raised: the conversation for a proposal, the canvas for a choice, the hatchling's sheet for its computer.
   const open = () => (w.kind === "choice" ? go({ stage: "open" }) : w.kind === "message" ? go({ overlay: "settings" }) : w.kind === "approval" ? go({ overlay: "hatchling", subject: w.hatchling }) : by && by !== "h_first" && rt.definition.hatchlings[by] ? talkTo(by) : go({ chat: true, talk: null, to: null }));
-  const label = w.kind === "proposal" ? w.proposal.title : w.kind === "approval" ? approvalLabel(w.approval.action) : w.kind === "message" ? `To ${w.message.name}` : w.kind === "nudge" ? w.nudge.title : w.card.content.question ?? "Choice";
+  const label = title(w);
   return (
     <div {...focusProps(w.kind, w.key, label)} ref={whole.box} className="waiting-toast egg-surface" role="alertdialog" aria-label={label} data-cut={whole.can || undefined} data-open={whole.open || undefined} onClick={whole.press}>
       <header className="waiting-head">
@@ -103,6 +114,15 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
           <button type="button" className="egg-button" {...k.button("no")} onClick={() => decide("no", false)}>{forWorld ? "Skip" : "Decline"}</button>
           {canAlways(w.proposal) && <button type="button" className="egg-button" {...k.button("always")} onClick={() => decide("always", true, true)}>Always</button>}
           <button type="button" className="egg-button" data-tone="accent" {...k.button("yes")} onClick={() => decide("yes", true)}>{forWorld ? "Post" : "Accept"}</button>
+        </div>
+      </> : w.kind === "setup" ? <>
+        <div className="setup-guide">
+          <span className="waiting-question">{label}</span>
+          <SetupSteps steps={w.setup.steps} />
+        </div>
+        <div className="waiting-actions">
+          <button type="button" className="egg-button" {...k.button("skip")} onClick={() => k.press("skip", () => skipSetup(w.key))}>Not now</button>
+          <SetupButton target={w.setup.target} accent disabled={!!k.busy} />
         </div>
       </> : w.kind === "message" ? <>
         <div className="egg-proposal-main">
@@ -139,6 +159,7 @@ function One({ w, listed }: { w: Item; listed?: boolean }) {
 }
 
 function useWaiting(all: boolean): Item[] {
+  const setups = useStore(s => s.setups);
   const proposals = useStore((s) => s.proposals);
   const cards = useStore((s) => s.cards);
   const approvals = useStore((s) => s.approvals);
@@ -147,7 +168,7 @@ function useWaiting(all: boolean): Item[] {
   const dismissed = useStore((s) => s.dismissed);
   const answered = useStore((s) => s.answered);
   const nav = useStore((s) => s.nav);
-  return waitingFor({ proposals, cards, approvals, messages, nudges, dismissed, answered, nav }, Date.now(), all);
+  return waitingFor({ proposals, setups, cards, approvals, messages, nudges, dismissed, answered, nav }, Date.now(), all);
 }
 
 /** The bell in the top bar collects everything that waits, including what was put away. It is there only while something does. */
@@ -165,6 +186,11 @@ export function Waiting() {
   const bell = useStore((s) => s.bell);
   const all = useWaiting(bell);
   useEffect(loadDismissed, []);
+  const inSetup = useStore(s => s.nav.overlay === "apps" || s.nav.overlay === "settings");
+  // Recheck saved cards on load and on return from setup. Opening a control grants nothing.
+  useEffect(() => {
+    if (!inSetup && getState().setups.length) void post("/api/setup/requests/refresh").catch(() => undefined);
+  }, [inSetup]);
   useEffect(() => {
     if (!bell) return;
     const down = (e: MouseEvent) => { if (!(e.target as Element | null)?.closest?.(".waiting, .waiting-bell, .chrome-talk")) setState({ bell: false }); };
@@ -175,7 +201,7 @@ export function Waiting() {
   }, [bell]);
   const live=useLive();
   if (!all.length && !live.length) return null;
-  const shown = bell ? LISTED : SHOWN;
+  const shown = bell ? all.length : SHOWN;
   return (
     <div className="waiting" data-list={bell || undefined}>
       <LiveCards bell={bell}/>

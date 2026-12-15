@@ -53,4 +53,5 @@
 @media (max-width: 1240px) { .app[data-chats] .chrome-talk { --chats-list: 232px; --chats-about: 320px; } }
 @media (prefers-reduced-motion: reduce) { .chats { animation: none; } }
 /* What waits and what is at work would cover the helper's side; the bell still lists what waits, its Work tab the rest. */
-.app[data-chats] .side-column { display: none; }
+.app[data-chats] .side-column:not(:has(.waiting[data-list])),
+.app[data-chats] .side-column > :not(.waiting[data-list]) { display: none; }

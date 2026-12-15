@@ -35,6 +35,25 @@ describe("the app tool", () => {
     } finally { await d.close(); }
   });
 
+  it("shares setup requests between the bell and Opal without changing the setting", async () => {
+    const { s, d, tool } = await daemon();
+    try {
+      s.settings.polish = false;
+      const offer = eggTools(s, { id: "setup", origin: "chat", hatchling: first(s.egg), tree: null }).find(t => t.name === "offer_setup")!;
+      await offer.handler({ kind: "polish" });
+      const url = `http://127.0.0.1:${d.port}/api`;
+      const { setups } = await (await fetch(url + "/snapshot")).json();
+      expect(setups).toMatchObject([{ title: "Turn on Polish?", target: { kind: "polish" } }]);
+      const path = "/api/setup/requests";
+      const app = tool("chat")!;
+      expect(await app.handler({ path })).toContain(setups[0].id);
+      expect((await fetch(url + "/setup/requests/refresh", { method: "POST" })).ok).toBe(true);
+      expect((await fetch(url + "/setup/requests/" + setups[0].id, { method: "DELETE" })).ok).toBe(true);
+      expect(await app.handler({ path })).toContain('"setups":[]');
+      expect(s.settings.polish).toBe(false);
+    } finally { await d.close(); }
+  });
+
   it("only reads in a turn the owner did not give, and skips the event stream", async () => {
     const { s, d, tool } = await daemon();
     try {

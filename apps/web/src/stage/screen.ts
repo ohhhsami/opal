@@ -13,6 +13,7 @@ function waitingLabel(w: Waiting): string {
   switch (w.kind) {
     case "approval": return w.approval.action + " — " + w.approval.detail;
     case "proposal": return w.proposal.title + " — " + w.proposal.why;
+    case "setup": return w.setup.title;
     case "choice": return w.card.content.question ?? "";
     case "message": return "Send to " + w.message.name + " — " + w.message.text;
     case "nudge": return w.nudge.title + " — " + w.nudge.detail;

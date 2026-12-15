@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Setup requests</title>
+<div id="root" data-egg-mode="dark"></div>
+<script type="module">
+  import { createElement as h } from "react";
+  import { createRoot } from "react-dom/client";
+  import { RuntimeProvider } from "@egg/blocks";
+  import "@egg/blocks/styles.css";
+  import "../../src/app.css";
+  import "../../src/views/chats.css";
+  import "../../src/stage/work.css";
+  import { AppsPage } from "../../src/views/AppsPage.tsx";
+  import { Waiting, WaitingBell } from "../../src/views/Waiting.tsx";
+  import { getState, setState, useStore } from "../../src/state.ts";
+
+  const setups = ["Linear", "GitHub", "Slack", "Dropbox", "Todoist", "Notion"].map(name => ({
+    id: "b_" + name, title: "Connect " + name + "?", hatchling: "h_first",
+    target: { kind: "app", name }, steps: ["Select " + name + " and choose Connect."],
+  }));
+  setState({ setups });
+  function Fixture() {
+    const nav = useStore(s => s.nav);
+    return h("div", { className: "app", "data-chats": !nav.overlay || undefined },
+      h(WaitingBell),
+      nav.overlay === "apps" && h(AppsPage, { searchFor: nav.setupTarget?.name }),
+      h("div", { className: "side-column" }, h(Waiting)));
+  }
+  createRoot(document.querySelector("#root")).render(h(RuntimeProvider, { value: { definition: getState().definition } }, h(Fixture)));
+</script>

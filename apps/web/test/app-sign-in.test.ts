@@ -4,14 +4,13 @@ import { chromium, type Page } from "playwright-core";
 import { createServer } from "vite";
 import { expect, it } from "vitest";
 
-async function withApps(skip: () => void, run: (tab: Page, url: string) => Promise<void>) {
+async function withApps(skip: () => void, run: (tab: Page, url: string) => Promise<void>, fixture = "test/fixtures/app-sign-in.html") {
   const browser = await chromium.launch({ channel: "chrome" }).catch((e: Error) => {
     if (!/executable doesn't exist|distribution .* is not found/i.test(e.message)) throw e;
     return null;
   });
   if (!browser) return skip();
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const fixture = "test/fixtures/app-sign-in.html";
   const server = await createServer({ root, configFile: false, optimizeDeps: { entries: [fixture] }, server: { host: "127.0.0.1", port: 0, hmr: false } });
   try {
     await server.listen(0);
@@ -138,4 +137,35 @@ it("shows one saved Calendar and never requests provider setup or suggestions", 
     await tab.getByRole("dialog", { name: "Google Calendar" }).getByRole("img", { name: "Connected" }).waitFor();
     expect(unexpected).toEqual([]);
   });
+});
+
+it("opens the sixth approval from Chats and leaves connection to the owner", async ({ skip }) => {
+  await withApps(skip, async (tab, url) => {
+    const changes: string[] = [];
+    let refreshes = 0;
+    await tab.route("**/api/**", route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (path === "/api/setup/requests/refresh") refreshes++;
+      else if (req.method() !== "GET") changes.push(req.method() + " " + path);
+      return route.fulfill({ json: { cloud: true, connections: [], apps: [], logins: [] } });
+    });
+    await tab.goto(url, { timeout: 30000 });
+    const bell = tab.getByRole("button", { name: "Waiting for you" });
+    const card = tab.getByRole("alertdialog", { name: "Connect Notion?" });
+    await bell.click();
+    await card.getByText("Setup guide").click();
+    await card.getByText("Select Notion and choose Connect.").waitFor();
+    await card.getByRole("button", { name: "Open Apps" }).click();
+    expect(await tab.getByRole("textbox", { name: "Search" }).inputValue()).toBe("Notion");
+    expect(await bell.getAttribute("aria-pressed")).toBe("false");
+    expect(changes).toEqual([]);
+    await tab.getByRole("button", { name: "Close" }).click();
+    await expect.poll(() => refreshes).toBe(2);
+    await bell.click();
+    await card.getByRole("button", { name: "Not now" }).click();
+    await card.waitFor({ state: "detached" });
+    expect(changes).toEqual(["DELETE /api/setup/requests/b_Notion"]);
+    expect(await tab.getByRole("alertdialog").count()).toBe(5);
+  }, "test/fixtures/setup-bell.html");
 });

@@ -3,7 +3,9 @@ import { personalWebsite, siteOf, type CatalogEntry, type ConnectionsState, type
 import type { Services } from "../services.ts";
 
 export type Guide = SetupGuide & { title: string };
-export type Resolution = Guide | string;
+// Only a verified result clears a waiting guide. Plain messages include outages and sign-ins in progress.
+export type Resolution = Guide | { ready: string } | string;
+export const ready = (message: string) => ({ ready: message });
 export const short = (value: string) => value.toLowerCase().replace(/[\s_-]/gu, "");
 export const accountStep = "In Settings → General → Account, choose Sign in to Opal.";
 export const cloudStep = "In Settings → General → Connections, choose Cloud → Set up and finish the browser sign-in.";
@@ -21,7 +23,7 @@ export async function siteSetup(s: Services, name: string): Promise<Resolution> 
   const view = await s.logins.view();
   if (view.logins.some(l => l.site === site)) {
     const label = personalWebsite(site)?.name ?? site;
-    return `${label} is already connected through a saved website sign-in. No additional connection is needed for browser access. Use site_open for ${site} on a helper's cloud computer. Verify the result there before reporting it.`;
+    return ready(`${label} is already connected through a saved website sign-in. No additional connection is needed for browser access. Use site_open for ${site} on a helper's cloud computer. Verify the result there before reporting it.`);
   }
   if (view.open === site) return `Sign-in for ${site} is in progress. Wait for the save to finish before checking again.`;
   return appGuide(`Sign in to ${site}?`, site, step);
@@ -37,7 +39,7 @@ export async function appSetup(s: Services, name: string): Promise<Resolution> {
   const matches = (id: string, label: string) => short(id) === slug || short(label) === slug;
   const owned = s.reach.begun ? (await s.reach.call<ConnectionsState>("GET", "/connections")).connections : [];
   const existing = owned.find(a => matches(a.slug, a.name));
-  if (existing?.state === "on") return `${existing.name} is already connected.`;
+  if (existing?.state === "on") return ready(`${existing.name} is already connected.`);
 
   if (existing?.state === "again") return appGuide(`Reconnect ${existing.name}?`, existing.name, `Select ${existing.name} under Connected and choose Sign in again.`);
   const catalog = await s.reach.call<{ apps: CatalogEntry[] }>("GET", `/catalog?q=${encodeURIComponent(display)}`);

@@ -1,6 +1,6 @@
 import type { Approval, Card, Proposal, Suggestion } from "@egg/schema";
 import { describe, expect, it } from "vitest";
-import { waitingFor } from "../src/waiting.ts";
+import { waitingFor, waitingOwner } from "../src/waiting.ts";
 
 const proposal = (id: string, status: Proposal["status"] = "waiting"): Proposal => ({ id, at: "2026-11-25T10:00:00Z", hatchling: "h_first", kind: "data-ops", title: id, why: id, payload: null, status });
 const choice: Card = { id: "card_1", kind: "choice", content: { question: "Which?", options: ["A", "B"], askId: "ask_1" } };
@@ -17,6 +17,17 @@ describe("what gets a toast that stays", () => {
     expect(keys({ proposals, cards: [], dismissed: [], nav: { ...away, chat: true } })).toEqual(["pr_4"]);
     // A helper's conversation lists none of them.
     expect(keys({ proposals, cards: [], dismissed: [], nav: { ...away, chat: true, to: "h_tidy" } })).toHaveLength(4);
+  });
+  it("keeps setup in the bell after dismissal and while the owner is in Settings or Apps", () => {
+    const setup = { id: "b_1", hatchling: "h_notes", title: "Connect Notion?", target: { kind: "app" as const, name: "Notion" }, steps: ["Choose Connect"] };
+    const s = { proposals: [], cards: [], setups: [setup], dismissed: [], nav: away };
+    expect(keys(s)).toEqual([setup.id]);
+    for (const state of [{ ...s, dismissed: [setup.id] }, ...(["settings", "apps"] as const).map(overlay => ({ ...s, nav: { ...away, overlay } }))]) {
+      expect(keys(state)).toEqual([]);
+      const all = waitingFor(state, Date.now(), true);
+      expect(all).toEqual([{ kind: "setup", key: setup.id, setup }]);
+      expect(waitingOwner(all[0])).toBe("h_notes");
+    }
   });
   it("leaves out a choice while the canvas is open", () => {
     expect(keys({ proposals: [], cards: [choice], dismissed: [], nav: { ...away, stage: "open" } })).toEqual([]);

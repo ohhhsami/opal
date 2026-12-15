@@ -1,10 +1,9 @@
-import { throughPrivateLink } from "../LinkBar.tsx";
 import { go } from "../state.ts";
 import { Icon } from "@egg/blocks";
 import { type Bubble, type BubbleAttachment, CHANNEL_INFO, type FileLook, lookOf, placeNames } from "@egg/schema";
 import { isChatUpdate } from "./chat-transcript.ts";
 import { destination, openOriginal } from "../personal/store.ts";
-import { openSetup } from "../views/open-setup.ts";
+import { SetupButton, SetupSteps } from "../views/SetupGuide.tsx";
 import { Linked } from "./Linked.tsx";
 
 export function ChatUpdates({ bubbles }: { bubbles: Bubble[] }) {
@@ -42,8 +41,8 @@ export function BubbleContent({ bubble }: { bubble: Bubble }) {
     {bubble.source && bubble.source !== "chat" && <span className="bubble-topic">{labels[bubble.source]}</span>}
     {bubble.setupGuide ? <div className="setup-guide">
       <span>{bubble.text}</span>
-      <details><summary>Setup guide</summary><ol>{bubble.setupGuide.steps.map(step => <li key={step}>{step}</li>)}</ol></details>
-      {!throughPrivateLink && <button type="button" className="egg-button" onClick={() => openSetup(bubble.setupGuide!.target)}>{bubble.setupGuide.target.kind === "app" ? "Open Apps" : "Open Settings"}</button>}
+      <SetupSteps steps={bubble.setupGuide.steps} />
+      <SetupButton target={bubble.setupGuide.target} />
     </div> : bubble.personalView
       ? <button type="button" className="egg-button" onClick={() => {
         if (!bubble.personalOriginal) return destination(bubble.personalView!);
