@@ -22,7 +22,7 @@ import { parseStream, wholeLines, type Result } from "./stream-json.ts";
 import { hasOutput, localOutcome, queueRoutineAnswer } from "./delivery.ts";
 import { safeKey } from "../routes.ts";
 import { cardLine } from "../wallet/wallet.ts";
-import { forgetLogins } from "../inside-login.ts";
+import { forgetLogins, openBoundSites } from "../inside-login.ts";
 import { closePays } from "../inside-pay.ts";
 
 const TICK_SECONDS = 10;
@@ -144,6 +144,10 @@ export class RunLoop {
     if (this.#core.identity().access !== "key") await findSignIns(this.#core);
     const { agent, by } = await decideThinking(this.#core);
     if (by === "nothing") throw new Error("Model access needed. " + modelAccessPrompt(assistantName(hatchling), { agent, access: this.#core.identity().access ?? "subscription" }));
+    // A helper's very first browser action should see the same account as Apps (E7, E9).
+    if (getRun(sql, id)?.status !== "starting") return;
+    await openBoundSites(this.#core, id);
+    if (getRun(sql, id)?.status !== "starting") return;
     setMeta(sql, "run.agent", agent);
     setMeta(sql, "run.auth", { id, by });
     // Each provider has its own model names, so a model chosen for one agent is not handed to the other.
@@ -296,7 +300,7 @@ export class RunLoop {
     await closePays(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     try {
       if (machine.running) {
-        // No session the owner said Once to stays in the browser, or in the backup: plan/47-logins.md.
+        // Remove inherited sessions before saving this machine (E9).
         await forgetLogins(this.#core);
         await listLibrary(machine, sql);
         // A scheduled run nobody is watching sleeps at once. Otherwise the machine idles and housekeeping puts it to sleep.

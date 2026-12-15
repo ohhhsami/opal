@@ -68,6 +68,11 @@ export async function readApps(core: Core, run: Run, starting = false): Promise<
 /** Undefined on older runs, an empty array until a real open or action succeeds on new ones. */
 export const appUses = (sql: Sql, run: string) => getMeta<AppBinding[]>(sql, "apps.uses." + run) ?? undefined;
 
+/** Even a task without a Mac-supplied binding cannot switch accounts partway through. */
+export function sameAccount(sql: Sql, run: string, use: AppBinding): boolean {
+  return !appUses(sql, run)?.some(b => b.kind === use.kind && b.id === use.id && !sameBinding(b, use));
+}
+
 export function recordUse(sql: Sql, run: string, use: AppBinding): void {
   const uses = appUses(sql, run);
   if (uses && !uses.some(b => sameBinding(b, use))) setMeta(sql, "apps.uses." + run, [...uses, use]);

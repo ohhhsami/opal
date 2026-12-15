@@ -92,7 +92,7 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
       <>
       {entry && form(entry, (entry.fields ?? []).map(f => ({ id: f.id, label: f.label, secret: true })), entry.fields?.find(f => f.hint)?.hint ?? "#")}
       <span className="apps-actions">
-        {item.renew && button("Sign in again", item.key.startsWith("site:") ? item.key : `renew:${item.id}`, item.renew, item.again ? "accent" : undefined)}
+        {item.renew && button(item.again ? "Sign in again" : "Update sign-in", item.key.startsWith("site:") ? item.key : `renew:${item.id}`, item.renew, item.again ? "accent" : undefined)}
         {item.remove && button("Remove", `remove:${item.key}`, () => apps.remove(item, onClose), "red")}
         {!item.again && button("Done", "done", onClose, "accent")}
       </span>
@@ -112,7 +112,7 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     body = apps.logins?.cloud ? (
       <>
         <p className="apps-empty">Sign in at {site} in Opal’s browser, then return here.</p>
-        {!apps.own && <p className="apps-empty">Opal saves the session on its shared cloud.</p>}
+        <p className="apps-empty">{apps.own ? "Helpers can use this sign-in automatically." : "Helpers can use this sign-in automatically on Opal’s shared cloud."}</p>
         <span className="apps-actions">{button("Sign in", `site:${site}`, () => apps.signIn(site), "accent")}</span>
       </>
     ) : apps.logins && apps.cloud ? (

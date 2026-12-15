@@ -1,19 +1,15 @@
-// A run acting in the apps the owner signed in to (plan/43-app-actions.md), from Opal's catalog
-// (plan/58-connections.md). The Hub does the action; this decides whether the run may: the first read in an app
-// waits for a card whose yes covers the conversation for 2 hours, and every action that changes something waits too.
+// Connecting an app enables reads for eligible helpers (E7, E9). Changes keep their own approvals.
 import { levelOf, ACTION_ID, type Approval, type SourceAction } from "@egg/schema";
-import { ACCESS_CHANGED, bindingsFor, readApps, recordUse, type HelperApps } from "./run/app-access.ts";
+import { ACCESS_CHANGED, bindingsFor, readApps, recordUse, sameAccount, type HelperApps } from "./run/app-access.ts";
 import { sha256 } from "./network/token.ts";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
-import { getApproval, hasRule, spend, yesInScope } from "./store/approvals.ts";
+import { getApproval, hasRule, legacyAccessError, spend } from "./store/approvals.ts";
 import { activeRun } from "./store/runs.ts";
 import { getMeta, setMeta } from "./store/sql.ts";
 
 /** Actions a run may do in all. */
 export const APP_CALLS = 60;
-/** How long a yes to use an app, or to sign in to a site, covers the conversation it was given in. */
-export const YES_COVERS_MS = 2 * 60 * 60_000;
 const NO_RUN = "No run is going. App actions belong to a run.";
 
 export type AppAsk = { op?: unknown; app?: unknown; query?: unknown; action?: unknown; args?: unknown; approval?: unknown };
@@ -25,7 +21,6 @@ export type Ask = (action: string, detail: string) => Approval | { error: string
 const text = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().slice(0, max) : "");
 /** What the owner sees on a card: the action and its arguments, as they will be sent. */
 const detailOf = (action: SourceAction, args: Record<string, unknown>): string => `${action.name}\n${JSON.stringify(args, null, 1)}`;
-export const readAction = (a: SourceAction): string => `Use ${a.appName}`;
 export const changeAction = (a: SourceAction): string => `${a.appName}: ${a.name}`;
 
 export async function appCall(core: Core, ask: Ask, body: AppAsk, now: () => Date = () => new Date()): Promise<AppAnswer> {
@@ -58,29 +53,23 @@ export async function appCall(core: Core, ask: Ask, body: AppAsk, now: () => Dat
     if (!action) return { ok: false, error: `No action ${slug}. Find it first.` };
     // The visible detail may be shortened. Bind Once to the whole change, including the action id.
     const change = action.reads ? null : await sha256(JSON.stringify([slug, action.stamp, args]));
-    if (activeRun(core.sql)?.id !== run.id) return { ok: false, error: NO_RUN };
+    const active = activeRun(core.sql);
+    if (active?.id !== run.id || active.status !== "running") return { ok: false, error: NO_RUN };
     if (levelOf(core.identity().hatchling, action.reads ? "apps.read" : "apps.change") === "never")
       return { ok: false, error: "This action is blocked in the helper’s access settings." };
     const { sql } = core;
-    const reads = `apps.read.${run.id}`, count = `apps.n.${run.id}`;
-    const connection = JSON.stringify([action.app, action.stamp]);
-    let allowed = getMeta<string[]>(sql, reads) ?? [];
-    // A yes to use this app in this conversation, not long ago, covers this run too.
-    const said = action.reads && run.scope && yesInScope(sql, run.scope, readAction(action), connection, now(), YES_COVERS_MS);
-    if (said && !allowed.includes(connection)) {
-      allowed = [...allowed, connection];
-      setMeta(sql, reads, allowed);
-    }
-    const needed = action.reads
-      ? (allowed.includes(connection) || hasRule(sql, readAction(action)) ? null : readAction(action))
-      : (hasRule(sql, changeAction(action)) ? null : changeAction(action));
-    if (needed) {
-      const id = text(body.approval, 40);
+    const count = `apps.n.${run.id}`;
+    if (action.stamp && !sameAccount(sql, run.id, { kind: "direct", id: action.app, at: action.stamp }))
+      return { ok: false, error: ACCESS_CHANGED };
+    const id = text(body.approval, 40);
+    if (action.reads && id) return { ok: false, error: legacyAccessError(sql, run.id, id) };
+    const needed = changeAction(action);
+    if (!action.reads && !hasRule(sql, needed)) {
       if (!id) {
-        const card = ask(needed, `${detailOf(action, args)}${action.reads && run.scope ? "\nCovers this conversation for 2 hours" : ""}`);
+        const card = ask(needed, detailOf(action, args));
         if ("error" in card) return { ok: false, error: card.error };
         if (card.status !== "always") {
-          setMeta(sql, "apps.approval." + card.id, change ?? connection);
+          setMeta(sql, "apps.approval." + card.id, change);
           return { ok: false, ask: card };
         }
       } else {
@@ -89,10 +78,9 @@ export async function appCall(core: Core, ask: Ask, body: AppAsk, now: () => Dat
         if (card.status === "waiting") return { ok: false, ask: card };
         if (card.status === "deny") return { ok: false, error: `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}` };
         if (card.status === "expired") return { ok: false, error: "expired" };
-        if (getMeta(sql, "apps.approval." + id) !== (change ?? connection)) return { ok: false, error: "The action changed. Ask again." };
+        if (getMeta(sql, "apps.approval." + id) !== change) return { ok: false, error: "The action changed. Ask again." };
         if (!spend(sql, card.id, now())) return { ok: false, error: "That approval was used already. Ask again." };
       }
-      if (action.reads) setMeta(sql, reads, [...allowed, connection]);
     }
     const n = (getMeta<number>(sql, count) ?? 0) + 1;
     if (n > APP_CALLS) return { ok: false, error: `${APP_CALLS} app actions is the most for one run` };

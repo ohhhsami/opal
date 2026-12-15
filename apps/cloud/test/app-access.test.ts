@@ -18,15 +18,19 @@ const appBindings = [{ kind: "site" as const, id: site, at: login.at }];
 const run = "run_example";
 const hatchling = { ...pip, scope: { ...pip.scope, internet: true as const } };
 
-function worker(inventory: AppInventory, partial = false) {
+function worker(inventory: AppInventory, partial = false, openCode = 0) {
   const sql = memoryDb();
   const writes = new Map<string, string>();
   const queued: Array<() => Promise<void>> = [];
   let starts = 0;
+  const events: string[] = [];
   const hub = {
     appAccess: async () => { if (partial) throw Error("offline"); return inventory; },
     connections: async () => { throw Error("offline"); },
     logins: async () => ({ logins: inventory.logins }),
+    login: async (site: string) => inventory.logins.find(l => l.site === site) ?? null,
+    loginOpen: async (site: string) => ({ login: inventory.logins.find(l => l.site === site), session: { cookies: [], origins: [] } }),
+    listening: async () => false,
     wallet: async () => ({ cards: [] }), channel: async () => ({ paired: false }),
     listSecrets: async () => [], people: async () => null, modelProviders: async () => ["openai"],
   };
@@ -35,9 +39,17 @@ function worker(inventory: AppInventory, partial = false) {
     env: { HUB: { getByName: () => hub } }, background: (work: () => Promise<void>) => queued.push(work),
     log: () => {}, after: async () => {},
     machine: {
-      state: { baseImage: null, backups: [] }, running: true, wake: async () => {}, run: async () => ({ code: 0 }),
+      state: { baseImage: null, backups: [] }, running: true, wake: async () => {}, run: async (argv: string[], opts?: { stdin: string }) => {
+        const open = argv.at(-1) === "open";
+        if (open) {
+          const { site, path } = JSON.parse(opts!.stdin);
+          events.push(site + path);
+        }
+        return { code: open ? openCode : 0, out: "Opened", err: "" };
+      },
+      withDisk: <T>(work: () => Promise<T>) => work(),
       write: async (path: string, text: string) => writes.set(path.split("/").at(-1)!, text),
-      detach: async () => { starts++; return 0; },
+      detach: async () => { events.push("started"); starts++; return 0; },
     },
   } as unknown as Core;
   const hooks = { loop: new RunLoop(core) } as Hooks;
@@ -49,7 +61,7 @@ function worker(inventory: AppInventory, partial = false) {
   const ask = (body = {}) => call("/run?from=conversation", { task: "Check Gmail", operation: run, ...body });
   const launch = async () => { await queued.shift()!(); return writes.get("brief.md"); };
   const list = () => appCall(core, () => { throw Error("Unexpected approval"); }, { op: "list" });
-  return { sql, call, ask, launch, list, starts: () => starts };
+  return { sql, call, ask, launch, list, events, starts: () => starts };
 }
 
 describe("a cloud helper and Apps", () => {
@@ -65,11 +77,22 @@ describe("a cloud helper and Apps", () => {
     expect(await (await w.ask({ appBindings })).json()).toEqual({ run });
     const brief = await w.launch();
     expect(w.starts()).toBe(1);
+    expect(await (await w.call("/runs/" + run)).json()).toMatchObject({ appUses: appBindings });
+    expect(w.events).toEqual(["mail.google.com/mail/u/0/", "started"]);
+    expect(brief).toContain("without approval");
     expect(brief).toContain(facts);
     expect(brief).not.toMatch(/private\.example|unrelated\.example|apps_find/);
     expect(await w.list()).toEqual({ ok: true, apps: [], sites: [{ site, at: login.at }], facts });
     logins.length = 0;
     expect(await w.list()).toMatchObject({ apps: [], sites: [], facts: expect.stringMatching(/No current connection.*Gmail/) });
+  });
+
+  it.each([[3, "renewal"], [1, "unverified"]] as const)("stops before launching after a browser error %s", async (code, reason) => {
+    const w = worker({ connections: [], logins: [login] }, false, code);
+    await w.ask({ appBindings });
+    await w.launch();
+    expect(w.events).toEqual(["mail.google.com/mail/u/0/"]);
+    expect(await (await w.call("/runs/" + run)).json()).toMatchObject({ appUses: [], siteProblem: { site, reason } });
   });
 
   it("explicitly supersedes remembered access even when both stores are empty", async () => {

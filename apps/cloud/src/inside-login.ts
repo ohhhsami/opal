@@ -1,166 +1,184 @@
-// A run signing in to a site as the owner (plan/47-logins.md). The first call asks the owner, naming the site. The
-// second, after Once, has the worker put the session the owner saved into the machine's browser. The run never holds
-// it: it goes from the Hub to a program in the machine on its input. When the run ends, it is taken out again.
-// A yes covers the conversation it was given in, for a while: the next run of the same work there does not ask again.
-import { loginAction, sameBinding, siteBinding, siteOf, type Approval } from "@egg/schema";
-import { ACCESS_CHANGED, bindingsFor, maySignIn, permitted, recordUse } from "./run/app-access.ts";
+// Apps authorizes the saved sign-in. Only the worker gives the session to the browser,
+// on the program's input. Every run starts from a clean browser and leaves it clean (E7, E9).
+import { googleAppPath, inDomains, sameBinding, siteBinding, siteOf, type LoginShown, type SiteProblem } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
-import { YES_COVERS_MS, type Ask } from "./inside-apps.ts";
 import { BIN } from "./machine/env.ts";
-import { getApproval, spend, yesInScope } from "./store/approvals.ts";
+import { ACCESS_CHANGED, bindingsFor, maySignIn, permitted, recordUse, sameAccount } from "./run/app-access.ts";
+import { legacyAccessError } from "./store/approvals.ts";
 import { clearedLogins, openedLogins, rememberLogin } from "./store/browser-logins.ts";
 import { activeRun } from "./store/runs.ts";
-import { getMeta, setMeta } from "./store/sql.ts";
+import { setMeta } from "./store/sql.ts";
+
+class RestoreError extends Error {
+  readonly reason: SiteProblem["reason"];
+  constructor(reason: SiteProblem["reason"], message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
 
 export type LoginAsk = { site?: unknown; renew?: unknown; approval?: unknown };
-export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: string } | { ok: false; ask: Approval };
+export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: string };
+export type LoginDeps = { wait?: (ms: number) => Promise<void> };
+type Task = { id: string; status: "starting" | "running" };
+type Site = Pick<LoginShown, "site" | "domains">;
 
-const USAGE = "usage: egg-login <site> [--renew]";
-export { YES_COVERS_MS };
 /** How long a run waits for the Mac to renew a session. */
 export const RENEW_WAIT_MS = 60_000;
 const RENEW_STEP_MS = 3000;
-/** The program says so when the site shows a password field: the session ran out. */
 const SIGNED_OUT = 3;
-const approvedKey = (run: string): string => `logins.approved.${run}`;
-const text = (x: unknown, max: number): string => (typeof x === "string" ? x.trim().slice(0, max) : "");
 const firstLine = (s: string): string => s.trim().split("\n")[0]?.slice(0, 200) ?? "";
 
-export type LoginDeps = { ask: Ask; wait?: (ms: number) => Promise<void>; now?: () => Date };
+function check(core: Core, task: Task, site: string): void {
+  const run = activeRun(core.sql);
+  if (run?.id !== task.id || run.status !== task.status) throw new Error("The run has ended.");
+  if (!maySignIn(core.identity().hatchling, site)) throw new Error("This helper cannot use this saved sign-in. Check its access in Helpers.");
+  const bindings = bindingsFor(core.sql, task.id);
+  if (bindings && !bindings.some(b => b.kind === "site" && b.id === site)) throw new Error(ACCESS_CHANGED);
+}
+
+function checkAccount(core: Core, task: Task, login: LoginShown): void {
+  check(core, task, login.site);
+  const use = siteBinding(login);
+  if (!permitted(bindingsFor(core.sql, task.id), use) || !sameAccount(core.sql, task.id, use)) throw new Error(ACCESS_CHANGED);
+}
+
+/** Two saved sessions can point at different accounts in the same cookie jar. */
+function overlap(a: Site, b: Site): boolean {
+  if (a.site === b.site) return false;
+  const left = [a.site, ...a.domains], right = [b.site, ...b.domains];
+  return left.some(d => inDomains(d, right)) || right.some(d => inDomains(d, left));
+}
+
+async function saved(core: Core, task: Task, site: string): Promise<LoginShown> {
+  check(core, task, site);
+  const login = await core.hub().login(site);
+  if (!login) {
+    if (bindingsFor(core.sql, task.id)) throw new Error(ACCESS_CHANGED);
+    throw new Error(`No login for ${site}. The owner signs in on it in Settings, Apps.`);
+  }
+  if (login.site !== site) throw new Error(ACCESS_CHANGED);
+  checkAccount(core, task, login);
+  return login;
+}
+
+/** Only the worker can open explicitly selected sites before the agent starts. */
+export async function openBoundSites(core: Core, runId: string): Promise<void> {
+  const task: Task = { id: runId, status: "starting" };
+  const sites = new Map<string, LoginShown>();
+  for (const binding of bindingsFor(core.sql, runId) ?? []) {
+    if (binding.kind !== "site") continue;
+    const login = await saved(core, task, binding.id);
+    if (!sameBinding(siteBinding(login), binding)) throw new Error(ACCESS_CHANGED);
+    // One account per cookie domain. An explicit site_open can switch to another later.
+    if (![...sites.values()].some(other => overlap(login, other))) sites.set(login.site, login);
+  }
+  for (const login of sites.values()) {
+    try {
+      await openIn(core, {}, task, login, false);
+    } catch (cause) {
+      // The owner sees a reason even though no account use could be verified (E9).
+      const reason = cause instanceof RestoreError ? cause.reason : "unverified";
+      setMeta(core.sql, "apps.problem." + runId, { site: login.site, reason } satisfies SiteProblem);
+      throw cause;
+    }
+  }
+}
 
 export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Promise<LoginAnswer> {
   const run = activeRun(core.sql);
   if (!run || run.status !== "running") return { ok: false, error: "No run is going. Signing in belongs to a run." };
-  const site = siteOf(text(body.site, 200));
-  if (!site) return { ok: false, error: USAGE };
-  const h = core.identity().hatchling;
-  if (!maySignIn(h, site)) return { ok: false, error: "This helper cannot use this saved sign-in. Check its access in Helpers." };
-  const bindings = bindingsFor(core.sql, run.id);
-  if (bindings && !bindings.some(b => b.kind === "site" && b.id === site)) return { ok: false, error: ACCESS_CHANGED };
-  const hub = core.hub();
-  const approved = getMeta<Record<string, string>>(core.sql, approvedKey(run.id)) ?? {};
+  const site = typeof body.site === "string" ? siteOf(body.site.trim().slice(0, 200)) : null;
+  if (!site) return { ok: false, error: "usage: egg-login <site> [--renew]" };
+  if (typeof body.approval === "string" && body.approval)
+    return { ok: false, error: legacyAccessError(core.sql, run.id, body.approval) };
+  const task: Task = { id: run.id, status: "running" };
   try {
-    if (body.renew === true) {
-      if (!approved[site] || approved[site] !== (await hub.login(site))?.at) return { ok: false, error: `Run egg-login ${site} first.` };
-      return await openIn(core, deps, run.id, site, true, approved[site]);
-    }
-    const id = text(body.approval, 40);
-    if (!id) {
-      const login = await hub.login(site);
-      if (activeRun(core.sql)?.id !== run.id) return { ok: false, error: "The run has ended." };
-      if (bindings && (!login || !permitted(bindings, siteBinding(login)))) return { ok: false, error: ACCESS_CHANGED };
-      if (!login) return { ok: false, error: `No login for ${site}. The owner signs in on it in Settings, Apps.` };
-      // The owner said yes to this site in this conversation already: the same work goes on without a second card.
-      const connection = JSON.stringify([site, siteBinding(login).at]);
-      const said = run.scope ? yesInScope(core.sql, run.scope, loginAction(site), connection, deps.now?.() ?? new Date(), YES_COVERS_MS) : null;
-      if (said) {
-        core.log("note", `Signing in to ${site} on the yes asked at ${said.slice(0, 16).replace("T", " ")}`, run.id);
-        return await openIn(core, deps, run.id, site, false, login.at);
-      }
-      const card = deps.ask(loginAction(site), `Saved ${login.at.slice(0, 10)}${run.scope ? ". Covers this conversation for 2 hours" : ""}`);
-      if ("error" in card) return { ok: false, error: card.error };
-      setMeta(core.sql, "logins.version." + card.id, login.at);
-      if (run.scope) setMeta(core.sql, "apps.approval." + card.id, connection);
-      return { ok: false, ask: card };
-    }
-    const card = getApproval(core.sql, id);
-    if (!card || card.run !== run.id || card.action !== loginAction(site)) return { ok: false, error: "That approval is not a login of this run" };
-    if (card.status === "waiting") return { ok: false, ask: card };
-    if (card.status === "deny") return { ok: false, error: `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}` };
-    if (card.status === "expired") return { ok: false, error: "expired" };
-    const version = getMeta<string>(core.sql, "logins.version." + id);
-    if (!version) return { ok: false, error: "Check this sign-in again." };
-    if (!spend(core.sql, id, deps.now?.() ?? new Date())) return { ok: false, error: "That login was used already. Ask again for another." };
-    return await openIn(core, deps, run.id, site, false, version);
+    const login = await saved(core, task, site);
+    return { ok: true, opened: await openIn(core, deps, task, login, body.renew === true) };
   } catch (cause) {
     return { ok: false, error: errorText(cause) };
   }
 }
 
-/** Opens the site signed in. A session that ran out is renewed from the Mac once, then tried again. */
-async function openIn(core: Core, deps: LoginDeps, run: string, site: string, renewFirst: boolean, version: string): Promise<LoginAnswer> {
-  const initial = renewFirst ? await renew(core, deps, run, site, version) : version;
-  if (!initial) return { ok: false, error: macDidNot(site) };
-  const tried = await put(core, run, site, initial);
-  if ("error" in tried) return { ok: false, error: tried.error };
-  if (tried.code === 0) {
-    core.log("command", `Signed in to ${site}`, run);
-    return { ok: true, opened: tried.out };
+/** A session that ran out is renewed once and tried again. */
+async function openIn(core: Core, deps: LoginDeps, task: Task, login: LoginShown, renewFirst: boolean): Promise<string> {
+  const { site } = login;
+  if (!renewFirst) {
+    const first = await install(core, task, login);
+    if (first.code === 0) return first.out;
+    if (first.code !== SIGNED_OUT) throw new Error(first.out || "The session could not be put in the browser.");
   }
-  if (tried.code !== SIGNED_OUT) return { ok: false, error: tried.out || "the session could not be put in the browser" };
-  const renewed = !renewFirst && await renew(core, deps, run, site, initial);
-  if (!renewed) return { ok: false, error: macDidNot(site) };
-  const again = await put(core, run, site, renewed);
-  if ("error" in again) return { ok: false, error: again.error };
-  if (again.code === 0) core.log("command", `Signed in to ${site}, renewed`, run);
-  return again.code === 0 ? { ok: true, opened: again.out } : { ok: false, error: macDidNot(site) };
-}
-
-const macDidNot = (site: string): string =>
-  `The saved session for ${site} ran out and the owner's Mac did not renew it. Ask the owner with egg-approve to take over the screen and sign in, or to sign in again in Settings, Apps.`;
-
-/** Puts the session in the machine's browser and opens the site. */
-async function put(core: Core, expected: string, site: string, version: string): Promise<{ code: number; out: string } | { error: string }> {
-  return core.machine.withDisk(() => installSession(core, expected, site, version));
-}
-
-async function installSession(core: Core, expected: string, site: string, version: string) {
-  const before = activeRun(core.sql);
-  if (before?.id !== expected || before.status !== "running") return { error: "The run has ended." };
-  const opened = await core.hub().loginOpen(site, { helper: core.id, run: before.id, version });
-  if ("error" in opened) return opened;
-  const use = siteBinding(opened.login);
-  if (!permitted(bindingsFor(core.sql, expected), use)) return { error: ACCESS_CHANGED };
-  if (version && opened.login.at !== version) return { error: "The saved sign-in changed. Ask again for this account." };
-  const run = activeRun(core.sql);
-  if (run?.id !== before.id || run.status !== "running") return { error: "The run has ended." };
-  const key = approvedKey(run.id);
-  setMeta(core.sql, key, { ...getMeta<Record<string, string>>(core.sql, key), [site]: opened.login.at });
-  rememberLogin(core.sql, { site, domains: opened.login.domains, origins: opened.session.origins.map((o: { origin: string }) => o.origin) });
-  const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "open"], { stdin: JSON.stringify({ site, session: opened.session }) });
-  if (done.code === 0) {
-    const current = await core.hub().login(site);
-    if (!current || !sameBinding(use, siteBinding(current))) return { error: ACCESS_CHANGED };
-    const active = activeRun(core.sql);
-    if (active?.id !== expected || active.status !== "running") return { error: "The run has ended." };
-    recordUse(core.sql, expected, use);
+  const renewed = await renew(core, deps, task, login);
+  if (renewed) {
+    const again = await install(core, task, renewed);
+    if (again.code === 0) return again.out;
+    if (again.code !== SIGNED_OUT) throw new Error(again.out || "The session could not be put in the browser.");
+    const provider = googleAppPath(site) ? "Google" : site;
+    throw new RestoreError("challenge", `The Mac renewed the saved session for ${site}, but ${provider} still requires verification on the helper's computer.`);
   }
-  return { code: done.code, out: firstLine(done.code === 0 ? done.out : done.err || done.out) };
+  throw new RestoreError("renewal", `The owner's Mac could not renew the saved session for ${site}. Try again when Opal is running on the Mac.`);
 }
 
-/** Asks the Mac to renew a site's session from its own Chrome, and waits for it. */
-async function renew(core: Core, deps: LoginDeps, run: string, site: string, version: string): Promise<string | false> {
+async function install(core: Core, task: Task, login: LoginShown) {
+  return core.machine.withDisk(async () => {
+    const { site, at } = login;
+    checkAccount(core, task, login);
+    const conflicts = openedLogins(core.sql).filter(other => overlap(login, other));
+    if (conflicts.length) {
+      await clearSessions(core, conflicts);
+      checkAccount(core, task, login);
+    }
+    const opened = await core.hub().loginOpen(site, { helper: core.id, run: task.id, version: at });
+    if ("error" in opened) throw new Error(opened.error);
+    checkAccount(core, task, opened.login);
+    const use = siteBinding(login);
+    if (opened.login.at !== at || !sameBinding(use, siteBinding(opened.login))) throw new Error(ACCESS_CHANGED);
+    rememberLogin(core.sql, { site, domains: opened.login.domains, origins: opened.session.origins.map((o: { origin: string }) => o.origin) });
+    const stdin = JSON.stringify({ site, path: googleAppPath(site), session: opened.session });
+    const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "open"], { stdin });
+    if (done.code === 0) {
+      const current = await core.hub().login(site);
+      if (!current || !sameBinding(use, siteBinding(current))) throw new Error(ACCESS_CHANGED);
+      checkAccount(core, task, current);
+      recordUse(core.sql, task.id, use);
+      core.log("command", `Opened ${site} with the saved sign-in`, task.id);
+    }
+    return { code: done.code, out: firstLine(done.code === 0 ? done.out : done.err || done.out) };
+  });
+}
+
+async function renew(core: Core, deps: LoginDeps, task: Task, login: LoginShown): Promise<LoginShown | null> {
   const hub = core.hub();
-  const before = (await hub.login(site))?.at;
-  if (!before || before !== version || !(await hub.listening()) || activeRun(core.sql)?.id !== run) return false;
+  const { site } = login;
+  const before = await saved(core, task, site);
+  if (!sameBinding(siteBinding(before), siteBinding(login))) throw new Error(ACCESS_CHANGED);
+  if (before.at !== login.at) return before;
+  if (!(await hub.listening())) return null;
+  check(core, task, site);
   await hub.nudge({ type: "login", site });
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   for (let waited = 0; waited < RENEW_WAIT_MS; waited += RENEW_STEP_MS) {
     await wait(RENEW_STEP_MS);
     const current = await hub.login(site);
-    if (!current || activeRun(core.sql)?.id !== run) return false;
-    if (current.at !== before) {
-      if (current.renewedFrom !== before) throw new Error("The saved sign-in changed. Check this account again.");
-      return current.at;
-    }
+    if (!current || !sameBinding(siteBinding(current), siteBinding(login))) throw new Error(ACCESS_CHANGED);
+    checkAccount(core, task, current);
+    if (current.at !== login.at) return current;
   }
-  return false;
+  return null;
 }
 
-/**
- * Takes every session put in during a run out of the machine's browser: cookies and page storage, on their domains.
- * Called when a run ends, and when a run starts after one that was cut short. Kept for next time if it fails.
- */
+/** Called under the machine's disk lock. On failure leave the sessions tracked for cleanup. */
+async function clearSessions(core: Core, open: ReturnType<typeof openedLogins>): Promise<void> {
+  if (!open.length) return;
+  const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "forget"], { stdin: JSON.stringify({ logins: open }) });
+  if (done.code !== 0) throw new Error(`Signing out of ${open.map(o => o.site).join(", ")} failed: ${firstLine(done.err || done.out)}`);
+  clearedLogins(core.sql, open);
+}
+
+/** Clear every session installed since the previous cleanup, retrying after an interrupted run. */
 export async function forgetLogins(core: Core): Promise<void> {
-  core.sql.exec(`DELETE FROM meta WHERE k LIKE 'logins.approved.%'`);
-  core.sql.exec(`DELETE FROM meta WHERE k LIKE 'logins.version.%'`);
   if (!openedLogins(core.sql).length || !core.machine.running) return;
-  await core.machine.withDisk(async () => {
-    const open = openedLogins(core.sql);
-    if (!open.length) return;
-    const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "forget"], { stdin: JSON.stringify({ logins: open }) });
-    if (done.code !== 0) throw new Error(`Signing out of ${open.map(o => o.site).join(", ")} failed: ${firstLine(done.err || done.out)}`);
-    clearedLogins(core.sql);
-  });
+  await core.machine.withDisk(() => clearSessions(core, openedLogins(core.sql)));
 }

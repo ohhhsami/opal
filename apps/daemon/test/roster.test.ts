@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Definition, Hatchling } from "@egg/schema";
 import { delegateReminder } from "../src/runs/brief.ts";
+import { charterBrief } from "../src/runs/charter-brief.ts";
 import { eggTools } from "../src/runs/tools.ts";
 import { letGo } from "../src/hatchlings/profile.ts";
 import { findHelpers, helpersTool, INLINE_ROSTER, othersOf, roster } from "../src/hatchlings/roster.ts";
@@ -14,6 +15,17 @@ const defOf = (list: Hatchling[]) => ({ hatchlings: Object.fromEntries([opal, ..
 const nameOf = (id: string) => id.slice(2);
 
 describe("who is here", () => {
+  it("reports shared app reads independently from website scope and changes", () => {
+    const mail: Hatchling = { ...helper("h_mail", "Mail", "Read messages"), runs: "cloud+local",
+      charter: { access: "Ask for app access.", levels: { "apps.read": "ask", signin: "ask" } } };
+    const list = (h: Hatchling) => roster(defOf([h]), [h], nameOf);
+    expect(list(mail)).toContain("apps.read do, apps.change ask, saved sites any");
+    expect(charterBrief(mail, "")).toContain("read connected apps and use saved website sign-ins within their scope without asking again");
+    expect(list({ ...mail, scope: { ...mail.scope, internet: false } })).toContain("saved sites none");
+    expect(list({ ...mail, charter: { levels: { signin: "never" } } })).toContain("apps.read do, apps.change ask, saved sites none");
+    expect(list({ ...mail, charter: { levels: { "apps.read": "never" } } })).toContain("apps.read never, apps.change ask, saved sites none");
+  });
+
   it("lists each helper with its job up to the limit", () => {
     const def = defOf([helper("h_wren", "Wren", "Research coffee roasters"), helper("h_bean", "Bean", "Keep the coffee shop", "keeper", "m_coffee")]);
     const text = roster(def, othersOf(def, opal), nameOf);

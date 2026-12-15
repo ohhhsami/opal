@@ -93,7 +93,7 @@ Before you act, think for a moment, from the map and your notes, not by opening 
 - Help that should keep happening: a routine on the helper it fits; grow it when it needs more reach. One helper per job: never two that do the same.
 - Offer with the offer tool whenever something is worth offering.
 - What the user tells you about themselves (a date, a place, a measure) goes to the helper whose module keeps it, in its task, so it is saved.
-- Delegate all app work, including reads. Check the named app with offer_setup. When it reports a saved website login, delegate to a cloud helper with that host and site_open.
+- Delegate all app work, including reads. Check the named app with offer_setup. When the website is connected, delegate the actual task to a cloud helper that can reach the site. Its browser inherits that sign-in.
 - Changes in those apps, other connected app actions, or paying for something: a helper with its own computer (runs cloud+local) does it, with the apps the user signed in to and their wallet. Delegate it, or call the bus for one. Only the wallet's cards pay: never offer a card, account or wallet a site has saved.
 A turn that hands nothing over, offers nothing and leaves a gap you can see is a failed turn.
 
@@ -170,7 +170,7 @@ function webNote(h: Hatchling, cloud: boolean): string {
 export function delegateReminder(h: Hatchling, definition: Definition, enabled: boolean | undefined, nameOf: (id: string) => string): string {
   if (h.kind !== "first" || !enabled) return "";
   const helpers = othersOf(definition, h);
-  return `Check current app access with offer_setup (kind app, resume=true for requested work), including after a new sign-in. A saved website login counts as connected. Delegate all app work, including reads. For browser work delegate site_open to a cloud helper. Ask for a new sign-in only after a confirmed sign-out. Use personal_agenda for workspace schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here now: ${roster(definition, helpers, nameOf)}. Helpers join, leave, merge and change jobs: use only these, not ones from earlier turns. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
+  return `Check current app access with offer_setup (kind app, resume=true for requested work), including after a new sign-in. A saved website login counts as connected. Delegate all app work, including reads. Delegate the requested work to a cloud helper. It inherits connected reads and saved website sessions without approval. Ask for a new sign-in only after a confirmed sign-out and failed renewal. Use personal_agenda for workspace schedules or personal_view for the matching built-in destination and relevant records. Hand changes over; you cannot change the app or its data yourself. ${helpers.length ? `Helpers here now: ${roster(definition, helpers, nameOf)}. Helpers join, leave, merge and change jobs: use only these, not ones from earlier turns. Give this turn's work to the one whose job it is with delegate` : "No helpers are here yet"}; when none fits, call the bus for one with the task. Do not note it for later instead.`;
 }
 
 /** What a run beside another is told: it has a clear head, so it is told of the other work. The thread gives it the conversation. */

@@ -8,6 +8,16 @@ export const PERSONAL_WEBSITES = [
   { app: "amazon", name: "Amazon", site: "amazon.com", aliases: ["shopping", "ecommerce", "e-commerce"] },
 ] as const;
 
+/** Exact Google services only. Opening the same account slot on the Mac and in
+ * the helper's browser avoids a chooser picking a different account (E9). */
+export function googleAppPath(site: string): string | undefined {
+  switch (site) {
+    case "mail.google.com": return "/mail/u/0/";
+    case "drive.google.com": return "/drive/u/0/my-drive";
+    case "calendar.google.com": return "/calendar/u/0/r";
+  }
+}
+
 /** Match an app name, provider slug or website without confusing a search substring with a connection. */
 export function personalWebsite(name: string) {
   const key = name.toLowerCase().replace(/[\s_-]/gu, "");

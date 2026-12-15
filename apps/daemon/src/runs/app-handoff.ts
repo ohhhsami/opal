@@ -1,6 +1,6 @@
 // The owner has a connection. A helper also needs a way to use it (E1, E7, E9).
 // Keep that decision separate from the owner's approval to actually run the action.
-import { hostMatches, levelOf, type AppBinding, type Hatchling } from "@egg/schema";
+import { charterOf, hostMatches, type AppBinding, type Hatchling } from "@egg/schema";
 import type { AccessEvent } from "./run-log.ts";
 import type { RunContext } from "./tools.ts";
 import { appBindings, appCheck } from "../cloud/app-access.ts";
@@ -80,10 +80,11 @@ export function appProblem(h: Hatchling, work: AppWork, cloud: boolean): string 
   if (!work.bindings?.length) return "Check the requested connection with offer_setup before handing over this work.";
   if (!cloud) return "The helper needs a cloud computer. Check cloud setup. Keep the app connection.";
   if (h.kind === "first" || h.runs !== "cloud+local") return "Choose a helper with runs cloud+local for this app task.";
-  if (work.appChange && levelOf(h, "apps.change") === "never") return "This helper cannot change apps.";
+  const { levels } = charterOf(h);
+  if (work.appChange && levels["apps.change"] === "never") return "This helper cannot change apps.";
   const sites = work.bindings.filter(b => b.kind === "site");
-  if ((!work.appChange || sites.length) && levelOf(h, "apps.read") === "never") return "This helper cannot read apps.";
-  if (sites.length && levelOf(h, "signin") === "never") return "This helper cannot use saved website sign-ins.";
+  if ((!work.appChange || sites.length) && levels["apps.read"] === "never") return "This helper cannot read apps.";
+  if (sites.length && levels.signin === "never") return "This helper cannot use saved website sign-ins.";
   const internet = h.scope.internet;
   for (const site of sites) {
     if (internet !== true && !(internet && internet.some(p => hostMatches(p, site.id))))
@@ -110,5 +111,5 @@ export async function appContext(s: Services, run: RunContext, request: string, 
   const sites = run.bindings.filter(b => b.kind === "site").map(b => b.id);
   const route = eligible.length ? "Delegate to a suitable eligible helper from " + eligible.map(h => h.id).join(", ") + "."
     : "Use bus with the original task and a cloud+local helper eligible for this work.";
-  return [facts, route, sites.length ? "The helper needs website sign-in and internet scope for " + sites.join(", ") + "." : ""].join("\n");
+  return [facts, route, sites.length ? "Use the saved sign-in with internet scope for " + sites.join(", ") + "." : ""].join("\n");
 }

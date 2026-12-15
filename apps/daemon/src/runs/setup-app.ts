@@ -28,7 +28,7 @@ export async function siteSetup(s: Services, name: string, inventory?: Inventory
   const login = view.logins.find(l => l.site === site);
   if (login) {
     const label = siteLabel(site) ?? site;
-    return ready(`${label} is already connected through a saved website sign-in. A saved session alone does not verify a read. Use site_open for ${site} on a helper's cloud computer. Verify the result there before reporting it.`, siteBinding(login));
+    return ready(`${label} is already connected through a saved website sign-in. A saved session alone does not verify a read. The helper’s browser opens ${site} automatically. Delegate the task without asking for access. Verify the result before reporting it.`, siteBinding(login));
   }
   if (view.open === site) return `Sign-in for ${site} is in progress. Wait for the save to finish before checking again.`;
   return appGuide(`Sign in to ${site}?`, site, step);

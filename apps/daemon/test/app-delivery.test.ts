@@ -1,4 +1,4 @@
-import { type AppBinding, type AppInventory, type Hatchling } from "@egg/schema";
+import { type AppBinding, type AppInventory, type Hatchling, type SiteProblem } from "@egg/schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { appStatus, appsChanged } from "../src/cloud/app-access.ts";
 import { loadSettings } from "../src/config.ts";
@@ -18,7 +18,7 @@ const key: AppBinding = { kind: "direct", id: "github", at: "A" };
 const answer = "Private result from account A.";
 
 async function world(binding = mail) {
-  const state = { version: "A", offline: false, capable: true, used: [binding], answer, items: [] as object[] };
+  const state = { version: "A", offline: false, capable: true, siteProblem: undefined as SiteProblem | undefined, used: [binding], answer, items: [] as object[] };
   const inventory = (): AppInventory => ({
     connections: state.version ? [{ slug: "github", name: "GitHub", state: "on", how: "key", at: state.version }] : [],
     logins: state.version ? [{ site: mail.id, domains: ["google.com"], binding: state.version, at: "renewed" }] : [],
@@ -35,7 +35,7 @@ async function world(binding = mail) {
       launches.push(JSON.parse(String(init?.body)));
       return Response.json({ run: "run_c" + launches.length });
     }
-    if (path.includes("/runs/")) return Response.json({ id: path.split("/").pop(), status: "done", outcome: "done", answer: state.answer, appUses: state.used });
+    if (path.includes("/runs/")) return Response.json({ id: path.split("/").pop(), status: "done", outcome: state.siteProblem ? "error: sign-in" : "done", siteProblem: state.siteProblem, answer: state.answer, appUses: state.used });
     if (path.endsWith("/inbox")) return Response.json({ items: state.items, cursor: 0 });
     if (path.endsWith("/digest") || path.endsWith("/ack")) return Response.json({ ok: true });
     throw new Error("Unexpected request: " + path);
@@ -72,6 +72,21 @@ it.each([mail, key])("pins the actual $kind route even on a direct handoff, rech
   state.version = "B";
   expect(await send([binding])).not.toContain(answer);
   expect(launches).toHaveLength(1);
+});
+
+it.each([
+  ["challenge", "still requires verification on the helper’s computer"],
+  ["renewal", "couldn’t refresh Gmail from your Mac"],
+  ["unverified", "couldn’t verify the saved Gmail session"],
+] as const)("explains a %s failure without delivering an unverified answer", async (reason, expected) => {
+  const { s, state, status, send, delivered } = await world();
+  await send([mail]);
+  state.siteProblem = { site: mail.id, reason };
+  state.used = [];
+  await s.errands.check();
+  expect(status()).toBe("open");
+  expect(delivered()).toContain(expected);
+  expect(delivered()).not.toContain(answer);
 });
 
 it.each(["removed", "replaced", "late switch", "dropped", "unverified", "failed read", "different route"])("keeps results out of the chat and cache when %s", async mode => {

@@ -1,16 +1,14 @@
-// Logins (plan/47-logins.md): a session is kept sealed for its site's domains only, every login waits for the owner's
-// Once, the session reaches the machine on its input only, a session that ran out is renewed from the Mac, and every
-// site is taken out of the browser when the run ends.
+// Saved sign-ins are available on every eligible task. Session data reaches the machine only on stdin (E7, E9).
 import { describe, expect, it } from "vitest";
-import { approvalLabel, loginAction, domainOf, sessionFor, siteOf, type Approval, type LoginSession } from "@egg/schema";
+import { approvalLabel, loginAction, domainOf, sessionFor, siteBinding, siteOf, type LoginSession } from "@egg/schema";
 import type { Core } from "../src/core.ts";
-import { forgetLogins, loginCall } from "../src/inside-login.ts";
+import { forgetLogins, loginCall, openBoundSites } from "../src/inside-login.ts";
 import { Logins } from "../src/logins/logins.ts";
 import { brief } from "../src/run/brief.ts";
 import { appUses, helperApps } from "../src/run/app-access.ts";
 import { decide, requestApproval } from "../src/store/approvals.ts";
 import { getMeta } from "../src/store/sql.ts";
-import { startRun } from "../src/store/runs.ts";
+import { setRun, startRun } from "../src/store/runs.ts";
 import { memoryDb, pip } from "./db.ts";
 
 const NOW = new Date("2026-12-06T10:00:00Z");
@@ -135,7 +133,7 @@ describe("the store", () => {
   });
 });
 
-describe("the card a login raises", () => {
+describe("a manual or legacy sign-in card", () => {
   it("is answered Once or Deny only, and never by a rule", () => {
     const sql = memoryDb();
     const card = requestApproval(sql, { run: "run_1", action: "Sign in to shop.example", detail: "", scheduled: false }, NOW);
@@ -155,8 +153,15 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
   const nudges: unknown[] = [];
   const hub = {
     login: (site: string) => l.current(site), loginOpen: (site: string, user: Parameters<Logins["open"]>[1]) => l.open(site, user), listening: () => mac.listening,
-    nudge: async (n: { site: string }) => { nudges.push(n); if (mac.renews) { later(); await l.put(n.site, { domains: ["shop.example"], session: SESSION, renewing: l.find(n.site)!.at }); } },
+    nudge: async (n: { site: string }) => {
+      nudges.push(n);
+      if (!mac.renews) return;
+      later();
+      const current = l.find(n.site)!;
+      await l.put(n.site, { domains: current.domains, session: SESSION, renewing: current.at });
+    },
   };
+  let failCleanup = false;
   const machine: { command: string[]; stdin?: string }[] = [];
   const core = {
     id: "h_shop", identity: () => ({ hatchling: { ...pip, scope: { ...pip.scope, internet: true } } }), sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined,
@@ -165,36 +170,57 @@ async function signingIn(programs: number[] = [0], mac: { listening: boolean; re
       withDisk: <T>(work: () => Promise<T>) => work(),
       run: async (command: string[], o: { stdin?: string }) => {
         machine.push({ command, stdin: o.stdin });
-        if (command.includes("forget")) return { code: 0, out: "Signed out", err: "" };
+        if (command.includes("forget")) return failCleanup ? { code: 1, out: "", err: "Browser busy" } : { code: 0, out: "Signed out", err: "" };
         const code = programs.shift() ?? 0;
-        return code === 0 ? { code, out: "Signed in to shop.example with 2 cookies.", err: "" } : { code, out: "", err: "Signed out" };
+        return code === 0 ? { code, out: "Opened", err: "" } : { code, out: "", err: code === 3 ? "Signed out" : "Browser busy" };
       },
     },
   } as unknown as Core;
-  const cards: Approval[] = [];
-  const ask = (action: string, detail: string) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, NOW); cards.push(c); return c; };
-  const call = (body: Record<string, unknown>) => loginCall(core, { ask, wait: async () => undefined }, body);
-  return { sql, core, cards, machine, nudges, call, l, later, stopped };
+  const call = (body: Record<string, unknown>) => loginCall(core, { wait: async () => undefined }, body);
+  const bind = (...sites: string[]) => {
+    const appBindings = sites.map(site => siteBinding(l.find(site)!));
+    sql.exec("INSERT INTO work_queue(id,run,trigger,payload) VALUES('one','run_1','conversation',?)", JSON.stringify({ appBindings }));
+    return appBindings;
+  };
+  const google = (site: string, value = site) => l.put(site, { domains: ["google.com"], session: {
+    cookies: [{ ...cookie("SID", ".google.com"), value }], origins: [],
+  } });
+  return { sql, core, machine, nudges, call, l, stopped, bind, google, failCleanup: () => { failCleanup = true; } };
 }
 
-describe("signing in from a run", () => {
-  it("asks naming the site, then hands the session to the machine on its input only, once per yes", async () => {
+describe("opening a saved sign-in", () => {
+  const site = "shop.example", gmail = "mail.google.com", calendar = "calendar.google.com";
+
+  it("opens without a card, keeps credentials off commands and counts each site once", async () => {
     const s = await signingIn();
-    expect(await s.call({ site: "nowhere.example" })).toEqual({ ok: false, error: "No login for nowhere.example. The owner signs in on it in Settings, Apps." });
-    expect(await s.call({ site: "https://www.shop.example" })).toMatchObject({ ok: false, ask: { action: "Sign in to shop.example", detail: "Saved 2026-12-06", onceOnly: true } });
-    const id = s.cards[0]!.id;
-    expect(await s.call({ site: "shop.example", approval: id })).toMatchObject({ ask: { status: "waiting" } });
-    expect(s.machine).toHaveLength(0);
-    decide(s.sql, id, "once", NOW);
-    expect(await s.call({ site: "shop.example", approval: id })).toEqual({ ok: true, opened: "Signed in to shop.example with 2 cookies." });
+    expect(await s.call({ site: "nowhere.example" })).toMatchObject({ ok: false, error: expect.stringContaining("No login") });
+    expect(await s.call({ site: "https://www.shop.example" })).toEqual({ ok: true, opened: "Opened" });
     expect(s.machine[0]!.command.join(" ")).not.toContain("v-sid");
-    expect(JSON.parse(s.machine[0]!.stdin!)).toMatchObject({ site: "shop.example", session: { cookies: [{ name: "sid" }, { name: "cart" }] } });
-    expect(await s.call({ site: "shop.example", approval: id })).toEqual({ ok: false, error: "That login was used already. Ask again for another." });
+    expect(JSON.parse(s.machine[0]!.stdin!)).toMatchObject({ site, session: { cookies: [{ name: "sid" }, { name: "cart" }] } });
+    expect(await s.call({ site })).toMatchObject({ ok: true });
+    expect(s.sql.exec("SELECT id FROM approvals")).toEqual([]);
+    expect(appUses(s.sql, "run_1")).toEqual([siteBinding(s.l.find(site)!)]);
+  });
+
+  it("clears the browser and reopens for another helper, conversation and day", async () => {
+    const s = await signingIn();
+    expect(await s.call({ site })).toMatchObject({ ok: true });
+    await forgetLogins(s.core);
+    const forget = s.machine.at(-1)!;
+    expect(forget.command).toContain("forget");
+    expect(JSON.parse(forget.stdin!)).toEqual({ logins: [{ site, domains: [site], origins: ["https://www.shop.example"] }] });
+    expect(getMeta(s.sql, "logins.open")).toEqual([]);
+    setRun(s.sql, "run_1", { status: "done" });
+    startRun(s.sql, { id: "run_2", trigger: "conversation", task: "Order boxes", scope: "thread_2", base_commit: null }, new Date(NOW.getTime() + 86400000));
+    setRun(s.sql, "run_2", { status: "running" });
+    s.core.id = "h_second";
+    expect(await s.call({ site })).toMatchObject({ ok: true });
+    expect(appUses(s.sql, "run_2")).toEqual([siteBinding(s.l.find(site)!)]);
+    expect(s.sql.exec("SELECT id FROM approvals")).toEqual([]);
   });
 
   it("revokes the saved session and stops only the latest run that received it", async () => {
     const { l, stopped } = await signingIn();
-    const site = "shop.example";
     await l.open(site, { helper: "h_shop", run: "old" });
     await l.open(site, { helper: "h_shop", run: "new" });
     await l.revoke(site);
@@ -202,176 +228,121 @@ describe("signing in from a run", () => {
     expect(await l.open(site)).toMatchObject({ error: expect.stringContaining("No login") });
   });
 
-  it("requires new approval if the saved account changes before opening", async () => {
+  it("rejects stale retries of old prompts, including denied requests", async () => {
     const s = await signingIn();
-    const site = "shop.example";
-    await s.call({ site });
-    const id = s.cards[0]!.id;
-    decide(s.sql, id, "once", NOW);
-    await s.l.revoke(site);
-    s.later();
-    await s.l.put(site, { domains: [site], session: SESSION });
-    expect(await s.call({ site, approval: id })).toMatchObject({ ok: false, error: expect.stringContaining("changed") });
-    expect(await s.call({ site, renew: true })).toMatchObject({ ok: false });
-    expect(s.machine).toHaveLength(0);
-    expect(await s.call({ site })).toMatchObject({ ask: { status: "waiting" } });
-  });
-
-  it("refuses a deny, and a yes raised for another site", async () => {
-    const s = await signingIn();
-    await s.call({ site: "shop.example" });
-    decide(s.sql, s.cards[0]!.id, "deny", NOW, "Not today");
-    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toEqual({ ok: false, error: "denied\nThe owner added: Not today" });
-    expect(await s.call({ site: "other.example", approval: s.cards[0]!.id })).toEqual({ ok: false, error: "That approval is not a login of this run" });
+    const card = requestApproval(s.sql, { run: "run_1", action: loginAction(site), detail: "", scheduled: false }, NOW);
+    expect(await s.call({ site, approval: card.id })).toMatchObject({ ok: false });
+    decide(s.sql, card.id, "deny", NOW, "Not today");
+    expect(await s.call({ site, approval: card.id })).toEqual({ ok: false, error: "denied\nThe owner added: Not today" });
     expect(s.machine).toHaveLength(0);
   });
 
-  it("renews a session that ran out from the owner's Mac, without a second card", async () => {
-    const s = await signingIn([3, 0]);
-    const appBindings = [{ kind: "site", id: "shop.example", at: NOW.toISOString() }];
-    s.sql.exec("INSERT INTO work_queue(id,run,trigger,payload) VALUES('one','run_1','conversation',?)", JSON.stringify({ appBindings }));
-    await s.call({ site: "shop.example" });
-    expect(appUses(s.sql, "run_1")).toEqual([]);
-    decide(s.sql, s.cards[0]!.id, "once", NOW);
-    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toMatchObject({ ok: true });
-    expect(s.nudges).toEqual([{ type: "login", site: "shop.example" }]);
-    expect(s.machine).toHaveLength(2);
-    expect(await s.call({ site: "shop.example", renew: true })).toMatchObject({ ok: true });
-    expect(appUses(s.sql, "run_1")).toEqual(appBindings);
-    expect(s.l.find("shop.example")!.at).not.toBe(NOW.toISOString());
-    expect(s.cards).toHaveLength(1);
-  });
-
-  it("checks the helper's hosts and exact requested account before asking", async () => {
-    const s = await signingIn();
-    const site = "shop.example";
-    const restricted = { ...s.core, identity: () => ({ ...s.core.identity(), hatchling: pip }) };
-    const ask = () => { throw Error("unexpected card"); };
-    expect(await loginCall(restricted, { ask }, { site })).toMatchObject({ error: expect.stringContaining("access") });
-    const appBindings = [{ kind: "site", id: site, at: "older" }];
-    s.sql.exec("INSERT INTO work_queue(id,run,trigger,payload) VALUES('one','run_1','conversation',?)", JSON.stringify({ appBindings }));
-    expect(await s.call({ site })).toMatchObject({ error: expect.stringContaining("changed") });
-    expect(await s.call({ site: "mail.google.com" })).toMatchObject({ error: expect.stringContaining("access") });
-    expect(s.cards).toEqual([]);
-    expect(appUses(s.sql, "run_1")).toEqual([]);
-  });
-
-  it("never treats a newly saved Gmail account as a renewal of an earlier sign-in", async () => {
-    const s = await signingIn([3, 0], { listening: true, renews: false });
-    const site = "mail.google.com";
-    const save = (value: string) => s.l.put(site, { domains: ["google.com"], session: {
-      cookies: [{ ...cookie("SID", ".google.com"), value }], origins: [],
-    } });
-    await save("first");
-    const first = s.l.find(site)!.at;
-    await s.call({ site });
-    const id = s.cards[0]!.id;
-    decide(s.sql, id, "once", NOW);
-    const result = await loginCall(s.core, { ask: () => { throw Error("unexpected card"); }, wait: async () => {
+  it("requires the same account on an unbound run after use as on a bound one before use", async () => {
+    for (const bound of [true, false]) {
+      const s = await signingIn();
+      if (bound) s.bind(site);
+      else expect(await s.call({ site })).toMatchObject({ ok: true });
       await s.l.revoke(site);
-      expect(s.l.find(site)).toBeNull();
-      await save("second");
-    } }, { site, approval: id });
+      expect(await s.call({ site })).toMatchObject({ ok: false });
+      await s.l.put(site, { domains: [site], session: SESSION });
+      for (const renew of [true, false]) expect(await s.call({ site, renew })).toMatchObject({ ok: false, error: expect.stringContaining("changed") });
+      expect(s.machine).toHaveLength(bound ? 0 : 1);
+      expect(s.nudges).toEqual([]);
+    }
+  });
+
+  it("honors host access, Never and the task's selected routes", async () => {
+    const s = await signingIn();
+    const identity = s.core.identity();
+    for (const hatchling of [pip, ...["apps.read", "signin"].map(row => ({ ...identity.hatchling, charter: { levels: { [row]: "never" as const } } }))]) {
+      const restricted = { ...s.core, identity: () => ({ ...identity, hatchling }) };
+      expect(await loginCall(restricted, {}, { site })).toMatchObject({ error: expect.stringContaining("access") });
+    }
+    await s.google(gmail);
+    s.bind(site);
+    expect(await s.call({ site: gmail })).toMatchObject({ error: expect.stringContaining("access") });
+    expect(s.machine).toHaveLength(0);
+    expect(appUses(s.sql, "run_1")).toEqual([]);
+  });
+
+  it("renews automatically or on request without changing the selected account", async () => {
+    const s = await signingIn([3, 0]);
+    const bindings = s.bind(site);
+    expect(await s.call({ site })).toMatchObject({ ok: true });
+    expect(s.nudges).toEqual([{ type: "login", site }]);
+    expect(s.machine).toHaveLength(2);
+    expect(await s.call({ site, renew: true })).toMatchObject({ ok: true });
+    expect(appUses(s.sql, "run_1")).toEqual(bindings);
+    expect(s.l.find(site)!.at).not.toBe(NOW.toISOString());
+    expect(s.sql.exec("SELECT id FROM approvals")).toEqual([]);
+    const first = await signingIn();
+    expect(await first.call({ site, renew: true })).toMatchObject({ ok: true });
+    expect(first.nudges).toEqual([{ type: "login", site }]);
+  });
+
+  it("never treats a manually replaced Gmail account as a renewal", async () => {
+    const s = await signingIn([3, 0], { listening: true, renews: false });
+    await s.google(gmail, "first");
+    s.bind(gmail);
+    const result = await loginCall(s.core, { wait: async () => {
+      await s.l.revoke(gmail);
+      await s.google(gmail, "second");
+    } }, { site: gmail });
     expect(result).toMatchObject({ ok: false, error: expect.stringContaining("changed") });
-    expect(s.l.find(site)!.at).not.toBe(first);
+    expect(await s.call({ site: gmail })).toMatchObject({ ok: false });
     expect(s.machine).toHaveLength(1);
     expect(s.machine[0]!.stdin).toContain("first");
-    expect(await s.call({ site })).toMatchObject({ ask: { status: "waiting" } });
-    const next = s.cards[1]!.id;
-    decide(s.sql, next, "once", NOW);
-    expect(await s.call({ site, approval: next })).toMatchObject({ ok: true });
-    expect(s.machine[1]!.stdin).toContain("second");
-    expect(s.machine[1]!.stdin).not.toContain("first");
-  });
-
-  it("asks the owner when the Mac is away, and renewing needs a login first", async () => {
-    const s = await signingIn([3], { listening: false, renews: false });
-    expect(await s.call({ site: "shop.example", renew: true })).toEqual({ ok: false, error: "Run egg-login shop.example first." });
-    await s.call({ site: "shop.example" });
-    decide(s.sql, s.cards[0]!.id, "once", NOW);
-    expect(await s.call({ site: "shop.example", approval: s.cards[0]!.id })).toMatchObject({ ok: false, error: expect.stringContaining("Ask the owner with egg-approve") });
-    expect(s.nudges).toHaveLength(0);
+    expect(JSON.parse(s.machine[0]!.stdin!).path).toBe("/mail/u/0/");
     expect(appUses(s.sql, "run_1")).toEqual([]);
   });
 
-  it("takes every site out of the browser when the run ends, and the next run asks again", async () => {
+  it("distinguishes unavailable renewal, browser failure and Google verification", async () => {
+    for (const listening of [true, false]) {
+      const s = await signingIn([3], { listening, renews: false });
+      expect(await s.call({ site })).toMatchObject({ ok: false, error: expect.stringMatching(/Mac could not renew(?!.*Sign in again)/) });
+      expect(s.nudges).toHaveLength(listening ? 1 : 0);
+      expect(appUses(s.sql, "run_1")).toEqual([]);
+    }
+    for (const [code, message] of [[1, "Browser busy"], [3, "Google still requires verification"]] as const) {
+      const s = await signingIn([3, code]);
+      await s.google(gmail);
+      expect(await s.call({ site: gmail })).toMatchObject({ ok: false, error: expect.stringContaining(message) });
+      expect(s.nudges).toHaveLength(1);
+      expect(appUses(s.sql, "run_1")).toEqual([]);
+    }
+  });
+
+  it("preopens only selected sites during startup, one per cookie domain, then switches on explicit open", async () => {
     const s = await signingIn();
-    await s.call({ site: "shop.example" });
-    decide(s.sql, s.cards[0]!.id, "once", NOW);
-    await s.call({ site: "shop.example", approval: s.cards[0]!.id });
+    await s.google(gmail);
+    await s.google(calendar);
+    await s.google("drive.google.com");
+    const [mail, cal, shop] = s.bind(gmail, calendar, site);
+    await expect(openBoundSites(s.core, "run_1")).rejects.toThrow("ended");
+    setRun(s.sql, "run_1", { status: "starting" });
+    expect(await s.call({ site })).toMatchObject({ ok: false });
+    await openBoundSites(s.core, "run_1");
+    expect(s.machine.map(m => JSON.parse(m.stdin!).site)).toEqual([gmail, site]);
+    expect(appUses(s.sql, "run_1")).toEqual([mail, shop]);
+    setRun(s.sql, "run_1", { status: "running" });
+    expect(await s.call({ site: calendar })).toMatchObject({ ok: true });
+    expect(s.machine.map(m => m.command.at(-1))).toEqual(["open", "open", "forget", "open"]);
+    expect(JSON.parse(s.machine[2]!.stdin!)).toMatchObject({ logins: [{ site: gmail }] });
+    expect(JSON.parse(s.machine[3]!.stdin!)).toMatchObject({ site: calendar, path: "/calendar/u/0/r" });
+    expect(appUses(s.sql, "run_1")).toEqual([mail, shop, cal]);
     await forgetLogins(s.core);
-    const forget = s.machine.at(-1)!;
-    expect(forget.command).toContain("forget");
-    expect(JSON.parse(forget.stdin!)).toEqual({ logins: [{ site: "shop.example", domains: ["shop.example"], origins: ["https://www.shop.example"] }] });
-    expect(getMeta(s.sql, "logins.open")).toEqual([]);
-    expect(await s.call({ site: "shop.example", renew: true })).toEqual({ ok: false, error: "Run egg-login shop.example first." });
-  });
-});
-
-describe("a yes covers the conversation it was given in", () => {
-  /** Ends the run that is going and starts the next, asked in `scope`, at `at`. Cards are raised by the run going. */
-  const next = (s: Awaited<ReturnType<typeof signingIn>>, id: string, scope: string | null, at: Date) => {
-    s.sql.exec(`UPDATE runs SET status = 'done' WHERE status != 'done'`);
-    startRun(s.sql, { id, trigger: "conversation", task: "Order boxes", base_commit: null, scope }, at);
-    s.sql.exec(`UPDATE runs SET status = 'running' WHERE id = ?`, id);
-    const cards: Approval[] = [];
-    const ask = (action: string, detail: string) => { const c = requestApproval(s.sql, { run: id, action, detail, scheduled: false }, at); cards.push(c); return c; };
-    return { cards, call: (body: Record<string, unknown>) => loginCall(s.core, { ask, wait: async () => undefined, now: () => at }, body) };
-  };
-  const later = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
-
-  it("opens the site in the next run of the same conversation without a second card, and says so on the card", async () => {
-    const s = await signingIn();
-    const first = next(s, "run_a", "thread_1", NOW);
-    expect(await first.call({ site: "shop.example" })).toMatchObject({ ask: { detail: "Saved 2026-12-06. Covers this conversation for 2 hours" } });
-    decide(s.sql, first.cards[0]!.id, "once", NOW);
-    expect(await first.call({ site: "shop.example", approval: first.cards[0]!.id })).toMatchObject({ ok: true });
-    await forgetLogins(s.core);
-
-    const second = next(s, "run_b", "thread_1", later(30));
-    expect(await second.call({ site: "shop.example" })).toEqual({ ok: true, opened: "Signed in to shop.example with 2 cookies." });
-    expect(second.cards).toHaveLength(0);
-    // The session is put in again, on its input only, and a signed-out page may be renewed in this run too.
-    expect(JSON.parse(s.machine.at(-1)!.stdin!)).toMatchObject({ site: "shop.example" });
-    expect(await second.call({ site: "shop.example", renew: true })).toMatchObject({ ok: true });
+    expect(JSON.parse(s.machine.at(-1)!.stdin!)).toMatchObject({ logins: [{ site }, { site: calendar }] });
   });
 
-  it("asks again in another conversation, for another site, after two hours, and in work nobody asked in a conversation", async () => {
+  it("never sends a second account when clearing the overlapping session fails", async () => {
     const s = await signingIn();
-    const first = next(s, "run_a", "thread_1", NOW);
-    await first.call({ site: "shop.example" });
-    decide(s.sql, first.cards[0]!.id, "once", NOW);
-    await first.call({ site: "shop.example", approval: first.cards[0]!.id });
-
-    expect(await next(s, "run_b", "thread_2", later(5)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
-    expect(await next(s, "run_c", null, later(6)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting", detail: "Saved 2026-12-06" } });
-    expect(await next(s, "run_d", "thread_1", later(121)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
-    expect(await next(s, "run_e", "thread_1", later(7)).call({ site: "bank.example" })).toMatchObject({ ok: false, error: "No login for bank.example. The owner signs in on it in Settings, Apps." });
-  });
-
-  it("cannot reuse a yes for a different account even when the approval and replacement share a timestamp", async () => {
-    const s = await signingIn();
-    const site = "shop.example";
-    const first = next(s, "run_a", "thread_1", later(1));
-    await first.call({ site });
-    decide(s.sql, first.cards[0]!.id, "once", later(1));
-    s.later();
-    await s.l.put(site, { domains: [site], session: SESSION });
-    expect(s.l.find(site)!.at).toEqual(first.cards[0]!.at);
-    expect(await next(s, "run_b", "thread_1", later(2)).call({ site })).toMatchObject({ ask: { status: "waiting" } });
-  });
-
-  it("is not covered by a card left unanswered or a deny, and is by a yes the run that asked never lived to use", async () => {
-    const s = await signingIn();
-    const first = next(s, "run_a", "thread_1", NOW);
-    await first.call({ site: "shop.example" });
-    expect(await next(s, "run_b", "thread_1", later(1)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
-    decide(s.sql, first.cards[0]!.id, "deny", NOW);
-    expect(await next(s, "run_c", "thread_1", later(2)).call({ site: "shop.example" })).toMatchObject({ ask: { status: "waiting" } });
-    const fourth = next(s, "run_d", "thread_1", later(3));
-    await fourth.call({ site: "shop.example" });
-    decide(s.sql, fourth.cards[0]!.id, "once", later(3));
-    expect(await next(s, "run_e", "thread_1", later(4)).call({ site: "shop.example" })).toMatchObject({ ok: true });
+    await s.google(gmail);
+    await s.google(calendar);
+    await s.call({ site: gmail });
+    s.failCleanup();
+    expect(await s.call({ site: calendar })).toMatchObject({ ok: false, error: expect.stringContaining("Browser busy") });
+    expect(s.machine.map(m => m.command.at(-1))).toEqual(["open", "forget"]);
+    expect(getMeta(s.sql, "logins.open")).toMatchObject([{ site: gmail }]);
   });
 });
 
@@ -393,8 +364,8 @@ describe("the brief", () => {
     const text = brief({ ...input, hatchling: free, access: helperApps(free, { connections: [], logins: [login("shop.example"), login("bank.example")] }, "Visit shop.example and bank.example") });
     expect(text).toContain("egg-login <site>");
     expect(text).toContain("Saved sign-ins for this task: shop.example, bank.example");
-    expect(text).toContain("Never type the owner's password");
-    expect(text).toContain("once for a conversation");
+    expect(text).toContain("Never ask for a password or type one");
+    expect(text).toContain("without approval");
   });
 });
 

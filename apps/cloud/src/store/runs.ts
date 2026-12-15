@@ -10,7 +10,7 @@ export type Run = {
   status: RunStatus; outcome: string | null; tokens: number; log_offset: number; attempts: number; ended_at: string | null;
   /** The agent's last words, kept with the run so the local half can read them after another run has started. */
   answer?: string | null;
-  /** The conversation the owner asked this in, as the local half names it. A sign-in yes covers it: plan/47-logins.md. */
+  /** The conversation the owner asked this in, as the local half names it. */
   scope?: string | null;
 };
 

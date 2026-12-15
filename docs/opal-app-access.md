@@ -32,14 +32,16 @@ In the recorded session, Opal and both helpers used Google tools in Codex. Apps 
 
 ## Shared app access (E7–E11, E16)
 
-Apps owns the connections. Opal, voice and every helper use the same [connection facts](../packages/schema/src/app-access.ts). Opal delegates the task, including a simple lookup. A helper waiting for approval or model sign-in leaves the app connected.
+Apps owns the connections. Opal, voice and every helper use the same [connection facts](../packages/schema/src/app-access.ts). Opal delegates the task, including a simple lookup. A helper waiting for approval to make a change or for its own model sign-in leaves the app connected.
 
 **Setup** requires a matching cloud worker for versioned tasks. Update the worker before releasing the Mac app. Older workers can still report connections. Opal holds back work they cannot verify. Website sign-ins already saved in Apps remain available. For automatic renewal, save the sign-in once from the updated Mac. Each site has a separate local Chrome profile. A Mac can renew only a version it saved.
 
 - The [Apps check](../apps/daemon/src/cloud/app-access.ts) reads direct connections and saved websites together. Voice can start while the check runs. The first request waits for the result. A timeout means access is unknown. The newest revision wins when answers arrive out of order.
 - The [handoff](../apps/daemon/src/runs/app-handoff.ts) checks helper permissions and carries the selected connection version through approval and retry. When Opal recognizes a connected read and answers without using any tool, it gets one more chance to delegate before speaking.
 - The [cloud helper](../apps/cloud/src/run/app-access.ts) records which connection it used. The [Mac](../apps/daemon/src/cloud/app-delivery.ts) checks that evidence before accepting a proposal or returning an answer. A removed or replaced connection leaves the request open. An outage delays verification without repeating the task.
-- An opened website proves only that the session opened. Verify the requested content separately. Sites sharing a cookie domain can still share cookies inside one cloud browser session.
+- Connected reads and saved sign-ins are available without another approval, including on helpers whose old settings said Ask. Never and website limits still apply. Changes, payments and takeovers keep separate controls.
+- Before the helper starts, the browser opens the selected website. Other saved sites open on demand with `site_open`. Switching between sessions that share a cookie domain clears the previous session first. Run cleanup removes the sessions before saving the computer. An open tab alone cannot verify a read.
+- Gmail, Drive and Calendar each use the first account in their own Opal browser profile. The Mac checks the exported session on the requested service before saving. The helper checks the service and account path again and tries renewal once if Google asks for sign-in. A provider can still challenge a valid account on a new device.
 
 ```mermaid
 flowchart TD
@@ -55,11 +57,11 @@ flowchart TD
     H -->|Model needed| I[Owner signs in for this helper]
     I --> H
     H -->|Ready| J{Helper has permission?}
-    J -->|Ask| K[Owner decides on the approval card]
-    K -->|Allow| L[Use the connected app or saved website]
-    K -->|Deny| M[Stop]
-    J -->|Blocked| M
-    J -->|Allowed| L
+    J -->|Blocked| M[Stop]
+    J -->|Read| L[Use the connected app or saved website]
+    J -->|Change| K[Check approval for the change]
+    K -->|Allow| L
+    K -->|Deny| M
     L -->|Purchase| N[Require separate wallet approval]
     N -->|Allow| O[Check the receipt]
     N -->|Deny| M
@@ -69,7 +71,7 @@ flowchart TD
 ```
 
 - [Setup](../apps/daemon/src/runs/setup-offer.ts) pauses an explicitly blocked task. [OK](../apps/daemon/src/runs/setup-reply.ts) opens the guide. [Resume](../apps/daemon/src/runs/setup-work.ts) checks the request and workspace account again. The helper’s [pending handoff](../apps/daemon/src/cloud/errands.ts) can continue after model sign-in if it never launched.
-- [Cloud approvals](../apps/cloud/src/inside-apps.ts) apply the helper’s access limits. A one-time change covers the original arguments. [Website access](../apps/cloud/src/inside-login.ts) checks the saved sign-in and approval. Removing a login asks the [cloud](../apps/cloud/src/hub.ts) to stop the run using it. [Wallet](../apps/cloud/src/inside-pay.ts) requires a separate decision. Filling a form cannot confirm an order.
+- [Cloud approvals](../apps/cloud/src/inside-apps.ts) apply the helper’s access limits. A one-time change covers the original arguments. [Website access](../apps/cloud/src/inside-login.ts) checks the task, account version and helper permissions. Removing a login asks the [cloud](../apps/cloud/src/hub.ts) to stop the run using it. [Wallet](../apps/cloud/src/inside-pay.ts) requires a separate decision. Filling a form cannot confirm an order.
 - Opal disables Codex Apps in its model launches, uses strict MCP settings for Claude and declines external MCP permission requests it recognizes from other ACP clients. Custom clients, unrestricted terminals and an already signed-in browser can have independent access. This update does not isolate those environments or revoke a provider’s Google session. Website cookies can span multiple services on one domain.
 - [Voice](../packages/voice/src/session.ts) is instructed to wait for confirmed results. Speech remains model-generated. The canvas keeps earlier results. Saved sign-ins support on-demand browser work. [Heartbeat](../apps/daemon/src/runs/setup-offer.ts) still needs a supported reader and separate permission.
 

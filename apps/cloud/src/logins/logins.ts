@@ -1,5 +1,5 @@
 // Logins, for the Hub (plan/47-logins.md). Each site's session is sealed under a seal name of its own, with the
-// domains it covers beside it. It is opened only for a login the owner said Once to. Never a password.
+// domains it covers beside it. Helpers receive the session via the browser only. Never a password.
 import { LOGINS_MAX, sessionFor, siteBinding, siteOf, type LoginPut, type LoginSession, type LoginShown, type LoginsState } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import type { Sealed } from "../vault-crypto.ts";
@@ -103,13 +103,13 @@ export class Logins {
     }));
   }
 
-  /** The session itself. Only the run's side calls this, after the owner's Once. */
+  /** The session itself. Only the worker calls this for a permitted site and run. */
   async open(site: string, user?: { helper: string; run: string; version?: string }): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> {
     const row = this.#d.sql.exec<Row>(`SELECT * FROM logins WHERE site = ?`, site)[0];
     if (!row) return { error: `No login for ${site}. The owner signs in on it in Settings, Apps.` };
     const text = await this.#d.open(sealName(site), { iv: row.iv, ct: row.ct });
     if (text === null) return { error: `The login for ${site} could not be opened. The owner signs in again in Settings, Apps.` };
-    if (this.find(site)?.at !== row.at || (user?.version && user.version !== row.at)) return { error: "The saved sign-in changed. Ask again for this account." };
+    if (this.find(site)?.at !== row.at || (user?.version && user.version !== row.at)) return { error: "The saved sign-in changed. Check the current account in Apps." };
     if (user) this.#d.sql.exec("INSERT OR REPLACE INTO login_users (site, helper, run) VALUES (?, ?, ?)", site, user.helper, user.run);
     return { login: shown(row), session: JSON.parse(text) as LoginSession };
   }

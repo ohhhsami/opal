@@ -2,7 +2,7 @@
 // once it quits, from Chrome without a window, cut to the site's domains. Cancel keeps nothing. A session is renewed
 // from the same profile without a window.
 import { describe, expect, it, vi } from "vitest";
-import type { LoginSession } from "@egg/schema";
+import { googleAppPath, type LoginSession } from "@egg/schema";
 import type { Chromes, OpenChrome } from "../src/logins/chrome.ts";
 import { MacLogins } from "../src/logins/mac-logins.ts";
 import type { Services } from "../src/services.ts";
@@ -21,6 +21,8 @@ function chrome(urls: string[], password = false) {
   const markers = new Map<string, string>();
   const opened = {
     profiles: [] as string[],
+    checks: [] as { url: string; session: LoginSession }[],
+    destination: urls[0], loaded: true, password, checksClosed: 0,
     launched: [] as { url?: string; headless: boolean }[], quits: 0, closed: 0, fail: null as string | null,
     /** The owner quits Chrome. */
     quit: () => quit(),
@@ -37,8 +39,25 @@ function chrome(urls: string[], password = false) {
         opened.launched.push({ url, headless: true });
         if (opened.fail) throw new Error(opened.fail);
         return {
-          browser: {},
-          context: { pages: () => pages, cookies: async () => [cookie("sid", ".shop.example"), cookie("SID", ".google.com"), cookie("pay", "pay.other.example")], newPage: async () => pages[0] },
+          browser: { newContext: async ({ storageState }: { storageState: LoginSession }) => ({
+            newPage: async () => ({
+              goto: async (url: string) => {
+                opened.checks.push({ url, session: storageState });
+                return { ok: () => opened.loaded };
+              },
+              url: () => opened.destination,
+              waitForURL: async () => undefined, waitForTimeout: async () => undefined,
+              frames: () => [
+                { locator: () => ({ count: async () => 0 }) },
+                { locator: () => ({ count: async () => opened.password ? 1 : 0 }) },
+              ],
+            }),
+            close: async () => { opened.checksClosed++; },
+          }) },
+          context: { pages: () => pages, cookies: async () => [
+            cookie("sid", ".shop.example"), cookie("SID", ".google.com"), cookie("pay", "pay.other.example"),
+            cookie("mail", "mail.google.com"), cookie("drive", "drive.google.com"), cookie("calendar", "calendar.google.com"),
+          ] },
           close: async () => { opened.closed++; },
         } as unknown as OpenChrome;
       },
@@ -144,6 +163,112 @@ describe("signing in on the Mac", () => {
     await m.finish(true);
     expect(puts).toHaveLength(0);
     expect((await m.view()).failed).toBe("Chrome did not start");
+  });
+});
+
+describe("Google app sign-ins", () => {
+  it.each([
+    ["mail.google.com", "/mail/u/0/", "/mail/u/0/#inbox"],
+    ["drive.google.com", "/drive/u/0/my-drive", "/drive/u/0/folders/test"],
+    ["calendar.google.com", "/calendar/u/0/r", "/calendar/u/0/r/week"],
+  ])("checks only the selected %s session before both Save and renewal", async (site, path, final) => {
+    const url = "https://" + site + path;
+    const c = chrome(["https://" + site + final, "https://accounts.google.com/", "https://shop.example/"]);
+    const { m, puts } = mac(c, [site]);
+    await m.begin(site);
+    await m.finish(true);
+    expect((await m.view()).failed).toBeNull();
+    expect(await m.renew(site)).toBe(true);
+    expect(c.launched[0]?.url).toBe(url);
+    expect(c.launched.at(-1)?.url).toBe(url);
+    expect(c.checksClosed).toBe(2);
+    expect(puts).toHaveLength(2);
+    for (const [index, { body }] of puts.entries()) {
+      expect(c.checks[index]).toEqual({ url, session: body.session });
+      expect(body.domains).toEqual(["google.com"]);
+      expect(body.session.cookies.map(c => c.domain)).toEqual([".google.com", site]);
+      expect(body.session.origins.map(o => o.origin)).toEqual(["https://" + site]);
+    }
+  });
+
+  it("keeps separate Google services independent even when the account is shared", async () => {
+    const gmail = "mail.google.com", drive = "drive.google.com";
+    const c = chrome(["https://mail.google.com/mail/u/0/", "https://drive.google.com/drive/u/0/my-drive"]);
+    const { m, puts } = mac(c, [gmail, drive]);
+    await m.begin(gmail); await m.finish(true);
+    c.destination = "https://drive.google.com/drive/u/0/my-drive";
+    await m.begin(drive); await m.finish(true);
+    expect(c.profiles[0]).not.toBe(c.profiles[1]);
+    c.destination = "https://mail.google.com/mail/u/0/";
+    expect(await m.renew(gmail)).toBe(true);
+    expect(puts.map(p => p.path)).toEqual(["/logins/" + gmail, "/logins/" + drive, "/logins/" + gmail]);
+    expect(JSON.stringify(puts[0]?.body)).not.toContain(drive);
+    expect(JSON.stringify(puts[1]?.body)).not.toContain(gmail);
+    expect(googleAppPath("google.com")).toBeUndefined();
+    expect(googleAppPath("mail.google.com.example")).toBeUndefined();
+  });
+
+  it("keeps a typed Google domain separate from its service shortcuts", async () => {
+    const c = chrome(["https://www.google.com/", "https://mail.google.com/mail/u/0/", "https://drive.google.com/drive/u/0/my-drive"]);
+    const { m, puts } = mac(c);
+    await m.begin("google.com");
+    await m.finish(true);
+    expect(puts.map(p => p.path)).toEqual(["/logins/google.com"]);
+    expect(puts[0]?.body.session.cookies.map(c => c.domain)).toEqual([".google.com"]);
+    expect(puts[0]?.body.session.origins).toEqual([]);
+  });
+
+  it.each([
+    ["https://accounts.google.com/ServiceLogin", "Finish signing in"],
+    ["https://accounts.google.com/v3/signin/identifier", "Finish signing in"],
+    ["https://accounts.google.com/AccountChooser", "Finish signing in"],
+    ["https://workspace.google.com/products/gmail/", "Could not verify"],
+    ["https://mail.google.com/mail/", "Could not verify"],
+    ["https://mail.google.com/mail/u/1/#inbox", "first Google account"],
+    ["https://drive.google.com/drive/u/0/my-drive", "Could not verify"],
+    ["http://mail.google.com/mail/u/0/", "Could not verify"],
+  ])("does not save a signed-in-looking tab when its exported session reaches %s", async (destination, message) => {
+    const c = chrome(["https://mail.google.com/mail/u/0/#inbox"]);
+    const { m, puts } = mac(c);
+    c.destination = destination;
+    await m.begin("mail.google.com");
+    await m.finish(true);
+    expect(puts).toHaveLength(0);
+    expect(await m.view()).toMatchObject({ open: null, failed: expect.stringContaining(message), logins: [] });
+    expect(c.checksClosed).toBe(1);
+    expect(c.closed).toBe(1);
+  });
+
+  it("never substitutes a different Google account when the owner chose a second one", async () => {
+    const c = chrome(["https://mail.google.com/mail/u/1/#inbox"]);
+    c.destination = "https://mail.google.com/mail/u/0/#inbox";
+    const { m, puts } = mac(c);
+    await m.begin("mail.google.com");
+    await m.finish(true);
+    expect(puts).toHaveLength(0);
+    expect(c.checks).toHaveLength(0);
+    expect((await m.view()).failed).toContain("first Google account");
+  });
+
+  it("joins simultaneous Saves, then leaves the last verified sign-in intact on failed renewals", async () => {
+    const site = "calendar.google.com";
+    const c = chrome(["https://calendar.google.com/calendar/u/0/r/week"]);
+    const { m, puts } = mac(c, [site]);
+    await m.begin(site);
+    const saving = m.finish(true);
+    expect(m.finish(true)).toBe(saving);
+    await saving;
+    c.loaded = false;
+    expect(await m.renew(site)).toBe(false);
+    c.loaded = true;
+    c.password = true;
+    expect(await m.renew(site)).toBe(false);
+    c.password = false;
+    c.destination = "https://accounts.google.com/AccountChooser";
+    expect(await m.renew(site)).toBe(false);
+    expect(puts).toHaveLength(1);
+    expect(c.checksClosed).toBe(4);
+    expect((await m.view()).failed).toBeNull();
   });
 });
 

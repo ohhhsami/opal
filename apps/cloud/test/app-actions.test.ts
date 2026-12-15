@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Approval, SourceAction } from "@egg/schema";
 import type { Core } from "../src/core.ts";
 import { APP_CALLS, appCall, type Ask } from "../src/inside-apps.ts";
+import { askApproval } from "../src/inside.ts";
 import { appUses } from "../src/run/app-access.ts";
-import { decide, requestApproval } from "../src/store/approvals.ts";
+import { decide, getApproval, requestApproval, retireAccessApprovals } from "../src/store/approvals.ts";
 import { startRun } from "../src/store/runs.ts";
+import { setMeta } from "../src/store/sql.ts";
 import { memoryDb, pip } from "./db.ts";
 
 /** A hatchling's object with a run going, its Hub replaced by the stand-in. */
@@ -27,33 +29,63 @@ function object(ok = true) {
   const core = { identity: () => ({ hatchling: pip }), id: "h_mail", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: (_k: string, text: string) => void logged.push(text) } as unknown as Core;
   const cards: Approval[] = [];
   const ask: Ask = (action, detail) => { const c = requestApproval(sql, { run: "run_1", action, detail, scheduled: false }, new Date()); cards.push(c); return c; };
-  return { sql, core, ask, cards, ran, logged, call: (body: Record<string, unknown>) => appCall(core, ask, body) };
+  return { sql, core, ask, cards, ran, actions, logged, call: (body: Record<string, unknown>) => appCall(core, ask, body) };
 }
 
 describe("a run acting in an app", () => {
-  it("asks before its first read in an app, then reads there for the rest of the run without asking", async () => {
+  it("reads connected apps immediately and records successful use once", async () => {
     const o = object();
     const first = await o.call({ op: "run", action: "mail.fetch_emails", args: { query: "is:unread" } });
-    expect(first).toMatchObject({ ok: false, ask: { action: "Use Mail", status: "waiting" } });
-    expect(o.cards[0]!.detail).toContain("is:unread");
-    expect(o.ran).toHaveLength(0);
-    expect(appUses(o.sql, "run_1")).toEqual([]);
-    decide(o.sql, o.cards[0]!.id, "once", new Date());
-    expect(await o.call({ op: "run", action: "mail.fetch_emails", args: { query: "is:unread" }, approval: o.cards[0]!.id })).toMatchObject({ ok: true });
+    expect(first).toEqual({ ok: true, data: "done" });
     expect(await o.call({ op: "run", action: "mail.fetch_emails", args: {} })).toMatchObject({ ok: true });
-    expect(o.cards).toHaveLength(1);
+    expect(o.cards).toHaveLength(0);
     expect(o.ran).toHaveLength(2);
     expect(appUses(o.sql, "run_1")).toEqual([{ kind: "direct", id: "mail", at: "v1" }]);
+    o.actions[1]!.stamp = "v2";
+    expect(await o.call({ op: "run", action: "mail.fetch_emails" })).toMatchObject({ error: expect.stringContaining("changed") });
+    expect(o.ran).toHaveLength(2);
+  });
+
+  it("respects Never even when the owner previously chose Always", async () => {
+    const o = object();
+    const owner = o.core.identity();
+    o.core.identity = () => ({ ...owner, hatchling: { ...pip, charter: { levels: { "apps.read": "never", "apps.change": "never" } } } });
+    o.sql.exec("INSERT INTO rules(action,at) VALUES('Use Mail', ?)", new Date().toISOString());
+    o.sql.exec("INSERT INTO rules(action,at) VALUES('Mail: Send Email', ?)", new Date().toISOString());
+    for (const action of ["mail.fetch_emails", "mail.send_email"])
+      expect(await o.call({ op: "run", action })).toMatchObject({ error: expect.stringContaining("blocked") });
+    expect(o.ran).toHaveLength(0);
+  });
+
+  it("does not auto-grant a freeform request with a read-like title", () => {
+    const o = object();
+    expect(askApproval(o.core, "Use Mail", "Submit a change")).toMatchObject({ status: "waiting" });
+    expect(askApproval(o.core, "Sign in to shop.example", "New account")).toMatchObject({ status: "waiting" });
+  });
+
+  it("retires old pending access cards only, never approving or replaying them", async () => {
+    const o = object();
+    const prompt = (action: string) => requestApproval(o.sql, { action, detail: "", run: "run_1", scheduled: false }, new Date());
+    const read = prompt("Use Mail"), site = prompt("Sign in to shop.example"), manual = prompt("Use Mail");
+    setMeta(o.sql, "apps.approval." + read.id, JSON.stringify(["mail", "v1"]));
+    setMeta(o.sql, "logins.version." + site.id, "v1");
+    await o.call({ op: "run", action: "mail.send_email" });
+    retireAccessApprovals(o.sql);
+    for (const old of [read, site]) expect(getApproval(o.sql, old.id)?.status).toBe("expired");
+    for (const held of [manual, o.cards[0]!]) expect(getApproval(o.sql, held.id)?.status).toBe("waiting");
+    expect(await o.call({ op: "run", action: "mail.fetch_emails", approval: read.id })).toMatchObject({ ok: false });
+    expect(o.ran).toEqual([]);
   });
 
   it("never counts failed reads, denied actions or discovery as use", async () => {
     const o = object(false);
     await o.call({ op: "list" });
     await o.call({ op: "find", app: "mail" });
-    await o.call({ op: "run", action: "mail.fetch_emails" });
+    expect(await o.call({ op: "run", action: "mail.fetch_emails" })).toEqual({ ok: false, error: "failed" });
+    await o.call({ op: "run", action: "mail.send_email" });
     const id = o.cards[0]!.id;
-    decide(o.sql, id, "once", new Date());
-    expect(await o.call({ op: "run", action: "mail.fetch_emails", approval: id })).toEqual({ ok: false, error: "failed" });
+    decide(o.sql, id, "deny", new Date());
+    expect(await o.call({ op: "run", action: "mail.send_email", approval: id })).toEqual({ ok: false, error: "denied" });
     expect(o.ran).toHaveLength(1);
     expect(appUses(o.sql, "run_1")).toEqual([]);
   });

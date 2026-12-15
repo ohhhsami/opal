@@ -14,7 +14,7 @@ const CHOICES = [
 /** What the access text says for each row, or null when the judge is off or failed. */
 export async function readAccess(judge: Judge, text: string): Promise<Partial<Record<AccessRow, AccessLevel>> | null> {
   const questions: JudgeQuestion[] = ACCESS_ROW_IDS.map((r) => ({
-    type: "choice", name: r, choices: CHOICES,
+    type: "choice", name: r, choices: CHOICES.filter(c => c.value === "unsaid" || ACCESS_ROWS[r].levels.some(level => level === c.value)),
     instructions: `These are the owner's instructions for what an assistant may do. What do they say about: ${ACCESS_ROWS[r].label.toLowerCase()}?`,
   }));
   const answers = await judge(`Instructions:\n${text}`, questions).catch(() => null);

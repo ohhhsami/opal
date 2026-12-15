@@ -54,7 +54,7 @@ it("resumes once, but leaves an unverified inbox claim open without a judge", as
   await Promise.all([refreshSetups(s), refreshSetups(s)]);
   await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("open"), { timeout: 10000 });
   expect(driver.prompts).toHaveLength(2);
-  expect(driver.prompts[1]).toContain("site_open for mail.google.com");
+  expect(driver.prompts[1]).toContain("opens mail.google.com automatically");
   expect(s.runs.requests.threadOf(id)).toBe(thread);
   expect(s.runs.requests.get(id)?.note).toBe("App result unverified");
   expect(s.stage.dialogue(thread, 5).map(b => b.text)).not.toContain("Inbox checked.");
@@ -125,7 +125,7 @@ it("resumes once on a remote sign-in while Apps and the original chat are closed
   appsChanged(s);
   await vi.waitFor(() => expect(s.runs.requests.get(id)?.status).toBe("open"), { timeout: 10000 });
   expect(driver.prompts).toHaveLength(2);
-  expect(driver.prompts[1]).toContain("site_open for mail.google.com");
+  expect(driver.prompts[1]).toContain("opens mail.google.com automatically");
   expect(s.runs.requests.threadOf(id)).toBe(thread);
   expect(waitingSetups(s)).toEqual([]);
 });

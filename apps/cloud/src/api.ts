@@ -95,7 +95,8 @@ export async function handle(route: Match, request: Request, url: URL, core: Cor
         if (row) return json({ id: route.params.run, status: row.state === "queued" ? "starting" : "done", outcome: row.state === "queued" ? null : row.state, answer: null, endedAt: null, appUses: [] });
         return fail(404, "no such run");
       }
-      return json({ id: run.id, status: run.status, outcome: localOutcome(sql, run), answer: run.answer ?? null, endedAt: run.ended_at, appUses: appUses(sql, run.id) } satisfies CloudRun);
+      return json({ id: run.id, status: run.status, outcome: localOutcome(sql, run), answer: run.answer ?? null, endedAt: run.ended_at,
+        appUses: appUses(sql, run.id), siteProblem: getMeta<CloudRun["siteProblem"]>(sql, "apps.problem." + run.id) ?? undefined } satisfies CloudRun);
     }
     case "stop":
       return json({ stopped: await hooks.loop.stop("the owner stopped it") });

@@ -170,7 +170,8 @@ export type CloudState = {
 };
 
 /** One run as the local half reads it. `answer` is the agent's last words; `outcome` starts with "done" when it finished. */
-export type CloudRun = { appUses?: import("./app-access.ts").AppBinding[]; id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
+export type SiteProblem = { site: string; reason: "renewal" | "challenge" | "unverified" };
+export type CloudRun = { siteProblem?: SiteProblem; appUses?: import("./app-access.ts").AppBinding[]; id: string; status: "starting" | "running" | "finishing" | "done"; outcome: string | null; answer: string | null; endedAt: string | null };
 
 export type ActivityEntry = { seq: number; at: string; run: string | null; kind: "command" | "visit" | "file" | "model" | "approval" | "note" | "error"; text: string };
 export type LibraryFile = { local?: boolean; id?: string; key: string; name: string; size: number; at: string; mime?: string };

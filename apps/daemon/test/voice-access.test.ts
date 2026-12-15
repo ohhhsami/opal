@@ -76,6 +76,14 @@ it("starts the orb with Apps facts on the first question, then rechecks the actu
   expect(sessions[1]).toContain("No current connection in Apps for Gmail");
 });
 
+it("does not request another Gmail connection while a saved route is available", async () => {
+  const { s, connections } = await fresh();
+  connections.push({ slug: "gmail", name: "Gmail", state: "again", how: "link" });
+  const { facts } = await appStatus(s, "Check Gmail");
+  expect(facts).toContain("Gmail is connected through a saved website sign-in");
+  expect(facts).not.toContain("Gmail needs a new direct connection");
+});
+
 it("gives voice, Opal and both helpers the same Apps state through a delegated inbox request and removal", async () => {
   const { s, driver, sites } = await fresh();
   vi.spyOn(s, "route").mockResolvedValue(null);

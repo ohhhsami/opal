@@ -177,7 +177,7 @@ describe("setup offered in the owner's conversation", () => {
     vi.spyOn(s.logins, "view").mockResolvedValue({ cloud: true, open: null, failed: null, logins: [
       { site: "drive.google.com", domains: ["google.com"], at: "2026-12-15T00:00:00.000Z" },
     ] });
-    expect(await check("app", "Google Drive")).toContain("Use site_open for drive.google.com");
+    expect(await check("app", "Google Drive")).toContain("opens drive.google.com automatically");
     expect(remote.mock.calls.every(([, path]) => ["/apps/access", "/connections"].includes(path))).toBe(true);
     expect(guides()).toHaveLength(0);
   });

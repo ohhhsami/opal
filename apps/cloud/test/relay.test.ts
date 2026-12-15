@@ -1,11 +1,11 @@
 // The machine's `apps` MCP server (plan/58-connections.md): it speaks both MCP eras, its tools are egg-app and
-// egg-login, a card waits for the owner's yes, and a yes to use an app covers its conversation for two hours.
+// egg-login and only changes wait for approval.
 import { describe, expect, it } from "vitest";
 import type { Approval, SourceAction } from "@egg/schema";
 import type { Core } from "../src/core.ts";
-import { appCall, type AppAnswer, type AppAsk, type Ask, YES_COVERS_MS } from "../src/inside-apps.ts";
+import { appCall, type AppAnswer, type AppAsk } from "../src/inside-apps.ts";
 import { relay, TOOLS, VERSIONS, WAIT_MS, type RelayDeps } from "../src/relay.ts";
-import { decide, requestApproval } from "../src/store/approvals.ts";
+import { appUses } from "../src/run/app-access.ts";
 import { startRun } from "../src/store/runs.ts";
 import { memoryDb, pip } from "./db.ts";
 
@@ -84,55 +84,28 @@ describe("the relay", () => {
     const seen: unknown[] = [];
     const { d } = deps({ login: async (b) => { seen.push(b); return { ok: true, opened: "Opened shop.example" } as never; } });
     expect((await call(d, "site_open", { site: "shop.example", renew: true })).body.result.content[0].text).toContain("Opened shop.example");
-    expect(seen).toEqual([{ site: "shop.example", renew: true, approval: undefined }]);
+    expect(seen).toStrictEqual([{ site: "shop.example", renew: true }]);
+    expect(TOOLS.find(t => t.name === "site_open")!.inputSchema.properties).not.toHaveProperty("approval");
   });
 });
 
-describe("a yes to use an app", () => {
-  const LIST: SourceAction = { action: "tracker.list_issues", app: "tracker", appName: "Tracker", name: "List issues", does: "", args: [], reads: true };
-  /** A new run in a conversation, at a time, against one object. */
-  function world() {
-    const sql = memoryDb();
-    const hub = { appAction: async () => LIST, appRun: async () => ({ ok: true, data: "issues" }), appsSignedIn: async () => [] };
-    const core = { identity: () => ({ hatchling: pip }), id: "h_1", sql, hub: () => hub, env: { HUB: { getByName: () => hub } }, log: () => undefined } as unknown as Core;
-    const run = (id: string, scope: string | null, at: Date) => {
-      sql.exec(`UPDATE runs SET status = 'done' WHERE status != 'done'`);
-      startRun(sql, { id, trigger: "conversation", task: "Triage", base_commit: null, scope }, at);
-      sql.exec(`UPDATE runs SET status = 'running' WHERE id = ?`, id);
-      const cards: Approval[] = [];
-      const ask: Ask = (action, detail) => { const c = requestApproval(sql, { run: id, action, detail, scheduled: false }, at); cards.push(c); return c; };
-      return { cards, call: (b: AppAsk) => appCall(core, ask, b, () => at) };
-    };
-    return { sql, run };
-  }
-  const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
-
-  it("covers later runs in the same conversation for two hours, and no other conversation", async () => {
-    const w = world();
-    const first = w.run("run_1", "thread_1", at(0));
-    expect(await first.call({ op: "run", action: LIST.action })).toMatchObject({ ok: false, ask: { action: "Use Tracker" } });
-    expect(first.cards[0]!.detail).toContain("Covers this conversation for 2 hours");
-    decide(w.sql, first.cards[0]!.id, "once", at(1));
-    expect(await first.call({ op: "run", action: LIST.action, approval: first.cards[0]!.id })).toMatchObject({ ok: true });
-
-    const second = w.run("run_2", "thread_1", at(90));
-    expect(await second.call({ op: "run", action: LIST.action })).toEqual({ ok: true, data: "issues" });
-    expect(second.cards).toHaveLength(0);
-
-    const elsewhere = w.run("run_3", "thread_2", at(91));
-    expect(await elsewhere.call({ op: "run", action: LIST.action })).toMatchObject({ ask: { action: "Use Tracker" } });
-
-    const late = w.run("run_4", "thread_1", at(YES_COVERS_MS / 60_000 + 5));
-    expect(await late.call({ op: "run", action: LIST.action })).toMatchObject({ ask: { action: "Use Tracker" } });
-  });
-
-  it("is not carried by a run with no conversation, and says nothing of two hours there", async () => {
-    const w = world();
-    const first = w.run("run_1", null, at(0));
-    await first.call({ op: "run", action: LIST.action });
-    expect(first.cards[0]!.detail).not.toContain("2 hours");
-    decide(w.sql, first.cards[0]!.id, "once", at(1));
-    const second = w.run("run_2", null, at(2));
-    expect(await second.call({ op: "run", action: LIST.action })).toMatchObject({ ask: { action: "Use Tracker" } });
+describe("connected reads through the relay", () => {
+  it("uses the current account across helpers and conversations without waiting for approval", async () => {
+    const list: SourceAction = { action: "tracker.list_issues", app: "tracker", appName: "Tracker", name: "List issues", does: "", args: [], reads: true, stamp: "v1" };
+    const hub = { appAction: async () => list, appRun: async () => ({ ok: true, data: "issues" }) };
+    const never = () => { throw Error("Unexpected approval"); };
+    for (const helper of ["h_1", "h_2"]) {
+      const sql = memoryDb();
+      const core = { identity: () => ({ hatchling: pip }), id: helper, sql, hub: () => hub, log: () => undefined } as unknown as Core;
+      const { d } = deps({ app: (body) => appCall(core, never, body), status: never, wait: never });
+      for (const [i, scope] of ["thread_1", "thread_1", "thread_2", null].entries()) {
+        const id = "run_" + i;
+        sql.exec("UPDATE runs SET status = 'done'");
+        startRun(sql, { id, trigger: "conversation", task: "Triage", base_commit: null, scope }, new Date(NOW.getTime() + i * 86400000));
+        sql.exec("UPDATE runs SET status = 'running' WHERE id = ?", id);
+        expect((await call(d, "apps_run", { action: list.action })).body.result.content[0].text).toBe("issues");
+        expect(appUses(sql, id)).toEqual([{ kind: "direct", id: "tracker", at: "v1" }]);
+      }
+    }
   });
 });

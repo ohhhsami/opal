@@ -99,8 +99,9 @@ if (name === "egg-app") {
 } else if (name === "egg-login") {
   const [site] = words;
   if (!site) fail("usage: egg-login <site> [--renew]");
-  const data = await withYes("/login", { site, ...(flags.renew ? { renew: true } : {}) });
-  console.log(`${data.opened}\nIf the page shows you signed out, run egg-login ${site} --renew.`);
+  const { data } = await call("POST", "/login", { site, ...(flags.renew ? { renew: true } : {}) });
+  if (!data.ok) fail(data.error ?? "The saved sign-in could not be opened.");
+  console.log(data.opened);
 } else if (name === "egg-propose") {
   const [kind, raw] = words;
   if (!kind || !raw || !flags.why) fail(`usage: egg-propose <kind> '<payload json>' --why "..." [--source URL]`);

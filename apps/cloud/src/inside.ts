@@ -66,7 +66,9 @@ export function askApproval(core: Core, action: string, detail: string): Approva
   const row = rowOfAction(action.trim());
   const level = row ? levelOf(core.identity().hatchling, row) : "ask";
   if (row && level === "never") return { error: `Not allowed: your access says never for ${ACCESS_ROWS[row].label.toLowerCase()}` };
-  const card = requestApproval(core.sql, { run: run.id, action, detail, scheduled: run.trigger === "schedule", allowed: level === "do" }, new Date());
+  // Only the worker's verified app tools can grant automatic access. A matching title is free text.
+  const allowed = level === "do" && row !== "apps.read" && row !== "signin";
+  const card = requestApproval(core.sql, { run: run.id, action, detail, scheduled: run.trigger === "schedule", allowed }, new Date());
   core.log("approval", card.status === "always" ? `Allowed by rule: ${card.action}` : `Asked: ${card.action}`, run.id);
   return card;
 }

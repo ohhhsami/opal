@@ -52,6 +52,24 @@ describe("a helper's charter, written as text", { timeout: 30_000 }, () => {
     expect(charterOf(helper()).levels.money).toBe("do");
   });
 
+  it("offers inherited or disabled access for app reads and saved sign-ins while changes still ask", async () => {
+    const { s, helper } = await setup();
+    s.judge = async (_state, questions) => {
+      const options = (name: string) => {
+        const row = questions.find(q => q.name === name);
+        return row?.type === "choice" ? row.choices.map(c => c.value) : [];
+      };
+      expect(options("apps.read")).toEqual(["do", "never", "unsaid"]);
+      expect(options("signin")).toEqual(["do", "never", "unsaid"]);
+      expect(options("apps.change")).toContain("ask");
+      expect(options("pay")).toContain("ask");
+      return says({ "apps.read": "do", signin: "never" })();
+    };
+    const { read } = await setCharter(s, helper(), { part: "access", text: "Read connected apps. Never use saved sign-ins." });
+    expect(read).toBe(true);
+    expect(charterOf(helper()).levels).toMatchObject({ "apps.read": "do", signin: "never", "apps.change": "ask", pay: "ask" });
+  });
+
   it("refuses a part that is not one of the four", async () => {
     const { s, helper } = await setup();
     await expect(setCharter(s, helper(), { part: "mood", text: "x" })).rejects.toThrow();

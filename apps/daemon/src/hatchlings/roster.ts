@@ -31,7 +31,7 @@ function cloudAccess(h: Hatchling) {
   const web = h.scope.internet;
   const sites = levels.signin === "never" || levels["apps.read"] === "never" || !web ? "none" :
     web === true ? "any" : web.length ? "listed" : "none";
-  return ` [cloud+local, apps.read ${levels["apps.read"]}, apps.change ${levels["apps.change"]}, sites ${sites}]`;
+  return ` [cloud+local, apps.read ${levels["apps.read"]}, apps.change ${levels["apps.change"]}, saved sites ${sites}]`;
 }
 
 /** The list as it goes in a brief or a tool's description. */

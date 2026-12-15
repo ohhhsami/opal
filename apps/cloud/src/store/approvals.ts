@@ -1,7 +1,7 @@
 // Approval cards. "always" is remembered per hatchling. A card nobody answers expires and its run stops.
 import type { Approval } from "@egg/schema";
 import { ONCE_ONLY, shortId, takesOver } from "@egg/schema";
-import type { Sql } from "./sql.ts";
+import { getMeta, type Sql } from "./sql.ts";
 
 export const SCHEDULED_WAIT_MS = 15 * 60_000;
 export const MANUAL_WAIT_MS = 60 * 60_000;
@@ -93,16 +93,19 @@ export function lastYes(sql: Sql, run: string, action: string): string | null {
   return sql.exec<{ id: string }>(`SELECT id FROM approvals WHERE run = ? AND action = ? AND status = 'once' ORDER BY at DESC, rowid DESC LIMIT 1`, run, action.trim().slice(0, 80))[0]?.id ?? null;
 }
 
-/**
- * A yes to this action in a run of the same conversation, asked no longer ago than `forMs`: when it was asked. The
- * owner said yes to the site for what they asked there, not for one run of it, so it holds whether or not the run
- * that asked lived to use it (plan/47-logins.md).
- */
-export function yesInScope(sql: Sql, scope: string, action: string, connection: string, now: Date, forMs: number): string | null {
-  return sql.exec<{ at: string }>(
-    `SELECT a.at FROM approvals a JOIN runs r ON r.id = a.run
-     JOIN meta m ON m.k = 'apps.approval.' || a.id
-     WHERE r.scope = ? AND a.action = ? AND m.v = ? AND a.status = 'once' AND a.at > ? ORDER BY a.at DESC LIMIT 1`,
-    scope, action.trim().slice(0, 80), JSON.stringify(connection), new Date(now.getTime() - forMs).toISOString(),
-  )[0]?.at ?? null;
+/** Retire only legacy access prompts. Reads stored a JSON tuple, writes a hash, and
+ * manual approvals have no binding. An unanswered prompt never becomes a yes. */
+export function retireAccessApprovals(sql: Sql): void {
+  for (const { id } of sql.exec<{ id: string }>("SELECT id FROM approvals WHERE status='waiting'")) {
+    const binding = getMeta<string>(sql, "apps.approval." + id);
+    if ((typeof binding === "string" && binding.startsWith("[")) || getMeta(sql, "logins.version." + id))
+      sql.exec("UPDATE approvals SET status='expired' WHERE id=?", id);
+  }
+}
+
+/** A retry of an old prompt must never open the account now in Apps. */
+export function legacyAccessError(sql: Sql, run: string, id: string): string {
+  const card = getApproval(sql, id);
+  if (card?.run === run && card.status === "deny") return `denied${card.remark ? `\nThe owner added: ${card.remark}` : ""}`;
+  return "That earlier access request has ended. Check the current connection in Apps.";
 }

@@ -26,11 +26,13 @@ it("offers the website directly for linked and personal deployments", () => {
   for (const picked of [website, ...PERSONAL_APPS.map(app => ({ kind: "personal" as const, app }))]) {
     const shared = panel(picked, true);
     expect(shared).toContain("Opal’s browser");
+    expect(shared).toContain("Helpers can use this sign-in automatically");
     expect(shared).toContain("shared cloud");
     expect(shared).not.toContain("your own cloud");
     const personal = panel(picked, true, true);
     expect(personal).toContain("Opal’s browser");
     expect(personal).not.toContain("shared cloud");
+    expect(personal).toContain("Helpers can use this sign-in automatically");
   }
 });
 

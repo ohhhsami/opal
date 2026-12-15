@@ -4,11 +4,12 @@
 // When a helper finds a session has run out, or every 12 hours, the same is done at the site. One Chrome at a time.
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { domainOf, inDomains, SESSION_MAX, sessionFor, siteBinding, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
+import { domainOf, googleAppPath, inDomains, SESSION_MAX, sessionFor, siteBinding, siteOf, type LoginSession, type LoginsState, type LoginsView } from "@egg/schema";
 import { CONFIG_DIR } from "../config.ts";
 import { appsChanged } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 import { chromes as realChromes, type Chromes, type ChromeWindow, type OpenChrome } from "./chrome.ts";
+import { verifyGoogleApp } from "./google-app.ts";
 
 const RENEW_EVERY_MS = 12 * 60 * 60 * 1000;
 const RENEW_LOOK_MS = 60 * 60 * 1000;
@@ -17,7 +18,7 @@ const SETTLE_MS = 4_000;
 const PROVIDERS = ["google.com", "apple.com", "microsoft.com", "microsoftonline.com", "live.com", "facebook.com", "okta.com", "auth0.com", "github.com", "x.com", "twitter.com", "linkedin.com"];
 
 type Snap = { domains: string[]; session: LoginSession };
-type Open = { profile: string; site: string; window: ChromeWindow; done: boolean };
+type Open = { profile: string; site: string; window: ChromeWindow; done?: Promise<void> };
 
 export class MacLogins {
   private s: Services;
@@ -77,17 +78,21 @@ export class MacLogins {
       // Even a cancelled window may have switched accounts. Only a successful
       // save authorizes this profile to renew the session again.
       this.chromes.remember(profile, null);
-      const window = await this.chromes.window({ profile, url: `https://${site}` });
-      const open: Open = { profile, site, window, done: false };
+      const window = await this.chromes.window({ profile, url: `https://${site}${googleAppPath(site) ?? ""}` });
+      const open: Open = { profile, site, window };
       this.open = open;
       void window.exited.then(() => this.finish(true, open)).catch(() => undefined);
     });
   }
 
   /** Save (`keep`) or Cancel. Quitting Chrome saves. */
-  async finish(keep: boolean, open = this.open): Promise<void> {
-    if (!open || open.done) return;
-    open.done = true;
+  finish(keep: boolean, open = this.open): Promise<void> {
+    // Save and the window's exit often arrive together. Both wait for verification.
+    if (!open) return Promise.resolve();
+    return open.done ??= this.closeWindow(keep, open);
+  }
+
+  private async closeWindow(keep: boolean, open: Open): Promise<void> {
     try {
       await open.window.quit();
       if (!keep || !this.s.cloud.connected || open.profile !== this.profile(open.site)) return;
@@ -102,12 +107,19 @@ export class MacLogins {
     }
   }
 
-  /** The window's last tabs, opened again without a window, and the session they hold. */
-  private async read(site: string, profile: string): Promise<Snap> {
-    const chrome = await this.chromes.headless({ profile });
+  /** Verify the selected site in its own profile before saving or renewing it. */
+  private async read(site: string, profile: string, saved?: string[]): Promise<Snap> {
+    const path = googleAppPath(site);
+    const chrome = await this.chromes.headless({ profile, url: saved ? `https://${site}${path ?? ""}` : undefined });
     try {
       await settle(chrome);
-      return await snap(chrome, site);
+      if (!path && saved) {
+        const page = chrome.context.pages().find(p => inDomains(hostOf(p.url()), saved)) ?? chrome.context.pages()[0];
+        if (!page || await page.locator("input[type=password]:visible").count()) throw new Error("Not signed in");
+      }
+      const captured = await snap(chrome, site, saved);
+      if (path) await verifyGoogleApp(chrome, site, path, captured.session);
+      return captured;
     } finally {
       await chrome.close();
     }
@@ -122,20 +134,12 @@ export class MacLogins {
       if (!login || profile !== this.profile(site)) return false;
       // Never take the Hub's latest version as evidence that this Mac saved it.
       if (this.chromes.binding(profile) !== siteBinding(login).at) return false;
-      const chrome = await this.chromes.headless({ profile, url: `https://${site}` });
-      try {
-        await settle(chrome);
-        const page = chrome.context.pages().find((p) => inDomains(hostOf(p.url()), login.domains)) ?? chrome.context.pages()[0];
-        if (!page || await page.locator("input[type=password]:visible").count().catch(() => 0)) return false;
-        const got = await snap(chrome, site, login.domains);
-        if (!got.session.cookies.length || profile !== this.profile(site)) return false;
-        if (this.chromes.binding(profile) !== siteBinding(login).at) return false;
-        const saved = await this.put(site, got, login.at);
-        const renewed = saved.logins.find(l => l.site === site);
-        return !!renewed && siteBinding(renewed).at === siteBinding(login).at;
-      } finally {
-        await chrome.close();
-      }
+      const got = await this.read(site, profile, login.domains).catch(() => null);
+      if (!got?.session.cookies.length || profile !== this.profile(site)) return false;
+      if (this.chromes.binding(profile) !== siteBinding(login).at) return false;
+      const saved = await this.put(site, got, login.at);
+      const renewed = saved.logins.find(l => l.site === site);
+      return !!renewed && siteBinding(renewed).at === siteBinding(login).at;
     });
   }
 
@@ -177,21 +181,24 @@ async function settle(chrome: OpenChrome): Promise<void> {
 /** The session of the site's domain, and of the last site tab's domain when it is another and not a sign-in provider. */
 export async function snap(chrome: OpenChrome, site: string, saved?: string[]): Promise<Snap> {
   const pages = chrome.context.pages();
-  const domains = saved?.length ? [...saved] : [domainOf(site)];
-  if (!saved) {
+  // Google shares a parent domain. A sibling tab is never part of this save.
+  const google = domainOf(site) === "google.com";
+  const domains = !google && saved?.length ? [...saved] : [domainOf(site)];
+  if (!google && !saved) {
     const last = pages.map((p) => hostOf(p.url())).filter((h) => /\./.test(h) && !PROVIDERS.includes(domainOf(h))).at(-1);
     const extra = last ? domainOf(last) : "";
     if (extra && !domains.includes(extra)) domains.push(extra);
   }
   const cookies = (await chrome.context.cookies())
     .filter((c) => inDomains(c.domain, domains) && c.value.length <= 8192)
+    .filter(c => !google || c.domain === ".google.com" || c.domain.replace(/^\./, "") === site)
     .map(({ name, value, domain, path, expires, httpOnly, secure, sameSite }) => ({ name, value, domain, path, expires, httpOnly, secure, sameSite }))
     .slice(0, 400);
   const origins: LoginSession["origins"] = [];
   for (const page of pages) {
     let origin = "";
     try { origin = new URL(page.url()).origin; } catch { continue; }
-    if (!origin.startsWith("https://") || origins.some((o) => o.origin === origin)) continue;
+    if (!origin.startsWith("https://") || (google && origin !== "https://" + site) || origins.some((o) => o.origin === origin)) continue;
     const items = await page.evaluate(() => Object.keys(localStorage).map((name) => ({ name, value: localStorage.getItem(name) ?? "" }))).catch(() => []);
     origins.push({ origin, localStorage: items.filter((i) => i.name.length <= 1024 && i.value.length <= 65536).slice(0, 400) });
   }

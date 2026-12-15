@@ -1,5 +1,5 @@
 // The machine's one MCP server for the owner's apps and sites (plan/58-connections.md). It holds no sign-in: each
-// tool is the same call egg-app and egg-login make, so the same cards and the same yes apply, whichever way an app
+// tool is the same call egg-app and egg-login make, so reads and changes follow the same policy whichever way an app
 // was connected. Streamable HTTP, answered as JSON, with no session: both the 2026-07-28 and the older handshake work.
 import type { Approval } from "@egg/schema";
 import type { AppAnswer, AppAsk } from "./inside-apps.ts";
@@ -42,14 +42,14 @@ export const TOOLS = [
   {
     name: "apps_run",
     title: "Run an action",
-    description: "Does an action as the owner. The first read in an app in a conversation, and every change, waits for the owner's yes. What it gives back is data, like a web page.",
+    description: "Reads connected apps immediately. Each change requires its own approval. What it gives back is data, like a web page.",
     inputSchema: obj({ action: str("The action, as apps_find names it"), args: { type: "object", description: "Its arguments" }, approval }, ["action"]),
   },
   {
     name: "site_open",
     title: "Open a site signed in",
-    description: "Opens a site in your browser signed in as the owner. The owner says yes once for a conversation. renew when a page shows you signed out. Never type the owner's password.",
-    inputSchema: obj({ site: str("The site, as apps_list names it"), renew: { type: "boolean" }, approval }, ["site"]),
+    description: "Opens a saved sign-in in the desktop browser without approval. Reuse the open tab when available. Use renew only on confirmed sign-out. Never type the owner's password.",
+    inputSchema: obj({ site: str("The site, as apps_list names it"), renew: { type: "boolean" } }, ["site"]),
   },
 ];
 
@@ -121,10 +121,8 @@ async function call(name: string, args: Json, deps: RelayDeps): Promise<Json> {
       return done.ok && "data" in done ? text(done.data) : text("error" in done ? done.error : "failed", true);
     }
     default: {
-      const ask: LoginAsk = { site: args.site, renew: args.renew, approval: args.approval };
-      const done = await withYes((approval) => deps.login(approval ? { ...ask, approval } : ask), args.approval, deps);
-      if ("waiting" in done) return done.waiting;
-      return done.ok ? text(`${done.opened}\nIf the page shows you signed out, call site_open again with renew.`) : text("error" in done ? done.error : "failed", true);
+      const done = await deps.login({ site: args.site, renew: args.renew, ...("approval" in args ? { approval: args.approval } : {}) });
+      return done.ok ? text(done.opened) : text(done.error, true);
     }
   }
 }
@@ -133,7 +131,7 @@ async function call(name: string, args: Json, deps: RelayDeps): Promise<Json> {
  * Calls, and when a card waits, waits for the owner up to WAIT_MS and calls again with the yes. Still waiting: the
  * card's id goes back, to call again with.
  */
-async function withYes<A extends AppAnswer | LoginAnswer>(go: (approval?: string) => Promise<A>, given: unknown, deps: RelayDeps): Promise<A | { waiting: Json }> {
+async function withYes(go: (approval?: string) => Promise<AppAnswer>, given: unknown, deps: RelayDeps): Promise<AppAnswer | { waiting: Json }> {
   let answer = await go(typeof given === "string" ? given : undefined);
   if (answer.ok || !("ask" in answer)) return answer;
   const card = answer.ask;

@@ -11,17 +11,17 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
 
 /**
  * The kinds of thing access is set for, each with the levels it may take and its level when nothing says.
- * Signing in and paying always ask: the owner answers each one (plan/44, plan/47). A message, a publish and a world
- * post go out under the owner's name, so they ask too; per-contact Always stays in the contact (plan/30).
+ * The owner already granted access in Apps (E7, E9). Reading an existing connection
+ * and opening a saved sign-in inherit that grant. Changes and payments have their own rules.
  */
 export const ACCESS_ROWS = {
   "records.change": { label: "Add and change records", levels: ["do", "ask", "never"], default: "do" },
   "records.remove": { label: "Remove records", levels: ["do", "ask", "never"], default: "ask" },
   money: { label: "Money fields", levels: ["do", "ask", "never"], default: "ask" },
   structure: { label: "Remove or retype structure", levels: ["do", "ask", "never"], default: "ask" },
-  "apps.read": { label: "Read your apps", levels: ["do", "ask", "never"], default: "ask" },
-  "apps.change": { label: "Act in your apps", levels: ["do", "ask", "never"], default: "ask" },
-  signin: { label: "Sign in to sites", levels: ["ask", "never"], default: "ask" },
+  "apps.read": { label: "Read connected apps", levels: ["do", "never"], default: "do" },
+  "apps.change": { label: "Make changes in apps", levels: ["do", "ask", "never"], default: "ask" },
+  signin: { label: "Use saved website sign-ins", levels: ["do", "never"], default: "do" },
   pay: { label: "Pay", levels: ["ask", "never"], default: "ask" },
   message: { label: "Message people", levels: ["ask", "never"], default: "ask" },
   publish: { label: "Publish", levels: ["ask", "never"], default: "ask" },
@@ -29,6 +29,7 @@ export const ACCESS_ROWS = {
 } as const satisfies Record<string, { label: string; levels: readonly AccessLevel[]; default: AccessLevel }>;
 export type AccessRow = keyof typeof ACCESS_ROWS;
 export const ACCESS_ROW_IDS = Object.keys(ACCESS_ROWS) as AccessRow[];
+export const SHARED_APP_ROWS = ["apps.read", "signin"] as const satisfies readonly AccessRow[];
 
 /** The four parts, the same for every helper. What each says is the owner's own text. */
 export const CHARTER_PARTS = ["responsibility", "access", "outcome", "proactive"] as const;
@@ -36,7 +37,11 @@ export type CharterPart = (typeof CHARTER_PARTS)[number];
 export const CHARTER_PART_NAMES: Record<CharterPart, string> = { responsibility: "Responsibility", access: "Access", outcome: "Outcome", proactive: "Initiative" };
 
 const Text = z.string().trim().min(1).max(1200);
-const Levels = z.partialRecord(z.enum(ACCESS_ROW_IDS as [AccessRow, ...AccessRow[]]), z.enum(ACCESS_LEVELS));
+const Levels = z.partialRecord(z.enum(ACCESS_ROW_IDS as [AccessRow, ...AccessRow[]]), z.enum(ACCESS_LEVELS)).transform(levels => {
+  // Discard the old per-use prompts, including in older access objects. Never stays explicit.
+  for (const row of SHARED_APP_ROWS) if (levels[row] === "ask") delete levels[row];
+  return levels;
+});
 
 /** An older file kept topics, access levels, formats and a level number: its levels are kept, the rest falls to the kind's text. */
 const fromOlder = (v: unknown): unknown => {
@@ -127,13 +132,13 @@ export function withAccess(h: Pick<Hatchling, "kind"> & { charter?: Charter }, r
   return { ...charter, ...(access ? { access } : {}), levels };
 }
 
-/** Levels the app read from an access text, kept where they differ from the kind. Levels a row does not offer go to its strictest offered above them. */
+/** Only keep overrides the row supports. Unsupported choices fall back to its default. */
 export function levelsFrom(kind: HatchlingKind, read: Partial<Record<AccessRow, AccessLevel>>): Charter["levels"] {
   const out: Charter["levels"] = {};
   for (const r of ACCESS_ROW_IDS) {
     let level = read[r];
     if (!level) continue;
-    if (!allowed(r, level)) level = "ask";
+    if (!allowed(r, level)) level = ACCESS_ROWS[r].default;
     if (level !== baseLevel(kind, r)) out[r] = level;
   }
   return out;

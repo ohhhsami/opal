@@ -100,7 +100,8 @@ it("confirms website sign-in in the same dialog and marks the app in Apps and se
     expect(await drive.getByRole("img", { name: "Connected" }).count()).toBe(0);
     expect(await setup.getByRole("img", { name: "Connected" }).count()).toBe(1);
     await gmail.click();
-    await button("Sign in again").click();
+    expect(await button("Sign in again").count()).toBe(0);
+    await button("Update sign-in").click();
     await tab.setViewportSize({ width: 360, height: 600 });
     await checkLabel();
     await tab.reload({ timeout: 30000 });

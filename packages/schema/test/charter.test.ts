@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessWithin, Charter, charterOf, cloudAuto, type Hatchling, levelOf, levelsFrom, mergeCharters, rowOfAction, withAccess } from "../src/index.ts";
+import { ACCESS_ROWS, accessWithin, Charter, charterOf, cloudAuto, type Hatchling, levelOf, levelsFrom, mergeCharters, rowOfAction, withAccess } from "../src/index.ts";
 
 const helper = (over: Partial<Hatchling> = {}): Hatchling => ({ id: "h_a", name: "Pip", job: "Keep the garden", kind: "keeper", runs: "local", schedule: "manual", scope: { read: [], write: [], definition: false, internet: false }, approval: { auto: [], ask: [] }, budget: { tokensPerRun: 1000, runsPerDay: 1 }, createdBy: "h_first", why: "x", ...over } as Hatchling);
 
@@ -7,7 +7,7 @@ describe("a helper's charter", () => {
   it("has four texts, from its kind and job until the owner writes them", () => {
     const c = charterOf(helper({ approval: { auto: ["money"], ask: [] } }));
     expect(c.responsibility).toBe("Keep the garden");
-    expect(c.access).toContain("On its own: add and change records, money fields.");
+    expect(c.access).toContain("On its own: add and change records, money fields, read connected apps, use saved website sign-ins.");
     expect(c.outcome).toMatch(/One finished step/);
     expect(c.levels["records.remove"]).toBe("ask");
     expect(c.levels.money).toBe("do");
@@ -19,6 +19,25 @@ describe("a helper's charter", () => {
   it("reads an older file: its access levels are kept, its other parts fall to the kind", () => {
     const old = Charter.parse({ responsibility: { topics: ["Garden"], outside: [] }, access: { money: "do" }, outcome: { format: ["page"], size: "step", shape: [] } });
     expect(old).toEqual({ levels: { money: "do" } });
+  });
+
+  it("shares app reads and saved sign-ins without changing approvals for actions", () => {
+    const old = { "apps.read": "ask", signin: "ask", "apps.change": "ask", pay: "ask" } as const;
+    for (const charter of [undefined, { levels: old }, Charter.parse({ levels: old }), Charter.parse({ access: old })]) {
+      const c = charterOf(helper({ charter }));
+      expect(c.levels).toMatchObject({ "apps.read": "do", signin: "do", "apps.change": "ask", pay: "ask" });
+      expect(c.access).toContain("Asks first: remove records, money fields, remove or retype structure, make changes in apps, pay");
+    }
+    expect(Charter.parse({ levels: old }).levels).toEqual({ "apps.change": "ask", pay: "ask" });
+    expect(levelsFrom("keeper", old)).toEqual({});
+    for (const row of ["apps.read", "signin"] as const) {
+      expect(ACCESS_ROWS[row].levels).toEqual(["do", "never"]);
+      expect(() => withAccess(helper(), row, "ask")).toThrow();
+      const denied = helper({ charter: withAccess(helper(), row, "never") });
+      expect(levelOf(denied, row)).toBe("never");
+      expect(accessWithin(charterOf(helper()).levels, charterOf(denied).levels)).toEqual([row]);
+      expect(mergeCharters(helper(), denied).levels[row]).toBe("never");
+    }
   });
 
   it("keeps only levels unlike the kind, says a set row in own access text, and refuses a level a row does not offer", () => {

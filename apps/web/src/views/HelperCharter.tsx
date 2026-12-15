@@ -1,13 +1,13 @@
 // A helper's four parts in its window (plan/56-helper-charter.md): the same four headings for every helper, each the
 // owner's own text. Under Access, what the app read from it and holds the helper to. Labels only (E16).
 import { useEgg } from "@egg/blocks";
-import { ACCESS_ROW_IDS, ACCESS_ROWS, type AccessLevel, CHARTER_PART_NAMES, CHARTER_PARTS, type CharterPart, charterOf, type FullCharter } from "@egg/schema";
+import { ACCESS_ROW_IDS, ACCESS_ROWS, SHARED_APP_ROWS, type AccessLevel, CHARTER_PART_NAMES, CHARTER_PARTS, type CharterPart, charterOf, type FullCharter } from "@egg/schema";
 import { useEffect, useState } from "react";
 import { post } from "../api.ts";
 import { toast } from "../state.ts";
 import "./charter.css";
 
-const HELD: [AccessLevel, string][] = [["ask", "Asks"], ["never", "Never"]];
+const HELD: [AccessLevel, string][] = [["do", "Shared"], ["ask", "Asks"], ["never", "Never"]];
 
 export function HelperCharter({ id }: { id: string }) {
   const h = useEgg().definition.hatchlings[id];
@@ -47,7 +47,10 @@ function PartText({ id, part, text }: { id: string; part: CharterPart; text: str
 
 /** What the app holds the helper to, as read from the owner's own access text. The kind's text already says it. */
 function Held({ levels }: { levels: FullCharter["levels"] }) {
-  const rows = HELD.map(([level, label]) => [label, ACCESS_ROW_IDS.filter((r) => levels[r] === level).map((r) => ACCESS_ROWS[r].label)] as const).filter(([, l]) => l.length);
+  const rows = HELD.map(([level, label]) => {
+    const ids = level === "do" ? SHARED_APP_ROWS : ACCESS_ROW_IDS;
+    return [label, ids.filter(r => levels[r] === level).map(r => ACCESS_ROWS[r].label)] as const;
+  }).filter(([, l]) => l.length);
   if (!rows.length) return null;
   return <p className="charter-held">{rows.map(([label, l]) => <span key={label}><b>{label}</b> {l.join(", ")}</span>)}</p>;
 }

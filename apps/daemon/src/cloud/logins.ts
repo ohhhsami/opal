@@ -26,7 +26,7 @@ export function loginRoutes(r: Router, services: () => Services): void {
   r.post("/api/logins/browser/save", async () => {
     const s = services();
     const result = await act(() => s.logins.finish(true));
-    if (s === services()) await refreshSetups(s);
+    if (s === services() && !result.failed && !result.open) await refreshSetups(s);
     return result;
   });
   r.delete("/api/logins/browser", async () => { await logins().finish(false); return view(); });

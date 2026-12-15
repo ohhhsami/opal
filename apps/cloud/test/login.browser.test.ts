@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { googleAppPath } from "@egg/schema";
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -40,12 +41,23 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     // Signed in when the cookie is the good one; a password field otherwise, as a site whose session ran out.
     server = createServer({ key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) }, (req, res) => {
       res.setHeader("content-type", "text/html");
+      if (req.headers.host === "accounts.google.com") return res.end("<title>Choose an account</title>");
+      if (req.headers.host === "mail.google.com") {
+        if (req.url === "/mail/u/0/") {
+          const state = req.headers.cookie?.match(/\bsid=(\w+)/)?.[1];
+          if (state === "good") return res.end("<title>Inbox</title>");
+          return res.writeHead(302, { location: state === "other" ? "/mail/u/1/" :
+            state === "landing" ? "/" : "https://accounts.google.com/v3/signin/identifier" }).end();
+        }
+        return res.end("<title>Public page or other account</title>");
+      }
       res.end(/(^|; )sid=good/.test(req.headers.cookie ?? "") ? "<title>Orders</title><p>Your orders</p>" : `<title>Sign in</title><form><input name="email"><input type="password" name="pw"></form>`);
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as { port: number }).port;
     chrome = spawn(CHROME, [`--user-data-dir=${join(dir, "profile")}`, `--remote-debugging-port=${PORT}`, "--headless=new", "--no-first-run", "--no-default-browser-check",
-      `--host-resolver-rules=MAP *.example 127.0.0.1:${port}, MAP shop.example 127.0.0.1:${port}`, "--ignore-certificate-errors", "about:blank"], { stdio: "ignore" });
+      `--host-resolver-rules=MAP *.example 127.0.0.1:${port}, MAP shop.example 127.0.0.1:${port}, MAP *.google.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
+      "--no-proxy-server", "--disable-background-networking", "--ignore-certificate-errors", "about:blank"], { stdio: "ignore" });
     for (let i = 0; i < 60; i++) {
       if (await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.ok, () => false)) break;
       await new Promise((r) => setTimeout(r, 250));
@@ -97,6 +109,24 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     const www = await context.newPage();
     await www.goto("https://www.shop.example");
     expect(await www.evaluate(() => localStorage.getItem("token"))).toBeNull();
+  }, 60_000);
+
+  it("opens the saved Gmail account directly and distinguishes a Google challenge from an unverifiable page", async () => {
+    const site = "mail.google.com";
+    const restore = (state: string) => run("open", {
+      site, path: googleAppPath(site), session: { cookies: [cookie("sid", state, ".google.com")], origins: [] },
+    });
+    expect(await restore("good")).toMatchObject({ status: 0 });
+    const inbox = context.pages().find(p => p.url() === "https://mail.google.com/mail/u/0/");
+    expect(await inbox?.title()).toBe("Inbox");
+    await inbox?.close();
+    expect(await restore("stale")).toMatchObject({ status: 3, stderr: expect.stringContaining("Google is asking for sign-in") });
+    for (const state of ["other", "landing"]) {
+      expect(await restore(state)).toMatchObject({ status: 1, stderr: expect.stringContaining("Could not verify") });
+    }
+    expect(context.pages().some(p => p.url().includes("google.com"))).toBe(false);
+    await run("forget", { logins: [{ site, domains: ["google.com"], origins: [] }] });
+    expect(await context.cookies("https://mail.google.com")).toEqual([]);
   }, 60_000);
 
   it("refuses a session that did not arrive whole", async () => {

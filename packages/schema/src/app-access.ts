@@ -62,14 +62,14 @@ export function appConnectionFacts(connections: readonly ConnectionShown[], logi
   const known = [...PERSONAL_WEBSITES.map(a => a.name), ...publicSites.values()];
   const missing = complete ? known.filter(n => !connectedApps.includes(n) && !expired.has(n)) : [];
   const facts = [
-    "Opal's Apps is the source of truth for current connections. Opal and every helper share these connections. This replaces earlier reports.",
+    "Opal's Apps is the source of truth for current connections. Opal and every helper share these connections. Helpers can read connected apps and open saved sites without another approval within their access limits. This replaces earlier reports.",
     ...connectedApps.map(name => {
       const how = [direct.has(name) && "directly", websites.has(name) && "through a saved website sign-in"].filter(Boolean);
       return `${name} is connected ${how.join(" and ")}.` +
         (websites.get(name) ? ` Sign-in version: ${websites.get(name)}.` : "") +
         (direct.get(name) ? ` Direct version: ${direct.get(name)}.` : "");
     }),
-    ...[...expired].sort().map(name => `${name} needs a new direct connection.`),
+    ...[...expired].filter(name => !connectedApps.includes(name)).sort().map(name => `${name} needs a new direct connection.`),
     ...(missing.length ? ["No current connection in Apps for " + missing.join(", ") + "."] : []),
     ...(!complete ? ["The connection check is incomplete. Recheck before offering setup."] : []),
     "A connection describes setup only. Only a completed read verifies data access. A new sign-in may use a different account. Verify current data again. Unlisted apps are unknown. Pending work, a missing tool or a helper's permission limit does not mean the owner lacks access.",

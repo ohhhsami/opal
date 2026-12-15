@@ -358,7 +358,7 @@ export class Hub extends DurableObject<Env> {
   paymentSettle(hatchling: string, approval: string, state: PaymentState, note: string | null = null): void { this.#wallet.settle(hatchling, approval, state, note); }
   paymentPutBack(hatchling: string, approval: string): void { this.#wallet.putBack(hatchling, approval); }
 
-  // Logins: plan/47-logins.md. A session is opened only by loginOpen, for a login the owner said Once to.
+  // Only loginOpen can open a saved session for an eligible helper's run.
 
   logins(): LoginsState { return this.#logins.state(); }
   login(site: string) { return this.#logins.current(site); }

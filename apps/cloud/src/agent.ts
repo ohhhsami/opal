@@ -24,7 +24,7 @@ import { enqueue } from "./run/work-queue.ts";
 import { RunLoop } from "./run/loop.ts";
 import { nextRun } from "./run/schedule.ts";
 import { logActivity } from "./store/activity.ts";
-import { decide, expireApprovals } from "./store/approvals.ts";
+import { decide, expireApprovals, retireAccessApprovals } from "./store/approvals.ts";
 import { deriveKey } from "./store/proposals.ts";
 import { readDigest } from "./store/digest.ts";
 import { appendItem } from "./store/inbox.ts";
@@ -52,6 +52,7 @@ export class HatchlingAgent extends Agent<Env> {
     super(ctx, env);
     const sql: Sql = { exec: (query, ...params) => ctx.storage.sql.exec(query, ...(params as SqlStorageValue[])).toArray() as never[] };
     migrate(sql);
+    retireAccessApprovals(sql);
     this.#sql = sql;
     // A copy's helper is named by the copy and its id (whose.ts). The Mac knows it by its id; storage by the whole name.
     const object = this.name;
@@ -186,7 +187,7 @@ export class HatchlingAgent extends Agent<Env> {
 
   /** A run signing in to a site with the session the owner saved: plan/47-logins.md. */
   async login(body: LoginAsk): Promise<LoginAnswer> {
-    return this.#identity() ? loginCall(this.#core, { ask: (action, detail) => this.askApproval(action, detail) }, body) : { ok: false, error: "not provisioned" };
+    return this.#identity() ? loginCall(this.#core, {}, body) : { ok: false, error: "not provisioned" };
   }
 
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.
