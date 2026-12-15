@@ -12,11 +12,11 @@ Since 2026-12-09 a login is one of three ways in ([58-connections.md](58-connect
 
 - The Apps page (Settings, Apps, Open): a site typed in its search shows Sign in on it. Opal opens its own Chrome window on this Mac at that site. The owner signs in there as usual, with a code, a passkey or "Sign in with Google" if the site asks.
 - Opal's Chrome has a profile of its own in the config folder (`logins-chrome`), kept between sign-ins. It is not the owner's everyday Chrome and holds only these sign-ins. On the shared worker each Opal account gets a distinct profile. The window is a bare Chrome: no debugging port and nothing attached while the owner signs in. A debugging port alone makes Chrome tell every page it is automated (`navigator.webdriver`), and Google then refuses "Sign in with Google" with "This browser or app may not be secure".
-- While the window is open the row shows the site with Save and Cancel. Save, or quitting Chrome, keeps the session. Cancel keeps nothing. On a Mac, closing the last window leaves Chrome running, so Save is still needed.
+- The app’s centred pop-up stays open in Opal with “I’ve already signed in” and Cancel (E16). Confirming or quitting Chrome keeps the session. Cancel keeps nothing. Closing the last window on a Mac leaves Chrome running, so the owner still confirms in Opal. Reopening Apps returns to any sign-in in progress.
 - Opal quits the window with an interrupt, which writes its cookies to the profile first (a TERM signal loses those under 30 seconds old). Chrome always starts with `--restore-last-session`, so session cookies outlive a quit. The session is then read from the same profile opened without a window, which reopens the window's last tabs.
 - What is kept: the cookies and the page storage of the site's own domain, and of the domain the last page was on when that differs. Never a password, never the owner's other sites.
 - The session goes once to the linked copy's worker ([50-shared-reach.md](50-shared-reach.md)) and is sealed in the Hub under a seal name of its own (`login:<site>`), like a card. This Mac keeps nothing but Opal's Chrome profile.
-- The row lists each login: the site, when it was last saved, and Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
+- A saved login gets a coloured card and tick. Its pop-up offers Sign in again and Remove. One login per site, up to 30. Saving a site again replaces it.
 
 ## Renewing
 

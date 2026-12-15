@@ -5,7 +5,6 @@ import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthe
 import type { Account } from "@egg/schema";
 import type { Sql } from "../store/sql.ts";
 import { accountById, accountByName, addAccount, approveLink, bumpCounter, disown, disownWorld, endSessions, keepChallenge, mayTry, migrateAccounts, nameTaken, own, ownedBy, ownedSource, ownedWorlds, ownWorld, passkey, sessionLive, startLink, takeChallenge, takeLink, type Owned } from "./accounts.ts";
-import { loginRp } from "./origins.ts";
 import { randomId } from "./token.ts";
 import type { CreatureDoc } from "@egg/schema/creature";
 import { countComputer, dropComputer, migrateComputers, MOST_COMPUTERS } from "./computers.ts";
@@ -64,20 +63,20 @@ export class Accounts extends DurableObject<Env> {
     }
   }
 
-  async loginOptions(origin: string, from: string, previous = false): Promise<Answer<unknown>> {
+  async loginOptions(origin: string, from: string): Promise<Answer<unknown>> {
     if (!mayTry(this.#sql, `in:${from}`, 30, new Date())) return no("Too many tries. Wait a few minutes");
-    const options = await generateAuthenticationOptions({ rpID: loginRp(origin, previous), userVerification: "required" });
+    const options = await generateAuthenticationOptions({ rpID: new URL(origin).hostname, userVerification: "required" });
     keepChallenge(this.#sql, options.challenge, {}, new Date());
     return { ok: true, value: options };
   }
 
-  async loginVerify(response: never, origin: string, previous = false): Promise<Answer<Account>> {
+  async loginVerify(response: never, origin: string): Promise<Answer<Account>> {
     const id = (response as { id?: string }).id ?? "";
     const key = passkey(this.#sql, id);
     if (!takeChallenge(this.#sql, challengeOf(response), new Date()) || !key) return no("No account for that passkey");
     try {
       const checked = await verifyAuthenticationResponse({
-        response, expectedChallenge: challengeOf(response), expectedOrigin: origin, expectedRPID: loginRp(origin, previous), requireUserVerification: true,
+        response, expectedChallenge: challengeOf(response), expectedOrigin: origin, expectedRPID: new URL(origin).hostname, requireUserVerification: true,
         credential: { id: key.id, publicKey: unb64url(key.publicKey), counter: key.counter, transports: key.transports as never },
       });
       if (!checked.verified) return no("That passkey was not accepted");

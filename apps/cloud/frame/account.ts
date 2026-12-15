@@ -1,6 +1,5 @@
 // The sign-in page: a passkey, with a name the first time. With ?code= it links Opal on this computer.
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
-import { OPAL_ORIGIN } from "@egg/schema";
 import { showAccountOrb } from "./account-orb.ts";
 
 type Account = { id: string; name: string };
@@ -97,14 +96,13 @@ function draw(view: "sign-in" | "register" = "sign-in", focus = false): void {
     target = name;
   } else {
     title.textContent = "Sign in to Opal";
-    const signIn = async (suffix = "") => {
-      const options = await call<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("/account/login/options" + suffix);
+    const signIn = async () => {
+      const options = await call<Parameters<typeof startAuthentication>[0]["optionsJSON"]>("/account/login/options");
       const response = await startAuthentication({ optionsJSON: options });
-      account = (await call<{ account: Account }>("/account/login/verify" + suffix, { response })).account;
+      account = (await call<{ account: Account }>("/account/login/verify", { response })).account;
       arrived();
     };
     action("Sign in with a passkey", () => signIn(), true);
-    if (location.origin === OPAL_ORIGIN) action("Use an earlier passkey", () => signIn("?previous=1"));
     const create = button("Create an account");
     create.onclick = () => draw("register", true);
     actions.append(create);

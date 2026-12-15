@@ -9,7 +9,7 @@ export type SetupState = {
   model: ModelChoice;
   claude: { installed: boolean; signIn: { how: "subscription" | "console" | "other"; plan: string | null } | null };
   /** `live`: the ChatGPT sign-in opens live voice, so it needs no OpenAI key. */
-  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null; live?: boolean };
+  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null; images?: boolean; live?: boolean };
   ears: "live" | "local";
   openai: boolean;
   anthropic: boolean;

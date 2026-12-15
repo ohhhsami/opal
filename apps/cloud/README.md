@@ -4,7 +4,7 @@ An Opal account unlocks cloud features on the shared service. Self-hosting is op
 
 ## Shared service
 
-The shared `egg-cloud` worker serves the custom domain `opal.land` and retains its original workers.dev address for earlier passkeys and links. It has `EGG_SHARED_DOMAIN=opal.land` in Cloudflare. Wrangler preserves it on deploy with `keep_vars`. Personal workers leave it unset. The deploy script computes `EGG_BUILD` from the current source.
+The shared `egg-cloud` worker serves the custom domain `opal.land` and retains its original workers.dev address for existing links. It has `EGG_SHARED_DOMAIN=opal.land` in Cloudflare. Wrangler preserves it on deploy with `keep_vars`. Personal workers leave it unset. The deploy script computes `EGG_BUILD` from the current source.
 
 Deploy the worker and matching Mac app together. Linked copies send a session for Apps, chat and sockets as well as helper computers. Older clients cannot access a linked copy without that session.
 

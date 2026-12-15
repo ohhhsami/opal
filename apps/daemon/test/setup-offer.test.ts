@@ -72,7 +72,7 @@ describe("setup offered in the owner's conversation", () => {
     expect(await read.handler({ app: "gmail", search: "fetch emails" })).toContain("Offered setup");
     expect(guides()[0].setupGuide).toEqual({
       target: { kind: "app", name: "mail.google.com" },
-      steps: ["In Apps, search for mail.google.com, choose Sign in, then save the session after signing in."],
+      steps: ["In Apps, search for mail.google.com and choose Sign in. After signing in, return to Opal and select “I’ve already signed in”."],
     });
     expect(remote).not.toHaveBeenCalled();
   });

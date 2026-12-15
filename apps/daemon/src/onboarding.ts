@@ -10,7 +10,7 @@ import { bundledClaude } from "./cloud/token-terminal.ts";
 import { HttpError, type Router } from "./http/router.ts";
 import { type ClaudeSignIn, claudeReplies, claudeSignIn, reasonOf } from "./runs/claude-sign-in.ts";
 import { keyEnv, keyedAgent } from "./runs/by-key.ts";
-import { codexPlan } from "./runs/codex-account.ts";
+import { codexAccess } from "./runs/codex-account.ts";
 import { codexLive } from "./runs/codex-live.ts";
 import { bundledCodex, codexSignIn } from "./runs/codex-sign-in.ts";
 import { called } from "./you.ts";
@@ -27,7 +27,7 @@ export type Onboarding = {
   model: ModelChoice;
   claude: { installed: boolean; signIn: ClaudeSignIn };
   /** `plan` is the ChatGPT plan's name, when Codex says which. `live`: the sign-in opens live voice, so no key is needed. */
-  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null; live: boolean };
+  chatgpt: { installed: boolean; signedIn: boolean; plan: string | null; images: boolean; live: boolean };
   ears: Settings["ears"];
   openai: boolean;
   /** An Anthropic key is saved: with the OpenAI key, what the API card thinks with. */
@@ -58,12 +58,12 @@ export async function onboardingState(app: App): Promise<Onboarding> {
   // Asking whether the sign-in opens live voice can take a while the first time. Setup is not held up for
   // it: the answer is kept, and the next look at setup has it.
   const live = (): Promise<boolean> => keys.openai ? Promise.resolve(false) : Promise.race([codexLive(), new Promise<boolean>((r) => setTimeout(r, 6000, false))]);
-  const [plan, opens] = chatgpt === "chatgpt" ? await Promise.all([codexPlan(), live()]) : [null, false];
+  const [access, opens] = chatgpt === "chatgpt" ? await Promise.all([codexAccess(), live()]) : [{ plan: null, images: false }, false];
   return {
     step: stepOf(settings.onboarding?.step),
     model: settings.onboarding?.model ?? firstModel(signIn, chatgpt === "chatgpt", settings.agent === "codex"),
     claude: { installed: !!bundledClaude(), signIn },
-    chatgpt: { installed: !!bundledCodex(), signedIn: chatgpt === "chatgpt", plan, live: opens },
+    chatgpt: { installed: !!bundledCodex(), signedIn: chatgpt === "chatgpt", ...access, live: opens },
     ears: settings.ears ?? "live",
     openai: !!keys.openai,
     anthropic: !!keys.anthropic,

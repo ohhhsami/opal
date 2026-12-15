@@ -12,15 +12,15 @@ import { connectApp } from "./RoutineApp.tsx";
 export type Status = { cloud: boolean; own: boolean; sources: SourceState[] };
 type Connections = { cloud: boolean; connections: ConnectionShown[] };
 /** One connected app or site. `key` is "<way>:<id>". */
-export type Item = { key: string; id: string; name: string; how: string; again: boolean; icon: string; logo?: string | null; remove?: () => Promise<unknown>; renew?: () => void };
+export type Item = { key: string; id: string; name: string; how: string; tone?: string; again: boolean; icon: string; logo?: string | null; remove?: () => Promise<unknown>; renew?: () => void };
 export const SOURCE: SourceName = "composio";
 export const INFO = SOURCE_INFO[SOURCE];
 /** How long a sign-in in another tab is looked for. */
 const WAIT_MS = 5 * 60_000;
-const HOW = { link: "Signed in", key: "Key", address: "Address" } as const;
+const HOW = { link: "Opal catalog", key: "Key", address: "Address" } as const;
 const MARK = { link: "link", key: "key", address: "server" } as const;
 
-export function useApps() {
+export function useApps(inPage = false) {
   const account = usePublishing(s => s.shelf?.account?.id);
   const [loginError, setLoginError] = useState("");
   const [status, setStatus] = useState<Status | null>(null);
@@ -28,14 +28,26 @@ export function useApps() {
   const [logins, setLogins] = useState<LoginsView | null>(null);
   const [composioApps, setComposioApps] = useState<SourceApp[] | null>(null);
   const [busy, setBusy] = useState("");
+  const [actionError, setActionError] = useState("");
   const [waiting, setWaiting] = useState(0);
   const look = useRef<() => void>(() => undefined);
+  const loginRead = useRef(0);
   const source = status?.sources.find((s) => s.source === SOURCE);
   const keyed = !!source?.connected;
   look.current = () => {
     void get<Status>("/api/sources").then(setStatus).catch(() => undefined);
     void get<Connections>("/api/connections").then(setOwn).catch(() => undefined);
-    void get<LoginsView>("/api/logins").then((r) => { setLogins(r); setLoginError(""); }, (e: Error) => { setLogins(null); setLoginError(e.message); });
+    // A poll from before confirmation must not bring the sign-in prompt back.
+    const read = ++loginRead.current;
+    void get<LoginsView>("/api/logins").then((r) => {
+      if (read !== loginRead.current) return;
+      setLogins(r);
+      setLoginError("");
+    }, (e: Error) => {
+      if (read !== loginRead.current) return;
+      setLogins(previous => previous?.open ? previous : null);
+      setLoginError(e.message);
+    });
   };
   useEffect(() => {
     look.current();
@@ -56,8 +68,13 @@ export function useApps() {
 
   const work = (which: string, job: () => Promise<unknown>, said?: string) => {
     if (busy) return;
+    setActionError("");
     setBusy(which);
-    void job().then(() => { if (said) toast(said); look.current(); }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
+    void job().then(() => { if (said) toast(said); look.current(); }, (e: Error) => {
+      if (!inPage || which.startsWith("address:")) toast(e.message);
+      else setActionError(e.message);
+      if (which === "save" || which === "cancel") look.current();
+    }).finally(() => setBusy(""));
   };
   const added = (r: ConnectionAdded) => {
     if ("link" in r) { window.open(r.link, "_blank", "noopener"); setWaiting(Date.now()); } else toast("Connected");
@@ -73,7 +90,7 @@ export function useApps() {
   const removeComposio = (done: () => void) => work("remove:composio", () => del<Status>(`/api/sources/${SOURCE}`).then((s) => { setStatus(s); done(); }), "Removed");
   const remove = (item: Item, done: () => void) => item.remove && work(`remove:${item.key}`, () => item.remove!().then(done), "Removed");
   const cancelSite = () => work("cancel", () => del<LoginsView>("/api/logins/browser").then(setLogins));
-  const saveSite = () => work("save", () => post<LoginsView>("/api/logins/browser/save", {}).then(setLogins), "Saved");
+  const saveSite = () => work("save", () => post<LoginsView>("/api/logins/browser/save", {}).then(setLogins));
 
   const items: Item[] = [
     ...(own?.connections ?? []).map((c): Item => ({
@@ -82,13 +99,17 @@ export function useApps() {
       renew: c.how === "key" ? undefined : () => work(`renew:${c.slug}`, () => post<ConnectionAdded>("/api/connections", c.url ? { url: c.url } : { slug: c.slug }).then(added)),
     })),
     ...(composioApps ?? []).filter((a) => !own?.connections.some((c) => c.slug === a.app)).map((a): Item => ({ key: `composio:${a.app}`, id: a.app, name: a.name, how: INFO.name, icon: "layout-grid", again: false, logo: a.logo })),
-    ...(logins?.logins ?? []).map((l): Item => ({
-      key: `site:${l.site}`, id: l.site, name: PERSONAL_APPS.find((app) => app.site === l.site)?.name ?? l.site, how: "Website", icon: "globe", again: false,
-      remove: () => del<LoginsView>(`/api/logins/${encodeURIComponent(l.site)}`), renew: () => signIn(l.site),
-    })),
+    ...(logins?.logins ?? []).map(({ site }): Item => {
+      const app = PERSONAL_APPS.find(a => a.site === site);
+      return {
+        key: `site:${site}`, id: site, name: app?.name ?? site, how: app ? site : "Website",
+        icon: app?.icon ?? "globe", tone: app?.tone ?? "blue", again: false,
+        remove: () => del<LoginsView>(`/api/logins/${encodeURIComponent(site)}`), renew: () => signIn(site),
+      };
+    }),
   ];
   return {
-    status, logins, loginError, items, keyed, source, busy, waiting: !!waiting,
+    status, logins, loginError, actionError, clearError: () => setActionError(""), items, keyed, source, busy, waiting: !!waiting,
     loaded: !!(status && own && logins) && (!keyed || composioApps !== null),
     cloud: !!status?.cloud,
     /** Where sessions and keys are stored (plan/50-shared-reach.md). */

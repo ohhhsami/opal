@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { OPAL_ORIGIN } from "@egg/schema";
 import { linkDoor } from "../src/links/door.ts";
-import { loginRp, publicEntry } from "../src/network/origins.ts";
+import { publicEntry } from "../src/network/origins.ts";
 import { clearCookie, sessionCookie, signToken, whoAsks } from "../src/network/token.ts";
 
 const old = "https://egg-cloud.samiadji-fr-0d7.workers.dev";
@@ -13,14 +13,10 @@ it("opens the public account page without changing health checks on other worker
   expect(publicEntry(new URL(old))).toBeNull();
 });
 
-it("allows only the public Opal origin to use the earlier passkey domain", async () => {
-  const related = "/.well-known/webauthn";
-  expect(await publicEntry(new URL(related, old))?.json()).toEqual({ origins: ["https://opal.land"] });
-  expect(publicEntry(new URL(related, home))).toBeNull();
-  expect(loginRp(OPAL_ORIGIN, false)).toBe("opal.land");
-  expect(loginRp(OPAL_ORIGIN, true)).toBe(new URL(old).hostname);
-  expect(loginRp("https://other.example", true)).toBe("other.example");
-  expect(loginRp("https://test.opal.land", true)).toBe("test.opal.land");
+it("does not authorize passkeys from the previous domain", () => {
+  for (const origin of [old, OPAL_ORIGIN]) {
+    expect(publicEntry(new URL("/.well-known/webauthn", origin))).toBeNull();
+  }
 });
 
 it("keeps the apex out of Mac tunnels and unassigned hosts out of accounts", async () => {

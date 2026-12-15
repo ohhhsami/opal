@@ -3,7 +3,7 @@ import { PERSONAL_WEBSITES } from "@egg/schema";
 const MARKS = {
   gmail: { icon: "mail", tone: "red" },
   googledrive: { icon: "folder", tone: "blue" },
-  googlecalendar: { icon: "calendar", tone: "green" },
+  googlecalendar: { icon: "calendar", tone: "violet" },
   amazon: { icon: "shopping-cart", tone: "amber" },
 } as const;
 

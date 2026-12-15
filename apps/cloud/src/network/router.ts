@@ -65,7 +65,6 @@ export async function network(request: Request, env: Env): Promise<Response | nu
   if (!secret) return fail(503, "EGG_VAULT_KEY is not set");
   const now = new Date();
   const who = await whoAsks(secret, request, now);
-  const previous = url.searchParams.get("previous") === "1";
   const ours = isOurs(request, url);
   const bearer = /^Bearer (.+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
   const accounts = env.ACCOUNTS.getByName("all");
@@ -106,12 +105,12 @@ export async function network(request: Request, env: Env): Promise<Response | nu
     }
     case "loginOptions": {
       if (!ours) return fail(403, "Not from here");
-      const answer = await accounts.loginOptions(url.origin, from, previous);
+      const answer = await accounts.loginOptions(url.origin, from);
       return answer.ok ? json(answer.value) : fail(429, answer.error);
     }
     case "loginVerify": {
       if (!ours) return fail(403, "Not from here");
-      const answer = await accounts.loginVerify((await body()).response as never, url.origin, previous);
+      const answer = await accounts.loginVerify((await body()).response as never, url.origin);
       return answer.ok ? signedIn(answer.value) : fail(400, answer.error);
     }
     case "me":

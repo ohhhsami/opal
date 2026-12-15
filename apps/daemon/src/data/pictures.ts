@@ -5,6 +5,7 @@ import { newId, PICTURE_STYLES, type PictureStyle } from "@egg/schema";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Egg } from "../egg.ts";
+import { codexPicture } from "../runs/codex-picture.ts";
 import { hostAllowed } from "../runs/web.ts";
 import { pageImage, USER_AGENT, type Want } from "./picture-search.ts";
 
@@ -92,14 +93,18 @@ function references(egg: Egg, ids: string[]): { image_url: string }[] {
 export type MakeOptions = { shape?: PictureShape; like?: string[] };
 
 /**
- * Makes a picture with the owner's OpenAI key. A logo or vector comes back as SVG, shown only as an image so it
- * runs nothing; when SVG is refused it comes back as a PNG with a clear ground. `like` follows earlier pictures.
+ * Uses the saved OpenAI key first, then ChatGPT when there is no key. The Image API can return SVG
+ * for logos and vectors, falling back to transparent PNG. Both routes follow earlier pictures with `like`.
  */
 export async function pictureMade(egg: Egg, prompt: string, style: PictureStyle, key: string | undefined, fetcher: typeof fetch = fetch, options: MakeOptions = {}): Promise<string> {
-  if (!key) throw new Error("No image model: add an OpenAI key in Settings, or search for a picture, or use a visual and an icon");
   const like = options.like?.length ? references(egg, options.like) : [];
   const shape = options.shape ?? (style === "logo" ? "square" : "wide");
   const text = `${prompt.trim()}${like.length ? "\n\nKeep the characters, places, marks and colours of the reference pictures exactly the same." : ""}\n\n${STYLE[style]}`;
+  if (!key) {
+    const layout = `${shape}, ${SIZE[shape]}${DRAWN.includes(style) ? ", transparent background" : ""}`;
+    const { bytes, format } = await codexPicture(`${text}\n\nFormat: ${layout}.`, like.map((ref) => ref.image_url));
+    return save(egg, bytes, `${style}.${format}`, `image/${format}`, `made by ChatGPT via Codex: ${prompt.trim()}`);
+  }
   const formats: ("svg" | "png" | "webp")[] = DRAWN.includes(style) ? ["svg", "png"] : ["webp"];
   let last = "";
   for (const model of IMAGE_MODELS) {

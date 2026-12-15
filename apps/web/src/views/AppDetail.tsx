@@ -2,7 +2,7 @@
 // how to connect it: a sign-in, a key with where to get it, or Composio. Labels and data only (E16).
 import { Icon } from "@egg/blocks";
 import type { CatalogEntry, Category, SourceApp } from "@egg/schema";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { SignIn } from "./published/Account.tsx";
 import type { PersonalApp } from "./personal-apps.ts";
 import { INFO, type Apps, type Item } from "./useApps.ts";
@@ -20,8 +20,8 @@ export const CATEGORY: Record<Category, { label: string; icon: string; tone: str
   notes: { label: "Notes", icon: "notebook", tone: "amber" },
   code: { label: "Code", icon: "code", tone: "violet" },
   design: { label: "Design", icon: "pen", tone: "violet" },
-  sales: { label: "Sales", icon: "users", tone: "green" },
-  money: { label: "Money", icon: "credit-card", tone: "green" },
+  sales: { label: "Sales", icon: "users", tone: "blue" },
+  money: { label: "Money", icon: "credit-card", tone: "amber" },
   mail: { label: "Mail", icon: "mail", tone: "red" },
   files: { label: "Files", icon: "folder", tone: "blue" },
   other: { label: "Other", icon: "server", tone: "neutral" },
@@ -36,11 +36,33 @@ export function Mark({ logo, icon, tone, size = 36 }: { logo?: string | null; ic
   );
 }
 
+/** The same high-contrast tick on the card, setup shortcut and dialog (E16). */
+export function ConnectedTick() {
+  return <span role="img" aria-label="Connected" className="apps-tick"><Icon name="check" size={18} /></span>;
+}
+
 type Field = { id: string; label: string; secret: boolean };
 
 export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: Apps; onClose(): void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const panel = dialog.current!;
+    panel.showModal();
+    return () => panel.close();
+  }, []);
   const [fields, setFields] = useState<Record<string, string>>({});
   const { busy } = apps;
+  const site = picked.kind === "website" ? picked.site : picked.kind === "personal" ? picked.app.site
+    : picked.kind === "item" && picked.item.key.startsWith("site:") ? picked.item.id : undefined;
+  const signingIn = !!site && apps.logins?.open === site;
+  const [started, setStarted] = useState(false);
+  useLayoutEffect(() => {
+    if (signingIn) setStarted(true);
+    // Replacing the sign-in buttons can leave focus on the page under the dialog.
+    const panel = dialog.current!;
+    if (!panel.contains(document.activeElement)) panel.focus();
+  }, [signingIn, busy, picked.kind]);
+  const failed = (started && apps.logins?.failed) || apps.actionError || (signingIn && apps.loginError);
   const button = (label: string, which: string, run: () => void, tone?: string) => (
     <button type="button" className="egg-button" data-tone={tone} data-busy={busy === which || undefined} disabled={!!busy} onClick={run}>{label}</button>
   );
@@ -66,11 +88,12 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
   let body: ReactNode;
   if (picked.kind === "item") {
     const { item } = picked;
-    head = { name: item.name, how: item.again ? "Sign in again" : item.how, bad: item.again, logo: item.logo, icon: item.icon, tone: item.again ? "red" : "green" };
+    head = { name: item.name, how: item.again ? "Sign in again" : item.how, bad: item.again, logo: item.logo, icon: item.icon, tone: item.tone ?? "blue" };
     body = (
       <span className="apps-actions">
         {item.renew && button("Sign in again", item.key.startsWith("site:") ? item.key : `renew:${item.id}`, item.renew, item.again ? "accent" : undefined)}
         {item.remove && button("Remove", `remove:${item.key}`, () => apps.remove(item, onClose), "red")}
+        {!item.again && button("Done", "done", onClose, "accent")}
       </span>
     );
   } else if (picked.kind === "entry") {
@@ -86,7 +109,7 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     head = { name: app?.name ?? site, how: "Website", icon: app?.icon ?? "globe", tone: app?.tone ?? "blue" };
     body = apps.logins?.cloud ? (
       <>
-        <p className="apps-empty">Sign in at {site} in Opal’s browser, then save the session.</p>
+        <p className="apps-empty">Sign in at {site} in Opal’s browser, then return here.</p>
         {!apps.own && <p className="apps-empty">Opal saves the session on its shared cloud.</p>}
         <span className="apps-actions">{button("Sign in", `site:${site}`, () => apps.signIn(site), "accent")}</span>
       </>
@@ -101,21 +124,38 @@ export function AppDetail({ picked, apps, onClose }: { picked: Picked; apps: App
     const s = apps.source;
     head = { name: INFO.name, how: apps.keyed ? (apps.logins?.cloud && s ? `${s.deliveries} ${s.deliveries === 1 ? "event" : "events"} this month` : "Key") : "Key", icon: "key", tone: "violet" };
     body = apps.keyed
-      ? <span className="apps-actions">{button("Remove", "remove:composio", () => apps.removeComposio(onClose), "red")}</span>
+      ? <span className="apps-actions">{button("Remove", "remove:composio", () => apps.removeComposio(onClose), "red")}{button("Done", "done", onClose, "accent")}</span>
       : form("composio", INFO.fields.map((f) => ({ id: f.key, label: f.label, secret: !!f.secret })), INFO.setup);
   }
 
+  if (signingIn && site) {
+    head.how = head.name === site ? "Signing in" : site;
+    body = (
+      <>
+        <p className="apps-empty">After signing in, confirm here to save your session.</p>
+        <span className="apps-actions">
+          {button("Cancel", "cancel", apps.cancelSite)}
+          {button(busy === "save" ? "Saving…" : "I’ve already signed in", "save", apps.saveSite, "accent")}
+        </span>
+      </>
+    );
+  }
+  const connected = !signingIn && !failed && (picked.kind === "item" ? !picked.item.again : picked.kind === "composio" && apps.keyed);
+  const locked = signingIn || !!busy;
   return (
-    <aside className="apps-detail" aria-label={head.name}>
-      <header className="apps-detail-head">
+    <dialog ref={dialog} className="apps-detail" aria-label={head.name} closedby={locked ? "none" : "any"}
+      onKeyDown={e => e.stopPropagation()} onCancel={e => { e.preventDefault(); if (!locked) onClose(); }}>
+      <header className="apps-detail-head" data-connected={connected || undefined}>
         <Mark logo={head.logo} icon={head.icon} tone={head.tone} size={44} />
         <span className="apps-detail-what">
           <span className="apps-detail-name">{head.name}</span>
-          <span className="apps-detail-how" data-bad={head.bad || undefined}>{head.how}</span>
+          <span className="apps-detail-how" role="status" data-bad={head.bad || undefined}>{head.how}</span>
         </span>
-        <button type="button" className="egg-icon-button" aria-label="Close" onClick={onClose}><Icon name="x" size={14} /></button>
+        {connected && <ConnectedTick />}
+        {!locked && !connected && <button type="button" className="egg-icon-button" aria-label="Close" onClick={onClose}><Icon name="x" size={14} /></button>}
       </header>
+      {failed && <p className="apps-error" role="alert">{failed}</p>}
       {body}
-    </aside>
+    </dialog>
   );
 }

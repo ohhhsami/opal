@@ -1,6 +1,6 @@
 // Who does what, decided before setup moves on (plan/48-onboarding.md): thinking, a limit, the cloud computer,
 // image generation and voice. Choices follow this Mac's sign-ins, and rows without choices report a status (E16).
-// Image generation needs an OpenAI key; live voice can also open with a ChatGPT sign-in (Codex's check).
+// Codex checks images and live voice independently of each other and of the saved OpenAI key.
 import type { GlyphName } from "./glyphs.ts";
 import type { ModelChoice, SetupState } from "./state.ts";
 
@@ -54,7 +54,7 @@ export function rolesOf(s: SetupState, o: { otherBrain?: boolean; cloudAgent?: "
       choices: [{ id: "other", label: NAME[other], off: otherOff }, { id: "wait", label: "Wait" }] },
     { id: "cloud", glyph: "cloud", label: "Cloud", value: cloud, note: cloud === "claude" ? "One token for all" : s.openai ? "Key for all" : "Signs in on each",
       choices: [{ id: "claude", label: "Claude" }, { id: "chatgpt", label: "ChatGPT" }] },
-    { id: "pictures", glyph: "apps", label: "Image generation", value: s.openai ? "Available" : "Unavailable", choices: [] },
+    { id: "pictures", glyph: "apps", label: "Image generation", value: s.openai || (s.chatgpt.signedIn && s.chatgpt.images) ? "Available" : "Unavailable", choices: [] },
     { id: "voice", glyph: "wave", label: "Voice", value: liveOpen(s) ? s.ears : "local",
       choices: [{ id: "local", label: "On this Mac" }, { id: "live", label: "Live", ...(liveOpen(s) ? {} : { off: KEY }) }] },
   ];

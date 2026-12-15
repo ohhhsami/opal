@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { codexPlan, forgetCodexPlan, readAccount } from "../src/runs/codex-account.ts";
+import { codexAccess, forgetCodexPlan, readAccount } from "../src/runs/codex-account.ts";
 import { codexSignedOut, forgetCodexSignIn, saysSignedOut } from "../src/runs/codex-sign-in.ts";
 import { saysSignedOut as claudeSaysSignedOut } from "../src/runs/claude-sign-in.ts";
 import { failedLine } from "../src/runs/failed.ts";
@@ -17,8 +17,10 @@ function appServer(account: unknown): string[] {
   writeFileSync(file, `import { createInterface } from "node:readline";
 createInterface({ input: process.stdin }).on("line", (line) => {
   const m = JSON.parse(line);
-  if (m.id === 0) console.log(JSON.stringify({ id: 0, result: {} }));
-  if (m.id === 1 && m.method === "account/read") console.log(JSON.stringify({ id: 1, result: { account: ${JSON.stringify(account)}, requiresOpenaiAuth: true } }));
+  if (m.method === "initialize") console.log(JSON.stringify({ id: m.id, result: {} }));
+  if (m.method === "modelProvider/capabilities/read") console.log(JSON.stringify({ id: m.id, result: { imageGeneration: true } }));
+  if (m.method === "experimentalFeature/list") console.log(JSON.stringify({ id: m.id, result: { data: [{name:"image_generation", enabled:true}] } }));
+  if (m.method === "account/read") console.log(JSON.stringify({ id: m.id, result: { account: ${JSON.stringify(account)}, requiresOpenaiAuth: true } }));
 });`);
   return [process.execPath, file];
 }
@@ -42,12 +44,12 @@ describe("what a plan allows", () => {
 
   it("asks Codex's own app server, and keeps the answer until the sign-in changes", async () => {
     process.env.CODEX_HOME = mkdtempSync(join(tmpdir(), "egg-codex-home-"));
-    expect(await codexPlan(appServer({ type: "chatgpt", planType: "go" }))).toBe("Go");
-    expect(await codexPlan(appServer({ type: "chatgpt", planType: "pro" }))).toBe("Go");
+    expect(await codexAccess(appServer({ type: "chatgpt", planType: "go" }))).toEqual({ plan: "Go", images: true });
+    expect(await codexAccess(appServer({ type: "chatgpt", planType: "pro" }))).toEqual({ plan: "Go", images: true });
     forgetCodexSignIn();
-    expect(await codexPlan(appServer({ type: "chatgpt", planType: "pro" }))).toBe("Pro");
+    expect(await codexAccess(appServer({ type: "chatgpt", planType: "pro" }))).toEqual({ plan: "Pro", images: true });
     forgetCodexPlan();
-    expect(await codexPlan(says("not an app server", 1))).toBeNull();
+    expect(await codexAccess(says("not an app server", 1))).toEqual({ plan: null, images: false });
   }, 20_000);
 
   it("is signed out only when the program says so, and not when a key stands in", async () => {

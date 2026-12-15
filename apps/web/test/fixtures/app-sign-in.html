@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Apps</title>
+<div id="root" data-egg-mode="dark"></div>
+<script type="module">
+  import { createElement as h, StrictMode } from "react";
+  import { createRoot } from "react-dom/client";
+  import "@fontsource-variable/geist";
+  import "@egg/blocks/styles.css";
+  import "../../src/app.css";
+  import "../../src/sheets.css";
+  import "../../src/onboarding/onboarding.css";
+  import { AppChips } from "../../src/onboarding/AppChips.tsx";
+  import { AppsPage } from "../../src/views/AppsPage.tsx";
+
+  const root = createRoot(document.querySelector("#root"));
+  const chips = () => root.render(h(StrictMode, null,
+    h("div", { className: "onb", "data-flat": "" },
+      h("div", { className: "onb-panel" }, h(AppChips, { onOpen: show })))));
+  const show = start => root.render(h(StrictMode, null, h(AppsPage, { start, onClose: chips })));
+  show();
+</script>
