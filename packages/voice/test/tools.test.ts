@@ -118,6 +118,19 @@ describe("session config", () => {
     expect("responses" in session.delegation && session.delegation.responses.instructions).toContain(appFacts);
   });
 
+  it("distinguishes an inbox lookup from correcting a connection in both voice models", () => {
+    const session = buildSessionConfig();
+    const drawer = "responses" in session.delegation && session.delegation.responses.instructions;
+    for (const prompt of [session.instructions, drawer]) {
+      expect(prompt).toMatch(/ask_thinker once.*user's words.*Check email.*Gmail.*only connected mail service/);
+      expect(prompt).toMatch(/I have Gmail connected.*app_status/);
+      expect(prompt).toContain("Never deny a saved connection or restart pending work");
+      expect(prompt).toMatch(/computer starting.*pending/);
+    }
+    expect(PAGE_TOOLS.find(t => t.name === "ask_thinker")?.description).toContain("checking email");
+    expect(PAGE_TOOLS.find(t => t.name === "app_status")?.description).toContain("without reading app contents");
+  });
+
   it("defaults to Responses delegation with the page tools", () => {
     const session = buildSessionConfig({ hatchlingName: "Pip", eggSummary: "Orders and suppliers for a bakery." });
     expect(session.model).toBe("gpt-live-1.1");

@@ -1,4 +1,5 @@
 import { appsChanged, stopApps } from "./cloud/app-access.ts";
+import { pendingMail } from "./runs/app-handoff.ts";
 import { viewReply } from "./personal/view-reply.ts";
 import { PersonalWorkspace } from "./personal/service.ts";
 // Everything that runs around one open egg, wired together.
@@ -305,6 +306,14 @@ export class Services {
     if (!quiet && !attachments.length && this.stage.echo(text, talk, voiceTurn)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
+    if (!goal && !attachments.length && !retryTurn) {
+      const pending = await pendingMail(this, thread, hatchling, text);
+      if (pending) {
+        if (!quiet) this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
+        this.stage.bubble("hatchling", pending, { hatchling, talk, thread, voiceTurn, ...(quiet ? { requestedReply: true } : {}) });
+        return;
+      }
+    }
     if (!quiet && !goal && !attachments.length && !retryTurn && setupReply(this, thread, text)) {
       this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
       return;

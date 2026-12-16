@@ -1,7 +1,7 @@
 // One short spoken line while the normal agent runs. Only the normal agent can do work.
 import { appRevision, appStatus } from "../cloud/app-access.ts";
 import { handoffSummary } from "../memory/store.ts";
-import { mannerLine, savedVoiceCueText, LADDER, type Bubble, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
+import { mailReadIntent, mannerLine, savedVoiceCueText, LADDER, type Bubble, type LocalVoiceTurn, type VoiceLine } from "@egg/schema";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Services } from "../services.ts";
@@ -35,6 +35,7 @@ function visibleScreen(s: Services, turn: LocalVoiceTurn) {
 }
 
 export async function quickVoice(s: Services, text: string, turn: LocalVoiceTurn, who: string, recent: Bubble[], heard?: string) {
+  if (mailReadIntent(text)) return null;
   const apps = await appStatus(s, text);
   const line = await generate(s, apps.facts, text, turn, who, recent, heard);
   // The parallel thinker owns the reply if Apps changed during generation (E10).

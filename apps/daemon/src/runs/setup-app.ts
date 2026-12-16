@@ -1,5 +1,5 @@
 // Look for an existing route first. Only the owner presses Connect, enters a key, or signs in.
-import { personalWebsite, siteOf, siteBinding, directBinding, siteLabel, type AppBinding, type CatalogEntry, type SetupGuide } from "@egg/schema";
+import { mailboxBinding, mailboxName, personalWebsite, siteOf, siteBinding, directBinding, siteLabel, type AppBinding, type CatalogEntry, type SetupGuide } from "@egg/schema";
 import { appInventory } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 
@@ -17,7 +17,18 @@ function appGuide(title: string, name: string, ...steps: string[]): Guide {
 
 type Inventory = Awaited<ReturnType<typeof appInventory>>;
 
+/** A generic mailbox is a lookup in Apps, never an instruction to set up Gmail. */
+function mailSetup(s: Services, state: Inventory): Resolution | Promise<Resolution> {
+  if (!state.sitesChecked || !state.catalogChecked) throw new Error("Email access could not be verified.");
+  const binding = mailboxBinding(state);
+  if (!binding) return "Check which email provider the owner means before offering setup.";
+  if (binding.kind === "site") return siteSetup(s, binding.id, state);
+  return ready("Gmail is already connected.", binding);
+}
+
 export async function siteSetup(s: Services, name: string, inventory?: Inventory): Promise<Resolution> {
+  if (name.includes("@")) return "Give a website name without an email address.";
+  if (mailboxName(name)) return mailSetup(s, inventory ?? await appInventory(s));
   const site = personalWebsite(name)?.site ?? siteOf(name);
   if (!site) return "Give the website the owner wants to sign in to.";
   const step = `In Apps, search for ${site} and choose Sign in. After signing in, return to Opal and select “Save my sign in”.`;
@@ -35,9 +46,11 @@ export async function siteSetup(s: Services, name: string, inventory?: Inventory
 }
 
 export async function appSetup(s: Services, name: string): Promise<Resolution> {
+  if (name.includes("@")) return "Give an app name without an email address.";
   if (short(name) === "composio") return "That integration is retired. Check the requested app by name.";
   const personal = personalWebsite(name.replace(/\s+(?:via |through |on |\()?composio\)?$/i, "").trim());
   const state = await appInventory(s);
+  if (mailboxName(name)) return mailSetup(s, state);
   const shortcut = personal?.site ?? siteOf(name);
   const site = shortcut ?? state.logins.find(l => siteLabel(l.site)?.toLowerCase() === name.toLowerCase())?.site;
   // A working website wins. Its absence alone cannot rule out a direct connection in Apps.

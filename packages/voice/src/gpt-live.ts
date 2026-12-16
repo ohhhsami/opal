@@ -2,7 +2,7 @@
 import type { AppStatus } from "@egg/schema";
 import type { ConnectOptions, VoiceEngine, VoiceSession, VoiceStatus } from "./contract.ts";
 import { codexRelay, type CodexRelay } from "./codex-relay.ts";
-import { drawerRunner, type DrawerRunner } from "./gpt-live-drawer.ts";
+import { drawerRunner, pendingReply, type DrawerRunner } from "./gpt-live-drawer.ts";
 import { openLink, type Link, type LinkDeps, type ServerEvent } from "./gpt-live-link.ts";
 import { watchLevels, type LevelWatch } from "./levels.ts";
 import { hasApps, liveApps, SILENT } from "./live-apps.ts";
@@ -84,6 +84,7 @@ export function browserDeps(): GptLiveDeps {
 }
 
 const num = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined);
+const PENDING = "The helper accepted the task. Until its result arrives, work is pending even while its computer starts. Wait silently. Never infer a connection failure or retry.";
 
 export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps = browserDeps()): Promise<VoiceSession> {
   const emit = options.onEvent;
@@ -122,9 +123,9 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
 
   // The speaker and drawer have distinct contexts. Update both silently (E9, E10).
   const apps = liveApps();
-  function tellSpeaker(facts: string) {
+  function tellSpeaker(note: string) {
     const size = APPEND_MAX_CHARS - SILENT.length - 1;
-    for (let i = 0; i < facts.length; i += size) append("thinking", SILENT + " " + facts.slice(i, i + size));
+    for (let i = 0; i < note.length; i += size) append("thinking", SILENT + " " + note.slice(i, i + size));
   }
   function updateApps(status: AppStatus) {
     // Codex receives both updates directly from the daemon's stream.
@@ -141,18 +142,20 @@ export async function connectGptLive(options: GptLiveOptions, deps: GptLiveDeps 
     const result = await options.onToolCall(name, args);
     if (from !== link || closing || !["app_status", "ask_thinker", "answer_handoff"].includes(name)) return result;
     const latest = apps.latest();
-    if (!hasApps(result)) {
-      if (result && typeof result === "object" && "facts" in result && typeof result.facts === "string") {
-        if (latest) return { ...result, ...latest };
-        tellSpeaker(result.facts);
-      }
-      return result;
+    // A receipt goes to the drawer. Keep the speaker informed even when the
+    // connection hasn't changed, without asking it to respond or do more work.
+    const receipt = name !== "app_status" && pendingReply(result) ? PENDING : "";
+    let facts = "";
+    if (hasApps(result)) {
+      const current = apps.result(result);
+      if (current !== result) return current; // Superseded by a removal or account change.
+      if (!relay && (name === "app_status" || result.facts !== latest?.facts)) facts = result.facts;
+    } else if (result && typeof result === "object" && "facts" in result && typeof result.facts === "string") {
+      if (latest) return { ...result, ...latest };
+      facts = result.facts;
     }
-    const current = apps.result(result);
-    // The drawer gets this as its function output. Never append the older answer
-    // to the speaker after a remove or sign-in change.
-    if (!relay && current === result && result.facts !== latest?.facts) tellSpeaker(result.facts);
-    return current;
+    if (receipt || facts) tellSpeaker([receipt, facts].filter(Boolean).join(" "));
+    return result;
   };
 
   function teardown() {

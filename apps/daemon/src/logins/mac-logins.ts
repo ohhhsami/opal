@@ -58,6 +58,12 @@ export class MacLogins {
 
   localState() { return { open: this.open?.site ?? null, failed: this.failed }; }
 
+  /** Only the Mac profile that saved this exact account can renew it (E9). */
+  hasProfile(site: string, at: string): boolean {
+    try { return this.chromes.binding(this.profile(site)) === at; }
+    catch { return false; }
+  }
+
   async view(): Promise<LoginsView> {
     const base = this.localState();
     if (!this.s.cloud.connected) return { cloud: false, logins: [], ...base };

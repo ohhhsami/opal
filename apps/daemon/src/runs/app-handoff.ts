@@ -1,9 +1,9 @@
 // The owner has a connection. A helper also needs a way to use it (E1, E7, E9).
 // Keep that decision separate from the owner's approval to actually run the action.
-import { charterOf, hostMatches, type AppBinding, type Hatchling } from "@egg/schema";
+import { charterOf, hostMatches, mailReadIntent, sameBinding, type AppBinding, type Hatchling } from "@egg/schema";
 import type { AccessEvent } from "./run-log.ts";
 import type { RunContext } from "./tools.ts";
-import { appBindings, appCheck } from "../cloud/app-access.ts";
+import { appBindings, appCheck, checkBindings } from "../cloud/app-access.ts";
 import type { Services } from "../services.ts";
 
 export type AppWork = { appTask?: boolean; bindings?: AppBinding[]; appChange?: boolean };
@@ -59,7 +59,7 @@ const unrelated = /\b(?:access|permissions?|connections?|connected|sign[ -]?in|s
 export function inferAppWork(work: AppWork, request: string, matches: AppBinding[]) {
   if (!matches.length || work.bindings?.length) return;
   const task = instructions(request);
-  if (!work.appTask && ((!read.test(task) && !change.test(task)) || unrelated.test(task))) return;
+  if (!work.appTask && !mailReadIntent(request) && ((!read.test(task) && !change.test(task)) || unrelated.test(task))) return;
   for (const binding of matches) bindApp(work, binding);
   if (change.test(task)) work.appChange = true;
 }
@@ -67,12 +67,47 @@ export function inferAppWork(work: AppWork, request: string, matches: AppBinding
 /** Resolve the private task when no route was already chosen on the owner's turn. */
 export async function appHandoff(s: Services, run: AppWork, task: string): Promise<AppWork> {
   const action = instructions(task);
-  if (!run.bindings?.length && (run.appTask || read.test(action) || change.test(action))) {
+  if (!run.bindings?.length && (run.appTask || read.test(action) || change.test(action) || mailReadIntent(task))) {
     inferAppWork(run, task, await appBindings(s, task));
   }
   if (!run.appTask) return {};
   return { appTask: true, bindings: run.bindings, appChange: run.appChange || change.test(action) };
 }
+
+/** Reassurance about an account is not a second inbox request (E7, E10).
+ * Keep the original parent and helper together while the computer wakes. */
+export async function pendingMail(s: Services, thread: string, hatchling: string, text: string) {
+  const words = text.trim().replace(/’/g, "'").toLowerCase();
+  const correction = /^(?:(?:but|yes|no)[, ]+)?(?:i(?:'m| am|'ve| have)? (?:already )?(?:(?:signed|logged) in(?: to gmail)?|(?:have )?gmail connected|connected gmail)|gmail is (?:already )?connected)[.! ]*$/i.test(words);
+  const latest = /\b(?:latest|newest|last) (?:received )?(?:e-?mail|message)\b/i;
+  // Hosted voice can append a follow-up instruction to the owner's sentence.
+  const request = words.split(/\s+(?:follow up on|resume|continue) (?:the |my )?(?:existing|pending|previous|same)\b/)[0]!;
+  const repeat = latest.test(request) && mailReadIntent(request) &&
+    !/\b(?:send|delete|forward|reply|archive|from|about|since|before|yesterday)\b|@/.test(words);
+  if (!correction && !repeat) return;
+  const pending = s.runs.requests.pending(thread, hatchling).filter(q =>
+    q.status === "waiting" && q.run && (q.pendingStep && q.pendingStep.state !== "blocked" ||
+      q.note === "Waiting for your computer" || q.note?.startsWith("Waiting for you to let ")) &&
+    (correction || latest.test(q.text)));
+  const candidates = pending.flatMap(q => {
+    const work = retryAppWork(s, q.id);
+    const binding = work.bindings?.length === 1 && work.bindings[0];
+    return !work.appChange && binding && ["gmail", "mail.google.com"].includes(binding.id) ? [{ q, binding }] : [];
+  });
+  if (candidates.length !== 1) return;
+  const { q, binding } = candidates[0]!;
+  if (repeat && !(await appBindings(s, text)).some(b => sameBinding(b, binding))) return;
+  if (await checkBindings(s, [binding]) !== "current") return;
+  const current = s.runs.requests.get(q.id);
+  if (current?.run !== q.run || current.status !== "waiting" || current.pendingStep?.state === "blocked") return;
+  if (current.note?.startsWith("Waiting for you to let ")) return "Gmail is connected. The helper is waiting to join.";
+  return "Gmail is connected. I’m still waiting for the helper’s inbox check.";
+}
+
+/** Only purely informational calls are safe to continue from. A setup guide,
+ * a real handoff or a queued decision is already tracked by appProgress. */
+export const appInspection = (name: string) =>
+  /^(?:mcp__egg__)?(?:app_status|offer_setup|other_work|read_result|check)$/.test(name);
 
 /** A direct app goes through the worker. Only a website needs browser access. */
 export function appProblem(h: Hatchling, work: AppWork, cloud: boolean): string | undefined {

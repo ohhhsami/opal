@@ -4,19 +4,14 @@ import { googleAppPath, inDomains, sameBinding, siteBinding, siteOf, type LoginS
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
 import { BIN } from "./machine/env.ts";
-import { ACCESS_CHANGED, bindingsFor, maySignIn, permitted, recordUse, sameAccount } from "./run/app-access.ts";
+import { ACCESS_CHANGED, appUses, bindingsFor, maySignIn, permitted, recordUse, sameAccount } from "./run/app-access.ts";
+import { screenFinished, screenStatus, showSite, siteChallenge } from "./run/site-challenge.ts";
 import { legacyAccessError } from "./store/approvals.ts";
 import { clearedLogins, openedLogins, rememberLogin } from "./store/browser-logins.ts";
 import { activeRun } from "./store/runs.ts";
 import { setMeta } from "./store/sql.ts";
 
-class RestoreError extends Error {
-  readonly reason: SiteProblem["reason"];
-  constructor(reason: SiteProblem["reason"], message: string) {
-    super(message);
-    this.reason = reason;
-  }
-}
+class RestoreError extends Error {}
 
 export type LoginAsk = { site?: unknown; renew?: unknown; approval?: unknown };
 export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: string };
@@ -28,6 +23,7 @@ type Site = Pick<LoginShown, "site" | "domains">;
 export const RENEW_WAIT_MS = 60_000;
 const RENEW_STEP_MS = 3000;
 const SIGNED_OUT = 3;
+const NO_TAB = 4;
 const firstLine = (s: string): string => s.trim().split("\n")[0]?.slice(0, 200) ?? "";
 
 function check(core: Core, task: Task, site: string): void {
@@ -64,8 +60,9 @@ async function saved(core: Core, task: Task, site: string): Promise<LoginShown> 
 }
 
 /** Only the worker can open explicitly selected sites before the agent starts. */
-export async function openBoundSites(core: Core, runId: string): Promise<void> {
+export async function openBoundSites(core: Core, runId: string): Promise<boolean> {
   const task: Task = { id: runId, status: "starting" };
+  const screen = siteChallenge(core.sql, runId);
   const sites = new Map<string, LoginShown>();
   for (const binding of bindingsFor(core.sql, runId) ?? []) {
     if (binding.kind !== "site") continue;
@@ -74,16 +71,46 @@ export async function openBoundSites(core: Core, runId: string): Promise<void> {
     // One account per cookie domain. An explicit site_open can switch to another later.
     if (![...sites.values()].some(other => overlap(login, other))) sites.set(login.site, login);
   }
+  if (screen && !sites.has(screen.site)) throw new Error(ACCESS_CHANGED);
   for (const login of sites.values()) {
     try {
-      await openIn(core, {}, task, login, false);
+      if (screen?.site === login.site) {
+        // Reinstalling the old session here would discard the owner's sign-in.
+        if (screenStatus(core.sql, runId) !== "once") return false;
+        await verifyScreen(core, task, login);
+        screenFinished(core.sql, runId);
+      } else if (!screen || !appUses(core.sql, runId)?.some(b => sameBinding(b, siteBinding(login)))) {
+        await openIn(core, {}, task, login, false);
+      }
     } catch (cause) {
+      if (cause instanceof RestoreError) {
+        await saved(core, task, login.site);
+        showSite(core, runId, login.site);
+        return false;
+      }
       // The owner sees a reason even though no account use could be verified (E9).
-      const reason = cause instanceof RestoreError ? cause.reason : "unverified";
-      setMeta(core.sql, "apps.problem." + runId, { site: login.site, reason } satisfies SiteProblem);
+      setMeta(core.sql, "apps.problem." + runId, { site: login.site, reason: "unverified" } satisfies SiteProblem);
       throw cause;
     }
   }
+  return true;
+}
+
+async function verifyScreen(core: Core, task: Task, login: LoginShown) {
+  const site = login.site;
+  return core.machine.withDisk(async () => {
+    checkAccount(core, task, login);
+    const stdin = JSON.stringify({ site, path: googleAppPath(site) });
+    const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "check"], { stdin });
+    if (done.code === NO_TAB && task.status === "running") return false;
+    if (done.code === SIGNED_OUT) throw new RestoreError(`${site} is still asking for sign-in.`);
+    if (done.code !== 0) throw new Error(`Could not verify the open ${site} page.`);
+    const current = await saved(core, task, site);
+    if (!sameBinding(siteBinding(current), siteBinding(login))) throw new Error(ACCESS_CHANGED);
+    recordUse(core.sql, task.id, siteBinding(login));
+    core.log("command", `Verified the open ${site} page`, task.id);
+    return true;
+  });
 }
 
 export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Promise<LoginAnswer> {
@@ -106,22 +133,27 @@ export async function loginCall(core: Core, deps: LoginDeps, body: LoginAsk): Pr
 async function openIn(core: Core, deps: LoginDeps, task: Task, login: LoginShown, renewFirst: boolean): Promise<string> {
   const { site } = login;
   if (!renewFirst) {
+    // A repeated site_open must not overwrite a completed sign-in with the
+    // original session that Google challenged. Reopen only a missing tab.
+    if (task.status === "running" && googleAppPath(site) && openedLogins(core.sql).some(o => o.site === site) &&
+        appUses(core.sql, task.id)?.some(b => sameBinding(b, siteBinding(login))) && await verifyScreen(core, task, login))
+      return `${site} is open in your browser.`;
     const first = await install(core, task, login);
     if (first.code === 0) return first.out;
     if (first.code !== SIGNED_OUT) throw new Error(first.out || "The session could not be put in the browser.");
   }
   const renewed = await renew(core, deps, task, login);
   if (renewed) {
-    const again = await install(core, task, renewed);
+    const again = await install(core, task, renewed, true);
     if (again.code === 0) return again.out;
     if (again.code !== SIGNED_OUT) throw new Error(again.out || "The session could not be put in the browser.");
     const provider = googleAppPath(site) ? "Google" : site;
-    throw new RestoreError("challenge", `The Mac renewed the saved session for ${site}, but ${provider} still requires verification on the helper's computer.`);
+    throw new RestoreError(`The Mac renewed the saved session for ${site}, but ${provider} still requires verification on the helper's computer.`);
   }
-  throw new RestoreError("renewal", `The owner's Mac could not renew the saved session for ${site}. Try again when Opal is running on the Mac.`);
+  throw new RestoreError(`The owner's Mac could not renew the saved session for ${site}. Try again when Opal is running on the Mac.`);
 }
 
-async function install(core: Core, task: Task, login: LoginShown) {
+async function install(core: Core, task: Task, login: LoginShown, renewed = false) {
   return core.machine.withDisk(async () => {
     const { site, at } = login;
     checkAccount(core, task, login);
@@ -136,7 +168,7 @@ async function install(core: Core, task: Task, login: LoginShown) {
     const use = siteBinding(login);
     if (opened.login.at !== at || !sameBinding(use, siteBinding(opened.login))) throw new Error(ACCESS_CHANGED);
     rememberLogin(core.sql, { site, domains: opened.login.domains, origins: opened.session.origins.map((o: { origin: string }) => o.origin) });
-    const stdin = JSON.stringify({ site, path: googleAppPath(site), session: opened.session });
+    const stdin = JSON.stringify({ site, path: googleAppPath(site), session: opened.session, ...(renewed ? { renewed } : {}) });
     const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "open"], { stdin });
     if (done.code === 0) {
       const current = await core.hub().login(site);

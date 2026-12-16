@@ -1,6 +1,6 @@
 import { editable } from "./editable.ts";
 export { editable } from "./editable.ts";
-import { verifyDelivery, CHANGED, UNVERIFIED } from "./app-delivery.ts";
+import { inboxSiteProblem, verifyDelivery, CHANGED, UNVERIFIED } from "./app-delivery.ts";
 import { accountStamp } from "../runs/setup-work.ts";
 import { modelSetup, computerIssue } from "../runs/setup-queue.ts";
 import { fileDelivery } from "../personal/filing.ts";
@@ -336,8 +336,13 @@ export class LocalHalf {
         }
       }
       // Inbox nudges can arrive before the final answer, including on another Mac.
+      const problem = await inboxSiteProblem(this.s, item);
       const access = await verifyDelivery(this.s, item.appBindings, item.appUses);
       if (access === "unavailable" || owner !== accountStamp(this.s)) throw new Error("Check app access again.");
+      if (problem && access !== "changed") {
+        db.transaction(() => finish({ seq, outcome: "rejected", note: problem }));
+        continue;
+      }
       if (access !== "current") {
         db.transaction(() => finish({ seq, outcome: "stale", note: access === "changed" ? CHANGED : UNVERIFIED }));
         continue;

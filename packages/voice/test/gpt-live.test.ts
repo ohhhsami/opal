@@ -193,6 +193,29 @@ describe("GPT-Live engine", () => {
     await session.close();
   });
 
+  it("signals pending work once when saved Gmail is unchanged, then rechecks access without another lookup", async () => {
+    const w = world({ apps: first });
+    const tools: string[] = [];
+    const session = await w.connect({ onToolCall: async name => {
+      tools.push(name);
+      return name === "app_status" ? first : { ...first, pending: true, operation: "run1" };
+    } });
+    const read = call("read", "ask_thinker", { task: "check email" });
+    w.channel().receive(read);
+    w.channel().receive(read);
+    w.channel().receive(completed());
+    await settle();
+    expect(w.channel().types()).toEqual(["session.thinking.append", "response.item.create"]);
+    expect(w.channel().sent[0]!.content).toMatch(/Do not say it.*work is pending.*Wait silently/);
+    w.channel().receive(call("confirm", "app_status", { name: "Gmail" }, "d2"));
+    w.channel().receive(completed("d2"));
+    await settle();
+    expect(tools).toEqual(["ask_thinker", "app_status"]);
+    expect(w.channel().sent[2]!.content).toContain(first.facts);
+    expect(w.channel().types().filter(t => t === "response.create")).toHaveLength(1);
+    await session.close();
+  });
+
   it("answers parallel calls, then resumes once", async () => {
     const w = world();
     await w.connect();

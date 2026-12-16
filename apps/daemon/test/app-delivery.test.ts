@@ -18,7 +18,7 @@ const key: AppBinding = { kind: "direct", id: "github", at: "A" };
 const answer = "Private result from account A.";
 
 async function world(binding = mail) {
-  const state = { version: "A", offline: false, capable: true, siteProblem: undefined as SiteProblem | undefined, used: [binding], answer, items: [] as object[] };
+  const state = { version: "A", offline: false, capable: true, siteProblem: undefined as SiteProblem | undefined, used: [binding], answer, items: [] as object[], finishing: false };
   const inventory = (): AppInventory => ({
     connections: state.version ? [{ slug: "github", name: "GitHub", state: "on", how: "key", at: state.version }] : [],
     logins: state.version ? [{ site: mail.id, domains: ["google.com"], binding: state.version, at: "renewed" }] : [],
@@ -35,7 +35,10 @@ async function world(binding = mail) {
       launches.push(JSON.parse(String(init?.body)));
       return Response.json({ run: "run_c" + launches.length });
     }
-    if (path.includes("/runs/")) return Response.json({ id: path.split("/").pop(), status: "done", outcome: state.siteProblem ? "error: sign-in" : "done", siteProblem: state.siteProblem, answer: state.answer, appUses: state.used });
+    if (path.includes("/runs/")) {
+      const outcome = state.siteProblem?.reason === "incomplete" ? "stopped: Website sign-in was not completed." : state.siteProblem ? "error: sign-in" : "done";
+      return Response.json({ id: path.split("/").pop(), status: state.finishing ? "finishing" : "done", outcome, siteProblem: state.siteProblem, answer: state.answer, appUses: state.used });
+    }
     if (path.endsWith("/inbox")) return Response.json({ items: state.items, cursor: 0 });
     if (path.endsWith("/digest") || path.endsWith("/ack")) return Response.json({ ok: true });
     throw new Error("Unexpected request: " + path);
@@ -58,7 +61,7 @@ async function world(binding = mail) {
   const status = () => s.runs.requests.get(request)?.status;
   const delivered = () => JSON.stringify([s.stage.history(thread), s.runs.requests.get(request),
     s.egg.db.meta("handoff:" + launches[0]?.operation), s.egg.db.meta("cloud:errands")]);
-  return { s, h, state, launches, request, send, status, delivered, fetcher, inventory, driver };
+  return { s, h, task, thread, state, launches, request, send, status, delivered, fetcher, inventory, driver };
 }
 
 it.each([mail, key])("pins the actual $kind route even on a direct handoff, rechecks it on cache hits", async binding => {
@@ -87,6 +90,66 @@ it.each([
   expect(status()).toBe("open");
   expect(delivered()).toContain(expected);
   expect(delivered()).not.toContain(answer);
+});
+
+it.each([
+  ["renewal", "Opal couldn’t refresh Gmail from your Mac. Open Apps → Gmail → Update sign-in."],
+  ["incomplete", "Gmail sign-in wasn’t completed. I left this request open."],
+] as const)("reports %s and starts a fresh operation only on explicit retry", async (reason, note) => {
+  const { s, h, task, thread, request, state, launches, send, status, delivered } = await world();
+  await send([mail]);
+  state.siteProblem = { site: mail.id, reason };
+  state.used = [];
+  state.finishing = true;
+  state.items = [{ seq: 1, key: "k_end_run_c1", hatchling: h.id, run: "run_c1", at: "now", baseCommit: null,
+    kind: "finding", risk: "auto", payload: { title: answer }, why: answer, appBindings: [mail], appUses: [] }];
+  expect(await s.cloud.pull(h)).toEqual([{ seq: 1, outcome: "rejected", note }]);
+  expect(JSON.stringify(s.stage.snapshot())).not.toContain(answer);
+  state.items = [];
+  await s.errands.check();
+  expect(status()).toBe("waiting");
+  state.finishing = false;
+  await s.errands.check();
+  await s.errands.check();
+  expect(status()).toBe("open");
+  expect(delivered()).toContain(note);
+  expect(delivered()).not.toContain(answer);
+  expect(delivered()).not.toContain("stale");
+  expect(launches).toHaveLength(1);
+  state.siteProblem = undefined;
+  state.used = [mail];
+  s.runs.requests.opened(thread, h.id, task, "retry", undefined, request);
+  for (let i = 0; i < 2; i++) await s.errands.send(h, task, undefined, thread, "retry", "answer", [mail]);
+  expect(launches).toHaveLength(2);
+  expect(launches[1]!.operation).not.toBe(launches[0]!.operation);
+  await s.errands.check();
+  expect(status()).toBe("done");
+  expect(delivered()).toContain(answer);
+});
+
+it("does not suggest a new sign-in when the Mac still has the account profile", async () => {
+  const { s, state, send, delivered } = await world();
+  const marker = vi.spyOn(s.logins, "hasProfile").mockReturnValue(true);
+  await send([mail]);
+  state.siteProblem = { site: mail.id, reason: "renewal" };
+  state.used = [];
+  await s.errands.check();
+  expect(marker).toHaveBeenCalledWith(mail.id, mail.at);
+  expect(delivered()).toContain("couldn’t refresh Gmail from your Mac");
+  expect(delivered()).not.toContain("Update sign-in");
+});
+
+it("does not make up a startup failure from a finding, or rotate a possibly executed operation", async () => {
+  const { s, h, state, send, launches, delivered } = await world();
+  await send([mail]);
+  state.siteProblem = { site: "calendar.google.com", reason: "renewal" };
+  state.used = [];
+  state.items = [{ seq: 1, key: "k_end_run_c1", hatchling: h.id, run: "run_c1", at: "now", baseCommit: null,
+    kind: "finding", risk: "auto", payload: { title: "Run failed" }, why: "Gmail sign-in expired", appBindings: [mail], appUses: [] }];
+  await s.errands.check();
+  expect(delivered()).not.toMatch(/Update sign-in|Calendar|Private result|sign-in expired/);
+  expect(s.egg.db.meta("auth-retry:" + launches[0]!.operation)).toBeFalsy();
+  expect(s.egg.db.get("SELECT outcome FROM cloud_receipts WHERE seq=1")).toMatchObject({ outcome: "stale" });
 });
 
 it.each(["removed", "replaced", "late switch", "dropped", "unverified", "failed read", "different route"])("keeps results out of the chat and cache when %s", async mode => {
@@ -189,6 +252,36 @@ it("handles the first spoken Gmail request once, through Opal, a helper, its com
   expect(words().split(answer)).toHaveLength(2);
   expect(s.stage.history(s.stage.thread).some(x => x.text === answer)).toBe(false);
   expect(launches).toHaveLength(1);
+});
+
+it("blocks a delegated step on confirmed startup failure without waking it again", async () => {
+  const { s, h, request, task, launches, driver, state } = await world();
+  s.runs.requests.drop(request);
+  s.stage.newThread();
+  vi.spyOn(s, "route").mockResolvedValue(null);
+  driver.script({ calls: [{ tool: "delegate", args: { to: h.id, task } }] },
+    { calls: [{ tool: "computer", args: { task } }] });
+  await hostedTurn(s, { task });
+  await vi.waitFor(() => {
+    expect(launches).toHaveLength(1);
+    expect(s.runs.running()).toHaveLength(0);
+  }, { timeout: 10000 });
+  s.errands.stop();
+  state.siteProblem = { site: mail.id, reason: "renewal" };
+  state.used = [];
+  const carry = vi.spyOn(s, "carryOn");
+  await s.errands.check();
+  s.steps.drain();
+  s.runs.requests.reviewPartial();
+  await s.errands.check();
+  const parent = s.runs.requests.inView().find(r => r.hatchling === "h_first");
+  expect(parent?.pendingStep).toMatchObject({ state: "blocked" });
+  const child = s.runs.requests.get(parent!.pendingStep!.id);
+  expect(child).toMatchObject({ status: "open", note: expect.stringContaining("Update sign-in") });
+  expect(child?.retryAt).toBeUndefined();
+  expect(carry).not.toHaveBeenCalled();
+  expect(launches).toHaveLength(1);
+  expect(s.egg.db.meta("cloud:errands")).toBe("[]");
 });
 
 it("allows a new check after timeout and discards even later responses from the timed out check", async () => {

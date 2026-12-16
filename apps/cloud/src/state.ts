@@ -27,8 +27,8 @@ export function cloudState(sql: Sql, hatchling: Hatchling, machine: MachineFacts
 
 function statusOf(sql: Sql, run: ReturnType<typeof activeRun>, lastOutcome: string | null, running: boolean, now: Date, limited: boolean): CloudState["status"] {
   if (run) {
-    if (run.status === "starting") return "waking";
-    return waitingFor(sql, run.id) > 0 ? "waiting-approval" : "running";
+    if (waitingFor(sql, run.id)) return "waiting-approval";
+    return run.status === "starting" ? "waking" : "running";
   }
   if (limited && budgetHitToday(sql, now)) return "over-budget";
   if (lastOutcome?.startsWith("error")) return "error";

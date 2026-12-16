@@ -1,7 +1,8 @@
 import { type AppBinding, type Hatchling } from "@egg/schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { loadSettings } from "../src/config.ts";
-import { appProblem } from "../src/runs/app-handoff.ts";
+import { appProblem, pendingMail } from "../src/runs/app-handoff.ts";
+import { hostedTurn } from "../src/voice/turn.ts";
 import { FakeDriver } from "../src/runs/fake.ts";
 import { eggTools, type RunContext } from "../src/runs/tools.ts";
 import { Services } from "../src/services.ts";
@@ -132,6 +133,49 @@ it("leaves status, advice and workspace work alone, and withholds unsupported co
   driver.script({ say: "I read your messages." });
   expect((await ask("Read my Gmail messages"))?.run.status).toBe("failed");
   expect(s.stage.history(s.stage.thread).some(b => b.text === "I read your messages.")).toBe(false);
+});
+
+it("check email uses the connected mailbox even when the first turn only checks setup", async () => {
+  const { s, driver, helper, send } = await fresh();
+  s.egg.definition.hatchlings[helper.id] = helper;
+  driver.script(
+    { calls: [{ tool: "offer_setup", args: { kind: "app", name: "email", resume: true } }], say: "I don’t have access to email." },
+    { calls: [{ tool: "delegate", args: { to: helper.id, task: "Find the sender" } }] },
+    { calls: [{ tool: "computer", args: { task: "Find the sender" } }] },
+  );
+  const request = await s.runs.start({ hatchling: "h_first", request: "check email", origin: "chat" });
+  expect(request?.run.status).toBe("done");
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1), { timeout: 10000 });
+  expect(send.mock.calls[0]?.[6]).toEqual([site]);
+  expect(driver.prompts[0]).toContain("eligible helper from h_inbox");
+  expect(driver.prompts[1]).toContain("No lookup was started");
+  expect(s.stage.history(s.stage.thread).map(b => b.text).join(" ")).not.toMatch(/don’t have access|couldn’t verify/);
+});
+
+it("keeps the original Gmail work while the helper computer wakes across follow-ups", async () => {
+  const { s, driver, helper, send, inventory } = await fresh();
+  s.egg.definition.hatchlings[helper.id] = helper;
+  const thread = s.stage.thread;
+  const task = "Get me my latest email. Read the current Gmail inbox and show the newest received message.";
+  driver.script({ calls: [{ tool: "delegate", args: { to: helper.id, task } }] },
+    { calls: [{ tool: "computer", args: { task } }] });
+  const parent = await s.runs.start({ hatchling: "h_first", request: task, origin: "chat" });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1), { timeout: 10000 });
+  const id = s.runs.requests.ofRun(parent!.run.id)!;
+  const before = s.runs.requests.get(id)?.pendingStep?.id;
+  expect(before).toBeTruthy();
+  await s.turn("I have Gmail connected");
+  await hostedTurn(s, { task: "I am signed in. Can you get me my latest email, please? Follow up on the existing Gmail request." });
+  expect(driver.prompts).toHaveLength(2);
+  expect(s.runs.requests.get(id)?.pendingStep?.id).toBe(before);
+  const lines = s.stage.history(thread).map(b => b.text).filter(t => t.includes("Gmail is connected."));
+  expect(lines).toHaveLength(2);
+  expect(lines.join(" ")).not.toContain("couldn’t verify");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(await pendingMail(s, thread, "h_first", "Get my latest email from Lee")).toBeUndefined();
+  expect(await pendingMail(s, "elsewhere", "h_first", "I have Gmail connected")).toBeUndefined();
+  inventory.logins[0]!.at = "replacement";
+  expect(await pendingMail(s, thread, "h_first", "I have Gmail connected")).toBeUndefined();
 });
 
 it("keeps a change and its original sign-in attached to a retry without an app name", async () => {

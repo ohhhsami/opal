@@ -136,16 +136,20 @@ export class Errands {
 
   // Recheck at the point of delivery too. Polling, file verification and the judge
   // can all finish after a sign-in change. An outage keeps the original run queued.
-  private async mayDeliver(e: Errand, h: Hatchling | undefined, used: AppBinding[] = [], requireUse = true, failure?: string) {
+  private async mayDeliver(e: Errand, h: Hatchling | undefined, used: AppBinding[] = [], requireUse = true, failure?: { note: string; beforeStart?: boolean }) {
     if (!e.bindings?.length && !used.length) return !e.account || e.account === accountStamp(this.s);
     const access = requireUse ? await verifyDelivery(this.s, e.bindings, used)
       : await checkBindings(this.s, [...e.bindings ?? [], ...used]);
     if (access === "unavailable" || e.account && e.account !== accountStamp(this.s)) return false;
     const wanted = e.answer !== undefined || this.current(e, h);
     if (access === "current" && wanted && !failure) return true;
-    const note = access === "changed" || !wanted ? CHANGED : failure ?? UNVERIFIED;
+    const note = access === "changed" || !wanted ? CHANGED : failure?.note ?? UNVERIFIED;
     this.s.egg.db.transaction(() => {
       if (wanted && e.answer === undefined) {
+        // A failed restore never started the agent. Only a new owner attempt
+        // should launch a new operation. Leave no work queued for this one.
+        if (e.operation && access !== "changed" && failure?.beforeStart)
+          this.s.egg.db.setMeta("auth-retry:" + (e.original ?? e.operation), newId("run"));
         this.post(e, note);
         if (e.growthPath) this.s.growth.finished(e.hatchling, e.growthPath, note);
       }
@@ -224,7 +228,8 @@ export class Errands {
         const expectedName = e.expected === "file" ? "file" : e.expected === "data-ops" ? "record change" : "page or structure change";
         const needsModelAccess = outcome.includes("Nothing to think with.") || outcome.startsWith("error: Model access needed.");
         const failedRead = !!e.bindings?.length && !e.appChange && !needsModelAccess && failedLookup(run?.answer ?? "");
-        const failure = siteProblemNote(e.bindings ?? [], run?.siteProblem) ?? (failedRead ? UNVERIFIED : undefined);
+        const startup = siteProblemNote(this.s, e.bindings ?? [], e.run, run);
+        const failure = startup ? { note: startup, beforeStart: true } : failedRead ? { note: UNVERIFIED } : undefined;
         if (!await this.mayDeliver(e, h, run?.appUses, !needsModelAccess, failure)) continue;
         // A part Opal could not keep never hides the answer itself: the words still arrive, with what was lost.
         const said = run?.answer?.trim();

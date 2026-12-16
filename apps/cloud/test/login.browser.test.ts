@@ -15,7 +15,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 const CHROME = process.env.EGG_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const on = process.env.EGG_BROWSER_TEST === "1" && existsSync(CHROME);
 const bin = join(dirname(fileURLToPath(import.meta.url)), "..", "container", "bin");
-const PORT = 9335;
 const cookie = (name: string, value: string, domain: string) => ({ name, value, domain, path: "/", expires: Math.floor(Date.now() / 1000) + 86_400, httpOnly: true, secure: true, sameSite: "Lax" as const });
 const session = (sid: string) => ({ site: "shop.example", session: { cookies: [cookie("sid", sid, ".shop.example")], origins: [{ origin: "https://www.shop.example", localStorage: [{ name: "token", value: "t-secret" }] }] } });
 
@@ -25,7 +24,8 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
   let browser: Browser;
   let context: BrowserContext;
   let dir: string;
-  const env = () => ({ ...process.env, EGG_CDP: `http://127.0.0.1:${PORT}`, EGG_COOKIE_FLUSH_MS: "0", EGG_PLAYWRIGHT: dirname(dirname(createRequire(import.meta.url).resolve("playwright-core/package.json"))) });
+  let cdp: string;
+  const env = () => ({ ...process.env, EGG_CDP: cdp, EGG_COOKIE_FLUSH_MS: "0", EGG_PLAYWRIGHT: dirname(dirname(createRequire(import.meta.url).resolve("playwright-core/package.json"))) });
   const run = (op: string, body: object) => new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
     const child = spawn("node", [join(bin, "egg-login.mjs"), op], { env: env() });
     let stdout = "", stderr = "";
@@ -41,7 +41,7 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     // Signed in when the cookie is the good one; a password field otherwise, as a site whose session ran out.
     server = createServer({ key: readFileSync(join(dir, "key.pem")), cert: readFileSync(join(dir, "cert.pem")) }, (req, res) => {
       res.setHeader("content-type", "text/html");
-      if (req.headers.host === "accounts.google.com") return res.end("<title>Choose an account</title>");
+      if (req.headers.host === "accounts.google.com") return res.end('<title>Choose an account</title><input name="account">');
       if (req.headers.host === "mail.google.com") {
         if (req.url === "/mail/u/0/") {
           const state = req.headers.cookie?.match(/\bsid=(\w+)/)?.[1];
@@ -55,14 +55,13 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
     const port = (server.address() as { port: number }).port;
-    chrome = spawn(CHROME, [`--user-data-dir=${join(dir, "profile")}`, `--remote-debugging-port=${PORT}`, "--headless=new", "--no-first-run", "--no-default-browser-check",
+    chrome = spawn(CHROME, [`--user-data-dir=${join(dir, "profile")}`, "--remote-debugging-port=0", "--headless=new", "--no-first-run", "--no-default-browser-check",
       `--host-resolver-rules=MAP *.example 127.0.0.1:${port}, MAP shop.example 127.0.0.1:${port}, MAP *.google.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
       "--no-proxy-server", "--disable-background-networking", "--ignore-certificate-errors", "about:blank"], { stdio: "ignore" });
-    for (let i = 0; i < 60; i++) {
-      if (await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.ok, () => false)) break;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
+    const activePort = join(dir, "profile", "DevToolsActivePort");
+    for (let i = 0; i < 60 && !existsSync(activePort); i++) await new Promise((r) => setTimeout(r, 250));
+    cdp = "http://127.0.0.1:" + readFileSync(activePort, "utf8").split("\n")[0];
+    browser = await chromium.connectOverCDP(cdp, { noDefaults: true });
     context = browser.contexts()[0]!;
   }, 60_000);
 
@@ -75,6 +74,8 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
   });
 
   it("adds the cookies and page storage, opens the site signed in, and never prints a value", async () => {
+    const initial = context.pages()[0]!;
+    expect(initial.url()).toBe("about:blank");
     const done = await run("open", session("good"));
     expect(done.stderr).toBe("");
     expect(done.status).toBe(0);
@@ -82,6 +83,8 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     expect(done.stdout + done.stderr).not.toContain("good");
     expect((await context.cookies("https://shop.example")).map((c) => `${c.name}=${c.value}`)).toEqual(["sid=good"]);
     const page = context.pages().find((p) => p.url().startsWith("https://shop.example"))!;
+    expect(page).toBe(initial);
+    expect(await page.evaluate("!document.hidden")).toBe(true);
     expect(await page.title()).toBe("Orders");
     const www = await context.newPage();
     await www.goto("https://www.shop.example");
@@ -93,6 +96,10 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     const done = await run("open", session("stale"));
     expect(done.status).toBe(3);
     expect(done.stderr).toContain("shop.example shows a password field");
+    expect((await run("check", { site: "shop.example" })).status).toBe(3);
+    const challenge = context.pages().findLast(p => p.url() === "https://shop.example/")!;
+    expect(await challenge.locator('input[type="password"]').isVisible()).toBe(true);
+    expect(await challenge.evaluate("!document.hidden")).toBe(true);
   }, 60_000);
 
   it("takes the site's cookies, storage and tabs out, and leaves another site's", async () => {
@@ -111,22 +118,88 @@ describe.runIf(on)("putting a login into a real browser and taking it out", () =
     expect(await www.evaluate(() => localStorage.getItem("token"))).toBeNull();
   }, 60_000);
 
-  it("opens the saved Gmail account directly and distinguishes a Google challenge from an unverifiable page", async () => {
-    const site = "mail.google.com";
-    const restore = (state: string) => run("open", {
-      site, path: googleAppPath(site), session: { cookies: [cookie("sid", state, ".google.com")], origins: [] },
-    });
+  const site = "mail.google.com";
+  const app = { site, path: googleAppPath(site) };
+  const restore = (state: string, renewed = false) => run("open", {
+    ...app, renewed, session: { cookies: [cookie("sid", state, ".google.com")], origins: [] },
+  });
+  const forget = () => run("forget", { logins: [{ site, domains: ["google.com"], origins: [] }] });
+
+  it("opens only the expected Gmail account", async () => {
     expect(await restore("good")).toMatchObject({ status: 0 });
     const inbox = context.pages().find(p => p.url() === "https://mail.google.com/mail/u/0/");
     expect(await inbox?.title()).toBe("Inbox");
     await inbox?.close();
-    expect(await restore("stale")).toMatchObject({ status: 3, stderr: expect.stringContaining("Google is asking for sign-in") });
     for (const state of ["other", "landing"]) {
       expect(await restore(state)).toMatchObject({ status: 1, stderr: expect.stringContaining("Could not verify") });
+      const page = context.pages().find(p => p.url().startsWith("https://mail.google.com"))!;
+      expect(await page.title()).toBe("Public page or other account");
+      expect(await page.evaluate("!document.hidden")).toBe(true);
+      expect((await run("check", app)).status).toBe(1);
+      expect(page.isClosed()).toBe(false);
+      expect((await forget()).status).toBe(0);
     }
     expect(context.pages().some(p => p.url().includes("google.com"))).toBe(false);
-    await run("forget", { logins: [{ site, domains: ["google.com"], origins: [] }] });
     expect(await context.cookies("https://mail.google.com")).toEqual([]);
+  }, 60_000);
+
+  it("keeps the provider page visible and does not disturb manual sign-in on retries or checks", async () => {
+    const count = context.pages().length;
+    expect(await restore("stale")).toMatchObject({ status: 3, stderr: expect.stringContaining("Google is asking for sign-in") });
+    const page = context.pages().find(p => p.url().startsWith("https://accounts.google.com/"))!;
+    expect(await page.title()).toBe("Choose an account");
+    expect(await page.evaluate("!document.hidden")).toBe(true);
+    const account = page.locator('input[name="account"]');
+    await account.fill("manual");
+    for (const result of [await run("check", app), await restore("good"), await restore("good", true)]) {
+      expect(result.status).toBe(3);
+      expect(result.stdout + result.stderr).not.toContain("manual");
+    }
+    expect(context.pages()).toHaveLength(count + 1);
+    expect(await account.inputValue()).toBe("manual");
+    expect((await context.cookies("https://mail.google.com"))[0]?.value).toBe("stale");
+
+    // The owner moves through the browser, with a different account first.
+    await page.goto("https://drive.google.com/mail/u/0/");
+    expect((await run("check", app)).status).toBe(4);
+    expect(page.url()).toBe("https://drive.google.com/mail/u/0/");
+    for (const path of ["/mail/u/1/", "/mail/u/01/", "/mail/u/0/?authuser=1", "/mail/u/0/?authuser=0&authuser=1", "/"]) {
+      await page.goto("https://mail.google.com" + path);
+      expect((await run("check", app)).status).toBe(1);
+      expect(page.url()).toBe("https://mail.google.com" + path);
+    }
+    await context.addCookies([cookie("sid", "good", ".google.com")]);
+    await page.goto("https://mail.google.com/mail/u/0/#inbox");
+    await page.evaluate('document.title = "Untouched"');
+    expect((await run("check", app)).status).toBe(0);
+    expect(await page.title()).toBe("Untouched");
+    expect(context.pages()).toHaveLength(count + 1);
+    const chooser = await context.newPage();
+    await chooser.goto("https://accounts.google.com/v3/signin/accountchooser");
+    await chooser.bringToFront();
+    expect(await page.evaluate("document.hidden")).toBe(true);
+    expect((await run("check", app)).status).toBe(3);
+    await page.bringToFront();
+    expect((await run("check", app)).status).toBe(0);
+    expect(await page.evaluate("!document.hidden")).toBe(true);
+    expect(chooser.isClosed()).toBe(false);
+    expect((await forget()).status).toBe(0);
+    expect(page.isClosed()).toBe(true);
+    expect((await run("check", app)).status).toBe(4);
+    expect(await context.cookies("https://mail.google.com")).toEqual([]);
+  }, 60_000);
+
+  it("retries an untouched chooser in place and clears a remaining challenge at run end", async () => {
+    const count = context.pages().length;
+    expect((await restore("stale")).status).toBe(3);
+    const page = context.pages().find(p => p.url().startsWith("https://accounts.google.com/"))!;
+    expect((await restore("good", true)).status).toBe(0);
+    expect(await page.title()).toBe("Inbox");
+    expect(context.pages()).toHaveLength(count + 1);
+    expect((await forget()).status).toBe(0);
+    expect((await restore("stale")).status).toBe(3);
+    expect((await forget()).status).toBe(0);
+    expect(context.pages().some(p => p.url().includes("google.com"))).toBe(false);
   }, 60_000);
 
   it("refuses a session that did not arrive whole", async () => {

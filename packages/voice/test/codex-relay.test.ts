@@ -103,6 +103,24 @@ describe("GPT-Live through Codex", () => {
     w.d.release();
   });
 
+  it("tells the Codex speaker once that the email check is pending even without an Apps change", async () => {
+    const gmail = { revision: 1, facts: "Gmail saved", connectedApps: ["Gmail"], sitesChecked: true, catalogChecked: true };
+    const w = world([{ calls: [{ id: "read", name: "ask_thinker", args: { task: "check email" } }] }]);
+    const tools: string[] = [];
+    const session = await w.connect({
+      watchApps: update => { update(gmail); return () => {}; },
+      onToolCall: async name => { tools.push(name); return { ...gmail, pending: true, operation: "warm" }; },
+    });
+    await tick();
+    expect(tools).toEqual(["ask_thinker"]);
+    expect(w.d.posts.filter(p => p.url.endsWith("/text")).map(p => p.body)).toEqual([
+      { role: "developer", text: expect.stringMatching(/Do not say it.*work is pending.*Wait silently/) },
+    ]);
+    expect(w.sent()).toHaveLength(0);
+    await session.close();
+    w.d.release();
+  });
+
   it("rechecks queued Apps answers after a parallel Codex tool delayed the poll", async () => {
     const first = { revision: 10, facts: "First account", connectedApps: ["Gmail"], sitesChecked: true, catalogChecked: true };
     const later = { ...first, revision: 11, facts: "Replacement account" };

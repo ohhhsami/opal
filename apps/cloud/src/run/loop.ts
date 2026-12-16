@@ -1,7 +1,8 @@
 // A run: wake the machine, start the agent inside it, watch it from short ticks, save, sleep.
 // The agent process is detached and the ticks are stored schedules, so a run survives the object leaving memory.
-import { assistantName, modelAccessPrompt, newId, otherCards, type CloudAgent, type People } from "@egg/schema";
+import { assistantName, modelAccessPrompt, newId, otherCards, type CloudAgent, type People, type SiteProblem } from "@egg/schema";
 import { readApps } from "./app-access.ts";
+import { screenFinished, screenStatus, siteChallenge } from "./site-challenge.ts";
 import { systemFinding, type Core } from "../core.ts";
 import { errorText } from "../http.ts";
 import { BIN, EGG_DIR } from "../machine/env.ts";
@@ -129,12 +130,13 @@ export class RunLoop {
     const { hatchling, model, agent: chosen } = this.#core.identity();
     const run = getRun(sql, id);
     if (run?.status !== "starting") return;
-    setRun(sql, id, { attempts: run.attempts + 1 });
+    const resuming = !!siteChallenge(sql, id);
+    if (!resuming) setRun(sql, id, { attempts: run.attempts + 1 });
     await machine.wake();
     // A run cut short may have left a site signed in, or a card typed in part: plan/47-logins.md, plan/44-wallet.md.
     await closePays(this.#core).catch((cause) => this.#core.log("error", errorText(cause), id));
     // Never start a new task in a browser still carrying a previous account's session.
-    await forgetLogins(this.#core);
+    if (!resuming) await forgetLogins(this.#core);
     const browser = hatchling.scope.internet !== false;
     await this.#brief(run, browser);
     // The run may have been stopped while the machine was waking.
@@ -146,7 +148,7 @@ export class RunLoop {
     if (by === "nothing") throw new Error("Model access needed. " + modelAccessPrompt(assistantName(hatchling), { agent, access: this.#core.identity().access ?? "subscription" }));
     // A helper's very first browser action should see the same account as Apps (E7, E9).
     if (getRun(sql, id)?.status !== "starting") return;
-    await openBoundSites(this.#core, id);
+    if (!await openBoundSites(this.#core, id)) return;
     if (getRun(sql, id)?.status !== "starting") return;
     setMeta(sql, "run.agent", agent);
     setMeta(sql, "run.auth", { id, by });
@@ -203,6 +205,21 @@ export class RunLoop {
     if (run.status === "starting") {
       // Still starting in this object's memory: wait. Otherwise the object was restarted mid-start: try once more.
       if (this.#launching === run.id) return;
+      const screen = siteChallenge(sql, run.id);
+      if (screen) {
+        expireApprovals(sql, now);
+        const status = screenStatus(sql, run.id);
+        if (status === "deny" || status === "expired") {
+          setMeta(sql, "apps.problem." + run.id, { site: screen.site, reason: "incomplete" } satisfies SiteProblem);
+          return this.#end(run.id, "stopped: Website sign-in was not completed.");
+        }
+        if (!machine.running) return this.#end(run.id, "error: The sign-in screen is no longer available.");
+        if (status === "once") return this.#launch(run.id);
+        if (status !== "waiting") return this.#end(run.id, "stopped: Website sign-in was not completed.");
+        await machine.keepAwake();
+        machine.touch();
+        return;
+      }
       if (run.attempts >= 2) return this.#end(run.id, "error: the machine did not start");
       return this.#launch(run.id);
     }
@@ -293,6 +310,7 @@ export class RunLoop {
     const outcome = run.outcome ?? "done";
     if (outcome.startsWith("done")) await queueRoutineAnswer(this.#core, run);
     expireForRun(sql, id);
+    screenFinished(sql, id);
     if (!outcome.startsWith("done")) {
       this.#core.append(systemFinding(id, `k_end_${id}`, outcome.startsWith("stopped") ? "Run stopped" : "Run failed", outcome.slice(0, 1200), "The run did not finish"));
     }

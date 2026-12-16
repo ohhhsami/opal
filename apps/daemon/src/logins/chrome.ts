@@ -97,15 +97,23 @@ export const chromes: Chromes = {
     const proc = spawn(path, [...common(profile), "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--headless", ...(url ? [url] : [])], { stdio: "ignore" });
     const { quit } = quitter(proc);
     const { chromium } = await import("playwright-core");
-    let browser: Browser;
+    let browser: Browser | undefined;
+    const close = async () => { await browser?.close().catch(() => undefined); await quit(); };
     try {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${await portOf(join(profile, "DevToolsActivePort"), proc)}`, { timeout: 15_000 });
+      // CDP can connect before Chrome creates its first tab or commits the startup
+      // navigation. A sign-in redirect is valid here. The app checks it later (E9).
+      const context = browser.contexts()[0];
+      if (!context) throw new Error("Chrome did not open a window");
+      const page = context.pages()[0] ?? await context.waitForEvent("page", { timeout: 15_000 });
+      if (url || !context.pages().some(p => /^https?:\/\//.test(p.url()))) {
+        await page.waitForURL(u => u.protocol === "https:" || u.protocol === "http:", { waitUntil: "commit", timeout: 15_000 });
+      }
+      return { browser, context, close };
     } catch (e) {
-      await quit();
+      await close();
       throw e;
     }
-    const close = async () => { await browser.close().catch(() => undefined); await quit(); };
-    return { browser, context: browser.contexts()[0]!, close };
   },
 };
 

@@ -54,11 +54,11 @@ export const APP_TOOLS: FunctionTool[] = [
 ];
 
 export const HANDOFF_TOOLS: FunctionTool[] = [
-  tool("app_status", "Read current connections directly from Opal’s Apps, including saved website sign-ins. Answers access questions without starting a task.", {
+  tool("app_status", "Confirm connections and corrections directly from Opal’s Apps. Saved website sign-ins count as connected. This checks access without reading app contents or restarting pending work.", {
     name: optStr("App name or website, or null for all public app labels."),
   }),
-  tool("ask_thinker", "Hand the thinker anything the user needs built or changed: a way to track, plan or remember something, a new part of the app, a new helper for help that repeats, research. It plans, asks the user once, and builds. Returns an operation id at once.", {
-    task: str("The need, in the user's own words, in one or two sentences."),
+  tool("ask_thinker", "Send app work and lookups once, such as checking email through Gmail when it’s the only connected mailbox. A pending receipt means the answer will arrive separately. Also use for research, building, tracking, plans, memory and recurring help. The thinker plans, asks once and builds.", {
+    task: str("The need, in the user's own words, in one or two sentences. Never add a guessed mail provider."),
     refs: optList({ type: "string" }, "Ids of the cards, pages or records it concerns."),
     hatchling: optStr("The id of the helper to hand it to, when the user is talking with another one. Null for the one they are talking with now."),
     goal: { type: ["boolean", "null"], description: "True when the user sets it as a goal: something to keep at, another way each try, until it is reached (\"my goal is\", \"keep at it until\", \"don't stop until\")." },
