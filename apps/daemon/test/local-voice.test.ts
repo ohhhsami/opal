@@ -141,7 +141,7 @@ it("answers the same spoken question on two distinct turns and accepts a retry o
   } finally { await s.stop(); }
 });
 
-it.each(["openai", "claude"])("gives %s quick speech current Apps facts on the first question and follow-up", async provider => {
+it.each(["openai", "claude"])("sends reads straight to the thinker and gives %s quick speech current connection facts for status questions", async provider => {
   const s = new Services(await newEgg(false), { settings: { ...loadSettings(), agent: "claude", ears: "local", speaks: true }, keys: {} });
   try {
     if (provider === "openai") s.keys.openai = "fixture";
@@ -153,7 +153,13 @@ it.each(["openai", "claude"])("gives %s quick speech current Apps facts on the f
     const thinker = vi.spyOn(s, "turn").mockResolvedValue(undefined);
     const turn = () => ({ id: crypto.randomUUID(), thread: s.stage.thread, page: "", record: "", focus: "" });
     const input = (i: number) => JSON.parse(provider === "openai" ? JSON.parse(String(fetch.mock.calls[i][1]?.body)).input : drive.mock.calls[i][0].prompt).appFacts;
-    await spokenTurn(s, turn(), "Can you check my Gmail?");
+    for (const request of ["Can you check my Gmail?", "Check email"]) {
+      expect((await spokenTurn(s, turn(), request)).line).toBeNull();
+      expect(thinker.mock.calls.at(-1)?.[0]).toBe(request);
+    }
+    expect(drive).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    await spokenTurn(s, turn(), "Is Gmail connected?");
     expect(input(0)).toContain("Gmail is connected through a saved website sign-in");
     view.mockResolvedValue({ ...status, logins: [] });
     await spokenTurn(s, turn(), "How about now?");
@@ -161,6 +167,6 @@ it.each(["openai", "claude"])("gives %s quick speech current Apps facts on the f
     view.mockResolvedValue({ ...status, logins: [{ ...login, at: "second" }] });
     await spokenTurn(s, turn(), "Check again");
     expect(input(2)).toContain("Sign-in version: second");
-    expect(thinker).toHaveBeenCalledTimes(3);
+    expect(thinker).toHaveBeenCalledTimes(5);
   } finally { await s.stop(); await s.egg.close(); }
 });
