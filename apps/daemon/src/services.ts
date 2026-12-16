@@ -306,8 +306,9 @@ export class Services {
     if (!quiet && !attachments.length && this.stage.echo(text, talk, voiceTurn)) return;
     // The owner speaks: a look back waits for the next pause, and one in flight gives way.
     const thread = retryTurn?.thread ?? talk ?? this.stage.thread;
-    if (!goal && !attachments.length && !retryTurn) {
-      const pending = await pendingMail(this, thread, hatchling, text);
+    const followUp = !goal && !attachments.length && !retryTurn && pendingMail(this, thread, hatchling, text);
+    if (followUp) {
+      const pending = await followUp;
       if (pending) {
         if (!quiet) this.stage.bubble("user", text, { talk, thread, voiceTurn, receipt });
         this.stage.bubble("hatchling", pending, { hatchling, talk, thread, voiceTurn, ...(quiet ? { requestedReply: true } : {}) });

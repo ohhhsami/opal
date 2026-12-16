@@ -172,8 +172,9 @@ it("keeps the original Gmail work while the helper computer wakes across follow-
   expect(lines).toHaveLength(2);
   expect(lines.join(" ")).not.toContain("couldn’t verify");
   expect(send).toHaveBeenCalledTimes(1);
-  expect(await pendingMail(s, thread, "h_first", "Get my latest email from Lee")).toBeUndefined();
-  expect(await pendingMail(s, "elsewhere", "h_first", "I have Gmail connected")).toBeUndefined();
+  // No matching follow-up means no pause before registering this new turn.
+  expect(pendingMail(s, thread, "h_first", "Get my latest email from Lee")).toBeUndefined();
+  expect(pendingMail(s, "elsewhere", "h_first", "I have Gmail connected")).toBeUndefined();
   inventory.logins[0]!.at = "replacement";
   expect(await pendingMail(s, thread, "h_first", "I have Gmail connected")).toBeUndefined();
 });

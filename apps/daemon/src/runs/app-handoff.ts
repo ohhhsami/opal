@@ -76,7 +76,7 @@ export async function appHandoff(s: Services, run: AppWork, task: string): Promi
 
 /** Reassurance about an account is not a second inbox request (E7, E10).
  * Keep the original parent and helper together while the computer wakes. */
-export async function pendingMail(s: Services, thread: string, hatchling: string, text: string) {
+export function pendingMail(s: Services, thread: string, hatchling: string, text: string) {
   const words = text.trim().replace(/’/g, "'").toLowerCase();
   const correction = /^(?:(?:but|yes|no)[, ]+)?(?:i(?:'m| am|'ve| have)? (?:already )?(?:(?:signed|logged) in(?: to gmail)?|(?:have )?gmail connected|connected gmail)|gmail is (?:already )?connected)[.! ]*$/i.test(words);
   const latest = /\b(?:latest|newest|last) (?:received )?(?:e-?mail|message)\b/i;
@@ -96,10 +96,16 @@ export async function pendingMail(s: Services, thread: string, hatchling: string
   });
   if (candidates.length !== 1) return;
   const { q, binding } = candidates[0]!;
-  if (repeat && !(await appBindings(s, text)).some(b => sameBinding(b, binding))) return;
+  if (q.run) return confirmMail(s, q.id, q.run, binding, repeat ? text : undefined);
+}
+
+// Only a matching follow-up needs an asynchronous connection check. Other
+// turns must register immediately, even before the next utterance arrives.
+async function confirmMail(s: Services, id: string, run: string, binding: AppBinding, repeat?: string) {
+  if (repeat && !(await appBindings(s, repeat)).some(b => sameBinding(b, binding))) return;
   if (await checkBindings(s, [binding]) !== "current") return;
-  const current = s.runs.requests.get(q.id);
-  if (current?.run !== q.run || current.status !== "waiting" || current.pendingStep?.state === "blocked") return;
+  const current = s.runs.requests.get(id);
+  if (current?.run !== run || current.status !== "waiting" || current.pendingStep?.state === "blocked") return;
   if (current.note?.startsWith("Waiting for you to let ")) return "Gmail is connected. The helper is waiting to join.";
   return "Gmail is connected. I’m still waiting for the helper’s inbox check.";
 }
