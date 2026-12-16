@@ -53,6 +53,8 @@ export const LoginCookie = z.object({
 export type LoginCookie = z.infer<typeof LoginCookie>;
 /** What is kept of a sign-in: Playwright's storage state, cut to the login's domains. */
 export const LoginSession = z.object({
+  /** Only in the sealed session. Identifies the verified Google account across browser challenges (E9). */
+  googleAccount: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   cookies: z.array(LoginCookie).max(400),
   origins: z.array(z.object({ origin: z.string().max(300), localStorage: z.array(z.object({ name: z.string().max(1024), value: z.string().max(65536) })).max(400) })).max(20),
 });
@@ -72,6 +74,7 @@ export type LoginsView = LoginsState & { cloud: boolean; open: string | null; fa
 export function sessionFor(state: LoginSession, domains: readonly string[]): LoginSession {
   const host = (origin: string) => { try { return new URL(origin).hostname; } catch { return ""; } };
   return {
+    ...(state.googleAccount && domains.some(d => inDomains(d, ["google.com"])) ? { googleAccount: state.googleAccount } : {}),
     cookies: state.cookies.filter((c) => inDomains(c.domain, domains)),
     origins: state.origins.filter((o) => inDomains(host(o.origin), domains) && o.localStorage.length > 0).slice(0, 20),
   };

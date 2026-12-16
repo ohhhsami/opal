@@ -6,7 +6,7 @@ import { admitCopy, isCopyHub } from "./copy.ts";
 import { helperObject } from "./whose.ts";
 import type { VaultValue } from "./net/policy.ts";
 import type { Sql } from "./store/sql.ts";
-import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceRan, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type LoginSession, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginShown, type LoginsState, type LinkKind } from "@egg/schema";
+import { CALL_MODEL, LINK_VIA, MAC_HEADER, MAC_HERE, MAC_ID, PHONE_HATCHLING, type Approval, type CallRecord, type CallRing, type CallRung, type ChannelAnswer, type ChannelAsk, type ChannelName, type ChannelState, type ChannelsState, type ChannelTaken, type Contact, type ContactPut, type MessageAsk, type MessageAsked, type MessageDecision, type ModelCredential, type Nudge, type People, type Payment, type PaymentAsk, type PaymentState, type SourceAction, type SourceApp, type SourceRan, type WalletCard, type WalletEdit, type WalletPut, type WalletState, type LoginPut, type ConnectionAdd, type ConnectionAdded, type ConnectionsState, type LoginsState, type LinkKind } from "@egg/schema";
 import { Calls, workerSocket } from "./channels/call-live.ts";
 import { Phone, type Decision } from "./channels/phone.ts";
 import { chooseMac, chosenMac, mayTake, pickMac, type MacSocket } from "./channels/macs.ts";
@@ -21,7 +21,7 @@ import type { Wire } from "./links/relay.ts";
 import { getAgentByName } from "agents";
 import { getMeta, setMeta } from "./store/contacts.ts";
 import { Wallet } from "./wallet/wallet.ts";
-import { Logins } from "./logins/logins.ts";
+import { Logins, type LoginUse, type VerifiedLogin } from "./logins/logins.ts";
 import { Connections } from "./connections/connections.ts";
 import { CATALOG } from "../catalog/index.ts";
 import { dropModelKey, migrateModelKeys, modelProviders, putModelKey, sealedModelKey } from "./store/model-keys.ts";
@@ -364,7 +364,9 @@ export class Hub extends DurableObject<Env> {
   login(site: string) { return this.#logins.current(site); }
   loginPut(site: string, input: LoginPut): Promise<LoginsState | { error: string }> { return this.#logins.put(site, input); }
   loginRemove(site: string): Promise<LoginsState> { return this.#logins.revoke(site); }
-  loginOpen(site: string, user: { helper: string; run: string; version?: string }): Promise<{ login: LoginShown; session: LoginSession } | { error: string }> { return this.#logins.open(site, user); }
+  loginOpen(site: string, user: LoginUse) { return this.#logins.open(site, user); }
+  loginRemember(site: string, input: VerifiedLogin) { return this.#logins.remember(site, input); }
+  loginForgetVerified(site: string, version: string) { this.#logins.forgetVerified(site, version); }
 
   /** Is a local half likely there to apply a proposal now? Only likely: a sleeping Mac's socket lingers. */
   listening(): boolean { return this.ctx.getWebSockets().length > 0; }

@@ -1,6 +1,11 @@
 // Vault values are encrypted before they are stored. The key comes from a worker secret and is never stored.
 const encoder = new TextEncoder();
-const b64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
+// A saved website session can exceed the argument limit of a single call (E9).
+function b64(bytes: Uint8Array): string {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+}
 const unb64 = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 async function keyFrom(secret: string): Promise<CryptoKey> {

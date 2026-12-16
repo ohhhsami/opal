@@ -3,6 +3,7 @@
 import { googleAppPath, inDomains, sameBinding, siteBinding, siteOf, type LoginShown, type SiteProblem } from "@egg/schema";
 import type { Core } from "./core.ts";
 import { errorText } from "./http.ts";
+import { checkBrowser } from "./logins/verification.ts";
 import { BIN } from "./machine/env.ts";
 import { ACCESS_CHANGED, appUses, bindingsFor, maySignIn, permitted, recordUse, sameAccount } from "./run/app-access.ts";
 import { screenFinished, screenStatus, showSite, siteChallenge } from "./run/site-challenge.ts";
@@ -11,7 +12,10 @@ import { clearedLogins, openedLogins, rememberLogin } from "./store/browser-logi
 import { activeRun } from "./store/runs.ts";
 import { setMeta } from "./store/sql.ts";
 
-class RestoreError extends Error {}
+class RestoreError extends Error {
+  readonly mismatch: boolean;
+  constructor(message: string, mismatch = false) { super(message); this.mismatch = mismatch; }
+}
 
 export type LoginAsk = { site?: unknown; renew?: unknown; approval?: unknown };
 export type LoginAnswer = { ok: true; opened: string } | { ok: false; error: string };
@@ -24,6 +28,7 @@ export const RENEW_WAIT_MS = 60_000;
 const RENEW_STEP_MS = 3000;
 const SIGNED_OUT = 3;
 const NO_TAB = 4;
+const WRONG_ACCOUNT = 5;
 const firstLine = (s: string): string => s.trim().split("\n")[0]?.slice(0, 200) ?? "";
 
 function check(core: Core, task: Task, site: string): void {
@@ -84,8 +89,9 @@ export async function openBoundSites(core: Core, runId: string): Promise<boolean
       }
     } catch (cause) {
       if (cause instanceof RestoreError) {
-        await saved(core, task, login.site);
-        showSite(core, runId, login.site);
+        const current = await saved(core, task, login.site);
+        const account = await googleAccount(core, task, current);
+        showSite(core, runId, login.site, !!account, cause.mismatch);
         return false;
       }
       // The owner sees a reason even though no account use could be verified (E9).
@@ -96,17 +102,38 @@ export async function openBoundSites(core: Core, runId: string): Promise<boolean
   return true;
 }
 
+// Only the sealed Mac sign-in can establish which account to remember.
+async function googleAccount(core: Core, task: Task, login: LoginShown) {
+  if (!googleAppPath(login.site)) return;
+  const opened = await core.hub().loginOpen(login.site, { helper: core.id, run: task.id, version: login.at, macOnly: true });
+  if ("error" in opened || !sameBinding(siteBinding(opened.login), siteBinding(login))) throw new Error(ACCESS_CHANGED);
+  checkAccount(core, task, opened.login);
+  return opened.session.googleAccount;
+}
+
 async function verifyScreen(core: Core, task: Task, login: LoginShown) {
   const site = login.site;
   return core.machine.withDisk(async () => {
     checkAccount(core, task, login);
-    const stdin = JSON.stringify({ site, path: googleAppPath(site) });
-    const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "check"], { stdin });
+    const expected = await googleAccount(core, task, login);
+    const screen = task.status === "starting" && siteChallenge(core.sql, task.id);
+    const remember = !!(expected && screen && screen.site === site && screen.remember && screenStatus(core.sql, task.id) === "once");
+    const done = await checkBrowser(core, site, googleAppPath(site), expected, remember);
     if (done.code === NO_TAB && task.status === "running") return false;
     if (done.code === SIGNED_OUT) throw new RestoreError(`${site} is still asking for sign-in.`);
+    if (done.code === WRONG_ACCOUNT) throw new RestoreError("Could not match the saved Google account.", true);
     if (done.code !== 0) throw new Error(`Could not verify the open ${site} page.`);
     const current = await saved(core, task, site);
     if (!sameBinding(siteBinding(current), siteBinding(login))) throw new Error(ACCESS_CHANGED);
+    if (screen && remember) {
+      if (siteChallenge(core.sql, task.id)?.card !== screen.card || screenStatus(core.sql, task.id) !== "once") throw new Error(ACCESS_CHANGED);
+      const kept = done.session && await core.hub().loginRemember(site, {
+        helper: core.id, run: task.id, binding: siteBinding(login).at, session: done.session,
+      }).catch(() => false);
+      if (!kept) core.log("note", `Couldn’t save the verified ${site} sign-in for later tasks.`, task.id);
+      else core.log("command", `Saved the verified ${site} sign-in for later tasks`, task.id);
+      await saved(core, task, site);
+    }
     recordUse(core.sql, task.id, siteBinding(login));
     core.log("command", `Verified the open ${site} page`, task.id);
     return true;
@@ -138,14 +165,18 @@ async function openIn(core: Core, deps: LoginDeps, task: Task, login: LoginShown
     if (task.status === "running" && googleAppPath(site) && openedLogins(core.sql).some(o => o.site === site) &&
         appUses(core.sql, task.id)?.some(b => sameBinding(b, siteBinding(login))) && await verifyScreen(core, task, login))
       return `${site} is open in your browser.`;
-    const first = await install(core, task, login);
+    let first = await install(core, task, login);
+    // A rejected cloud session should not hide a still-working Mac sign-in.
+    if (first.code === SIGNED_OUT && first.verified) first = await install(core, task, login, true);
     if (first.code === 0) return first.out;
+    if (first.code === WRONG_ACCOUNT) throw new RestoreError("Could not match the saved Google account.", true);
     if (first.code !== SIGNED_OUT) throw new Error(first.out || "The session could not be put in the browser.");
   }
   const renewed = await renew(core, deps, task, login);
   if (renewed) {
     const again = await install(core, task, renewed, true);
     if (again.code === 0) return again.out;
+    if (again.code === WRONG_ACCOUNT) throw new RestoreError("Could not match the saved Google account.", true);
     if (again.code !== SIGNED_OUT) throw new Error(again.out || "The session could not be put in the browser.");
     const provider = googleAppPath(site) ? "Google" : site;
     throw new RestoreError(`The Mac renewed the saved session for ${site}, but ${provider} still requires verification on the helper's computer.`);
@@ -162,7 +193,7 @@ async function install(core: Core, task: Task, login: LoginShown, renewed = fals
       await clearSessions(core, conflicts);
       checkAccount(core, task, login);
     }
-    const opened = await core.hub().loginOpen(site, { helper: core.id, run: task.id, version: at });
+    const opened = await core.hub().loginOpen(site, { helper: core.id, run: task.id, version: at, macOnly: renewed });
     if ("error" in opened) throw new Error(opened.error);
     checkAccount(core, task, opened.login);
     const use = siteBinding(login);
@@ -170,6 +201,10 @@ async function install(core: Core, task: Task, login: LoginShown, renewed = fals
     rememberLogin(core.sql, { site, domains: opened.login.domains, origins: opened.session.origins.map((o: { origin: string }) => o.origin) });
     const stdin = JSON.stringify({ site, path: googleAppPath(site), session: opened.session, ...(renewed ? { renewed } : {}) });
     const done = await core.machine.run(["node", `${BIN}/egg-login.mjs`, "open"], { stdin });
+    if (opened.verified && (done.code === SIGNED_OUT || done.code === WRONG_ACCOUNT)) {
+      await core.hub().loginForgetVerified(site, opened.verified);
+      checkAccount(core, task, login);
+    }
     if (done.code === 0) {
       const current = await core.hub().login(site);
       if (!current || !sameBinding(use, siteBinding(current))) throw new Error(ACCESS_CHANGED);
@@ -177,7 +212,7 @@ async function install(core: Core, task: Task, login: LoginShown, renewed = fals
       recordUse(core.sql, task.id, use);
       core.log("command", `Opened ${site} with the saved sign-in`, task.id);
     }
-    return { code: done.code, out: firstLine(done.code === 0 ? done.out : done.err || done.out) };
+    return { code: done.code, verified: opened.verified, out: firstLine(done.code === 0 ? done.out : done.err || done.out) };
   });
 }
 

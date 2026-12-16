@@ -2,7 +2,7 @@
 // This is where the allow list, the vault and the machine's own small API are enforced.
 import { relay } from "../relay.ts";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { otherCards, otherCardsError, type Scope } from "@egg/schema";
+import { otherCards, otherCardsError, SESSION_MAX, type Scope } from "@egg/schema";
 import type { HatchlingAgent } from "../agent.ts";
 import { fail, json, readJson } from "../http.ts";
 import { directModelPath, modelProxy } from "./model.ts";
@@ -73,6 +73,11 @@ export class Outbound extends WorkerEntrypoint<Env, Props> {
       return card ? json(card) : fail(404, "unknown approval");
     }
     if (request.method !== "POST") return fail(405, "POST only");
+    if (what === "login" && rest === "/verified") {
+      const ticket = request.headers.get("X-Opal-Check");
+      if (!ticket || !await agent.verifiedLogin(ticket, await readJson(request, SESSION_MAX))) return fail(403, "No matching check");
+      return new Response(null, { status: 204 });
+    }
     const body = ((await readJson(request, 4 * 1024 * 1024)) ?? {}) as Record<string, unknown>;
     const text = (key: string): string => (typeof body[key] === "string" ? (body[key] as string) : "");
     // What reaches the owner or the helper's memory names no card but the wallet's (plan/44-wallet.md).

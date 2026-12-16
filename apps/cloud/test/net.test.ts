@@ -1,3 +1,4 @@
+import { SESSION_MAX } from "@egg/schema";
 import { describe, expect, it } from "vitest";
 import { hostMatches, injectVault, isPageVisit, mayReach, parseHosts, vaultNamesIn } from "../src/net/policy.ts";
 import { UsageMeter, countTokens, usageOfJson } from "../src/net/usage.ts";
@@ -64,6 +65,12 @@ describe("vault", () => {
     expect(await open("other-key", "GITHUB", sealed)).toBeNull();
     expect(await open("vault-key", "OTHER", sealed)).toBeNull();
     expect((await seal("vault-key", "GITHUB", "ghp_real")).ct).not.toBe(sealed.ct);
+  });
+
+  it("round-trips a saved sign-in at the session size limit", async () => {
+    const value = "s".repeat(SESSION_MAX);
+    const sealed = await seal("vault-key", "login:mail.google.com", value);
+    expect(await open("vault-key", "login:mail.google.com", sealed)).toBe(value);
   });
 
   it("lists names and hosts, never values", async () => {

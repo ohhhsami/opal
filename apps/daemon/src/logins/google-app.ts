@@ -1,16 +1,33 @@
 import { personalWebsite, type LoginSession } from "@egg/schema";
+import { createHash } from "node:crypto";
+import type { Page } from "playwright-core";
 import type { OpenChrome } from "./chrome.ts";
+
+// Only the visible Google account control on the verified service page (E9).
+// Mail, document contents and other tabs can all contain unrelated addresses.
+async function googleAccount(page: Page): Promise<string | undefined> {
+  const link = "https://accounts.google.com/SignOutOptions";
+  const header = ':is(#gb, [role="banner"])';
+  const controls = page.locator(`${header} a[href="${link}"]:visible, ${header} a[href^="${link}?"]:visible`);
+  await controls.first().waitFor({ state: "visible", timeout: 4_000 });
+  const labels = await controls.evaluateAll(links => links.flatMap(a => [a.getAttribute("aria-label"), a.getAttribute("title")]));
+  const accounts = new Set<string>();
+  for (const label of labels) {
+    for (const match of (label ?? "").matchAll(/(?:^|[\s(])([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})(?=$|[\s)])/gi))
+      accounts.add(match[1].trim().toLowerCase());
+  }
+  if (accounts.size === 1) return createHash("sha256").update([...accounts][0]).digest("hex");
+}
 
 function otherAccount(url: URL, site: string): boolean {
   if (url.origin !== "https://" + site) return false;
   const slot = /\/u\/(\d+)(?:\/|$)/.exec(url.pathname)?.[1];
-  const account = url.searchParams.get("authuser");
-  return (!!slot && slot !== "0") || (!!account && account !== "0");
+  return (!!slot && slot !== "0") || url.searchParams.getAll("authuser").some(account => account !== "0");
 }
 
 /** A provider cookie or a restored tab alone cannot establish a Google sign-in.
  * Check the same app and account the helper will open, after Chrome closes (E9). */
-export async function verifyGoogleApp(chrome: OpenChrome, site: string, path: string, session: LoginSession): Promise<void> {
+export async function verifyGoogleApp(chrome: OpenChrome, site: string, path: string, session: LoginSession): Promise<string | undefined> {
   const name = personalWebsite(site)?.name ?? site;
   const unknown = new Error(`Could not verify ${name}. Try again.`);
   const wrong = new Error(`Use the first Google account in Opal’s browser for ${name}.`);
@@ -45,7 +62,10 @@ export async function verifyGoogleApp(chrome: OpenChrome, site: string, path: st
       if (passwords === undefined && !frame.isDetached()) throw unknown;
       if (passwords) throw signIn;
     }
+    // Unknown identity still permits an ordinary save, without automatic reuse of a helper's sign-in.
+    const account = await googleAccount(page).catch(() => undefined);
     const final = URL.parse(page.url());
     if (!final || !target(final) || otherAccount(final, site)) throw unknown;
+    return account;
   } finally { await isolated.close().catch(() => undefined); }
 }

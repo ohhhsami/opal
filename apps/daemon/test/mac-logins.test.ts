@@ -1,8 +1,9 @@
 // Logins on the Mac (plan/47-logins.md): the window the owner signs in to is left alone, and its session is read
 // once it quits, from Chrome without a window, cut to the site's domains. Cancel keeps nothing. A session is renewed
 // from the same profile without a window.
+import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { googleAppPath, type LoginSession } from "@egg/schema";
+import { googleAppPath, LoginSession, sessionFor } from "@egg/schema";
 import type { Chromes, OpenChrome } from "../src/logins/chrome.ts";
 import { MacLogins } from "../src/logins/mac-logins.ts";
 import type { Services } from "../src/services.ts";
@@ -22,6 +23,8 @@ function chrome(urls: string[], password = false) {
   const opened = {
     profiles: [] as string[],
     checks: [] as { url: string; session: LoginSession }[],
+    controls: [] as Record<string, string>[],
+    selectors: [] as string[],
     destination: urls[0], loaded: true, password, checksClosed: 0,
     launched: [] as { url?: string; headless: boolean }[], quits: 0, closed: 0, fail: null as string | null,
     /** The owner quits Chrome. */
@@ -47,6 +50,14 @@ function chrome(urls: string[], password = false) {
               },
               url: () => opened.destination,
               waitForURL: async () => undefined, waitForTimeout: async () => undefined,
+              locator: (selector: string) => {
+                opened.selectors.push(selector);
+                return {
+                  first: () => ({ waitFor: async () => { if (!opened.controls.length) throw new Error("No account control"); } }),
+                  evaluateAll: async (read: (links: Element[]) => unknown) => read(opened.controls.map(attributes =>
+                    ({ getAttribute: (name: string) => attributes[name] ?? null }) as Element)),
+                };
+              },
               frames: () => [
                 { locator: () => ({ count: async () => 0 }) },
                 { locator: () => ({ count: async () => opened.password ? 1 : 0 }) },
@@ -173,6 +184,49 @@ describe("signing in on the Mac", () => {
 });
 
 describe("Google app sign-ins", () => {
+  it("seals only a digest from the verified Google account link on save and renewal", async () => {
+    const site = "mail.google.com";
+    const c = chrome(["https://mail.google.com/mail/u/0/#inbox"]);
+    const { m, puts } = mac(c, [site]);
+    c.controls = [{ "aria-label": "Google Account: Sam\n(Sam+Test@Example.com)", title: "sam+test@example.com" }];
+    await m.begin(site);
+    await m.finish(true);
+    c.controls = [{ title: "  SAM+Test@Example.COM " }];
+    expect(await m.renew(site)).toBe(true);
+    const digest = createHash("sha256").update("sam+test@example.com").digest("hex");
+    expect(puts).toHaveLength(2);
+    const selector = ':is(#gb, [role="banner"]) a[href="https://accounts.google.com/SignOutOptions"]:visible, :is(#gb, [role="banner"]) a[href^="https://accounts.google.com/SignOutOptions?"]:visible';
+    expect(c.selectors).toEqual([selector, selector]);
+    for (const { body } of puts) {
+      const session = LoginSession.parse(body.session);
+      expect(session.googleAccount).toBe(digest);
+      expect(sessionFor(session, body.domains).googleAccount).toBe(digest);
+      expect(sessionFor(session, ["shop.example"])).not.toHaveProperty("googleAccount");
+      expect(JSON.stringify(body).toLowerCase()).not.toContain("@example.com");
+    }
+    expect(c.checks.every(check => !check.session.googleAccount)).toBe(true);
+    expect(JSON.stringify(await m.view())).not.toContain(digest);
+  });
+
+  it("keeps ordinary sign-ins usable when the address is absent or ambiguous", async () => {
+    const site = "mail.google.com";
+    const c = chrome(["https://mail.google.com/mail/u/0/"]);
+    const { m, puts } = mac(c, [site]);
+    await m.begin(site);
+    await m.finish(true);
+    c.controls = [{ "aria-label": "Google Account", textContent: "someone@example.com" }];
+    expect(await m.renew(site)).toBe(true);
+    c.controls = [{ "aria-label": "Google Account (one@example.com)" }, { title: "two@example.com" }];
+    expect(await m.renew(site)).toBe(true);
+    expect(puts).toHaveLength(3);
+    for (const { body } of puts) expect(LoginSession.parse(body.session)).not.toHaveProperty("googleAccount");
+  });
+
+  it("rejects malformed account digests and plain addresses", () => {
+    for (const googleAccount of ["sam@example.com", "a".repeat(63), "a".repeat(65), "A".repeat(64), "g".repeat(64)])
+      expect(LoginSession.safeParse({ cookies: [], origins: [], googleAccount }).success).toBe(false);
+  });
+
   it.each([
     ["mail.google.com", "/mail/u/0/", "/mail/u/0/#inbox"],
     ["drive.google.com", "/drive/u/0/my-drive", "/drive/u/0/folders/test"],
@@ -231,6 +285,7 @@ describe("Google app sign-ins", () => {
     ["https://workspace.google.com/products/gmail/", "Could not verify"],
     ["https://mail.google.com/mail/", "Could not verify"],
     ["https://mail.google.com/mail/u/1/#inbox", "first Google account"],
+    ["https://mail.google.com/mail/u/0/?authuser=0&authuser=1", "first Google account"],
     ["https://drive.google.com/drive/u/0/my-drive", "Could not verify"],
     ["http://mail.google.com/mail/u/0/", "Could not verify"],
   ])("does not save a signed-in-looking tab when its exported session reaches %s", async (destination, message) => {
@@ -240,6 +295,7 @@ describe("Google app sign-ins", () => {
     await m.begin("mail.google.com");
     await m.finish(true);
     expect(puts).toHaveLength(0);
+    expect(c.selectors).toHaveLength(0);
     expect(await m.view()).toMatchObject({ open: null, failed: expect.stringContaining(message), logins: [] });
     expect(c.checksClosed).toBe(1);
     expect(c.closed).toBe(1);

@@ -11,6 +11,7 @@ import { approvalStatus, askApproval, propose, remember, supervise, type Propose
 import { appCall, type AppAnswer, type AppAsk } from "./inside-apps.ts";
 import { payCall, type PayAnswer, type PayAsk } from "./inside-pay.ts";
 import { forgetLogins, loginCall, type LoginAnswer, type LoginAsk } from "./inside-login.ts";
+import { acceptVerification } from "./logins/verification.ts";
 import { openedLogins } from "./store/browser-logins.ts";
 import { IDLE_MS, Machine } from "./machine/machine.ts";
 import { startSupervised, type Supervised } from "./machine/processes.ts";
@@ -188,6 +189,10 @@ export class HatchlingAgent extends Agent<Env> {
   /** A run signing in to a site with the session the owner saved: plan/47-logins.md. */
   async login(body: LoginAsk): Promise<LoginAnswer> {
     return this.#identity() ? loginCall(this.#core, {}, body) : { ok: false, error: "not provisioned" };
+  }
+
+  verifiedLogin(ticket: string, session: unknown): boolean {
+    return acceptVerification(this.#core, ticket, session);
   }
 
   // The owner's chat. Called by the Hub, which has checked that the message came from the paired chat.

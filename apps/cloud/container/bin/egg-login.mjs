@@ -3,7 +3,8 @@
 // runs it for a task using a saved site, and hands it the session on its input: never on the command line, in
 // a file or in a log. It prints the site and how many cookies, never their values.
 //   egg-login.mjs open     {site, path?, session: {cookies, origins}, renewed?}   opens the site. Exit 3: a sign-in challenge
-//   egg-login.mjs check    {site, path?}  inspects the existing tab after the owner signs in. Exit 4: missing tab
+//   egg-login.mjs check    {site, path?, googleAccount?}  inspects the existing tab after the owner signs in. Exit 4: missing tab
+//   Exit 5 means a different account. A missing account control is inconclusive.
 //   egg-login.mjs forget   {logins: [{site, domains, origins}]}  removes their cookies and page storage, closes their tabs
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -14,6 +15,7 @@ const CDP = process.env.EGG_CDP ?? "http://127.0.0.1:9222";
 const FLUSH_MS = Number(process.env.EGG_COOKIE_FLUSH_MS ?? 31_000);
 const SIGNED_OUT = 3;
 const NO_TAB = 4;
+const WRONG_ACCOUNT = 5;
 
 function playwright() {
   const roots = [process.env.EGG_PLAYWRIGHT, join(dirname(process.execPath), "..", "lib", "node_modules"), "/usr/local/lib/node_modules", "/usr/lib/node_modules"].filter(Boolean);
@@ -65,6 +67,35 @@ function destination(site, path) {
   return { site, target, slot, googleLogin, sameAccount };
 }
 
+// Match the Mac's account check. A different account can also be first (/u/0).
+// Only use visible Google account controls in the main frame (E9).
+async function googleAccount(page) {
+  const controls = page.locator(':is(#gb, [role="banner"]) a[href="https://accounts.google.com/SignOutOptions"]:visible, :is(#gb, [role="banner"]) a[href^="https://accounts.google.com/SignOutOptions?"]:visible');
+  await controls.first().waitFor({ state: "visible", timeout: 4000 }).catch(() => undefined);
+  const labels = await controls.evaluateAll(links => links.flatMap(link => [link.getAttribute("aria-label"), link.getAttribute("title")])).catch(() => []);
+  const emails = new Set();
+  for (const label of labels) {
+    for (const match of (label ?? "").matchAll(/(?:^|[\s(])([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,})(?=$|[\s)])/gi))
+      emails.add(match[1].trim().toLowerCase());
+  }
+  if (emails.size !== 1) return;
+  return Buffer.from(await crypto.subtle.digest("SHA-256", Buffer.from([...emails][0]))).toString("hex");
+}
+
+async function verifyAccount(page, app, expected) {
+  const rightPage = () => app.sameAccount(new URL(page.url()));
+  if (app.slot && expected !== undefined) {
+    const actual = rightPage() && await googleAccount(page);
+    if (!actual || !rightPage()) throw new Error("Could not verify the Google account. Try again.");
+    if (actual === expected) return true;
+    console.error("Could not verify the saved Google account.");
+    process.exitCode = WRONG_ACCOUNT;
+    return false;
+  }
+  if (!rightPage()) throw new Error(`Could not verify the saved account at ${app.site}.`);
+  return true;
+}
+
 // This boolean lives only in the chooser document, across CLI calls. No event
 // values, keys or form contents are collected. Missing state blocks replacement.
 function watchChooser() {
@@ -103,7 +134,28 @@ function tabs(context, app) {
   });
 }
 
-async function check({ site, path }) {
+// Only Done supplies a one-use ticket. The destination is the private Opal
+// worker for this computer. No browser state goes to a file or command output.
+async function rememberVerified(page, app, expected, ticket) {
+  const id = process.env.EGG_HATCHLING;
+  if (!app.slot || !expected || !ticket || !id || !/^(?:[a-f0-9]{32}-)?h_[a-z0-9_]{1,48}$/.test(id)) return;
+  if (!app.sameAccount(new URL(page.url()))) return;
+  const cookies = (await page.context().cookies(app.target.href))
+    .filter(c => c.domain === ".google.com" || c.domain.replace(/^\./, "") === app.site);
+  const origin = app.target.origin;
+  const items = await page.evaluate(target => location.origin !== target ? [] : Object.keys(localStorage)
+    .map(name => ({ name, value: localStorage.getItem(name) ?? "" }))
+    .filter(i => i.name.length <= 1024 && i.value.length <= 65536).slice(0, 400), origin).catch(() => []);
+  if (!cookies.length || !app.sameAccount(new URL(page.url()))) return;
+  const session = { cookies, origins: items.length ? [{ origin, localStorage: items }] : [], googleAccount: expected };
+  if (Buffer.byteLength(JSON.stringify(session)) > 512 * 1024) session.origins = [];
+  await fetch(`http://egg.internal/h/${id}/login/verified`, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(5000),
+    headers: { "Content-Type": "application/json", "X-Opal-Check": ticket }, body: JSON.stringify(session),
+  });
+}
+
+async function check({ site, path, googleAccount: expected, ticket }) {
   const app = destination(site, path);
   const { browser, context } = await attach(false);
   try {
@@ -116,8 +168,12 @@ async function check({ site, path }) {
     if (!page) throw new Error(`Could not identify the open tab for ${site}.`);
     await page.waitForLoadState("domcontentloaded", { timeout: 3000 });
     if (await challenge(page, app)) return;
-    if (!app.sameAccount(new URL(page.url()))) throw new Error(`Could not verify the saved account at ${site}.`);
+    if (!await verifyAccount(page, app, expected)) return;
     await page.bringToFront();
+    if (ticket) {
+      await rememberVerified(page, app, expected, ticket).catch(() => undefined);
+      if (!await verifyAccount(page, app, expected)) return;
+    }
     console.log(`${site} is open in your browser.`);
   } finally {
     await browser.close().catch(() => undefined);
@@ -167,9 +223,7 @@ async function open({ site, path, session, renewed }) {
     if (!response?.ok()) throw new Error("The website did not load.");
     // Google can also return a public product page or open a different account.
     // Neither is a successful session restore or proof that the sign-in expired.
-    if (app.slot && !app.sameAccount(new URL(page.url()))) {
-      throw new Error(`Could not verify the saved account at ${site}.`);
-    }
+    if (app.slot && !await verifyAccount(page, app, session.googleAccount)) return;
     console.log(`${site} is open in your browser with the owner's saved session (${session.cookies.length} cookies), and shows no password field.`);
   } finally {
     await browser.close().catch(() => undefined);

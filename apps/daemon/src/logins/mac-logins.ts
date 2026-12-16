@@ -124,7 +124,10 @@ export class MacLogins {
         if (!page || await page.locator("input[type=password]:visible").count()) throw new Error("Not signed in");
       }
       const captured = await snap(chrome, site, saved);
-      if (path) await verifyGoogleApp(chrome, site, path, captured.session);
+      if (path) {
+        const googleAccount = await verifyGoogleApp(chrome, site, path, captured.session);
+        if (googleAccount) captured.session = { ...captured.session, googleAccount };
+      }
       return captured;
     } finally {
       await chrome.close();
